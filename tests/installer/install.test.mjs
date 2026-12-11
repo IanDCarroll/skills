@@ -255,6 +255,16 @@ test("a registry setting that is not an http or https address is refused before 
   }
 });
 
+test("a lockfile that is not valid JSON is named, not reported as an unexpected error", async (t) => {
+  const w = world(t);
+  fs.writeFileSync(path.join(w.skillDir, "package-lock.json"), "{ not json");
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.usage);
+  assert.equal(calls.npm.length, 0);
+  assert.match(r.said, /demo-skill's package-lock\.json is not valid JSON \(.+\)\. Restore it from the skills repo\./);
+});
+
 test("control hosts take an optional port", () => {
   assert.deepEqual(controlHosts({}), [{ host: "example.com", port: 443 }, { host: "wikipedia.org", port: 443 }]);
   assert.deepEqual(controlHosts({ IANDCARROLL_SKILLS_PROBE_HOSTS: "127.0.0.1:8080, x.test" }), [{ host: "127.0.0.1", port: 8080 }, { host: "x.test", port: 443 }]);

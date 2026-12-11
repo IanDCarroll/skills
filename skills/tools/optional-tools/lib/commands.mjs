@@ -36,8 +36,17 @@ function loadTools(c, say) {
     say(announce(`${c.skillDir} has no ${missing.join(" or ")}, so it has no tools to install. Check the path is a skill's folder.`));
     return null;
   }
-  const lock = JSON.parse(c.lockText);
-  const { tools, problems } = readTools(JSON.parse(c.packageText), lock);
+  const parsed = {};
+  for (const [name, text] of [["package.json", c.packageText], ["package-lock.json", c.lockText]]) {
+    try {
+      parsed[name] = JSON.parse(text);
+    } catch (error) {
+      say(announce(`${c.skill}'s ${name} is not valid JSON (${error.message}). Restore it from the skills repo.`));
+      return null;
+    }
+  }
+  const lock = parsed["package-lock.json"];
+  const { tools, problems } = readTools(parsed["package.json"], lock);
   if (problems.length) {
     say(announce(`${c.skill}'s package.json does not describe its tools: ${problems.join("; ")}.`));
     return null;
