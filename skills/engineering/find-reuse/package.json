@@ -1,11 +1,17 @@
 {
   "name": "find-reuse-tools",
   "private": true,
-  "description": "Pinned tools that find-reuse uses when the person agrees to install them. typescript lets dependency-cruiser read .ts files.",
+  "description": "Pinned tools that find-reuse uses when the person agrees to install them.",
   "dependencies": {
     "@ast-grep/cli": "0.51.3",
     "dependency-cruiser": "16.10.4",
     "jscpd": "5.4.3",
     "typescript": "5.9.3"
-  }
+  },
+  "tools": [
+    { "package": "jscpd", "bin": "jscpd", "purpose": "finds copied code", "source": "https://github.com/kucherenko/jscpd" },
+    { "package": "dependency-cruiser", "bin": "depcruise", "purpose": "maps imports", "source": "https://github.com/sverweij/dependency-cruiser" },
+    { "package": "typescript", "bin": "tsc", "purpose": "lets dependency-cruiser read .ts files", "source": "https://github.com/microsoft/TypeScript" },
+    { "package": "@ast-grep/cli", "bin": "ast-grep", "purpose": "finds repeated code shapes", "source": "https://github.com/ast-grep/ast-grep" }
+  ]
 }

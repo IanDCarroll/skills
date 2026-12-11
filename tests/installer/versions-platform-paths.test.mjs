@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { lowerBound, requiredNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
+import { appliesToPlatform, missingBuilds } from "../../skills/tools/optional-tools/lib/platform.mjs";
+import { toolsRoot, staleStaging, stagingName } from "../../skills/tools/optional-tools/lib/paths.mjs";
+import { readTools } from "../../skills/tools/optional-tools/lib/tools.mjs";
+import { detectState } from "../../skills/tools/optional-tools/lib/detect-state.mjs";
+import { FIND_REUSE, readJson } from "./helpers.mjs";
+
+const MAC = { os: "darwin", cpu: "arm64", libc: null };
+const lock = readJson(path.join(FIND_REUSE, "package-lock.json"));
+
+test("a range's floor is its lowest branch, and open-ended ranges have none", () => {
+  assert.deepEqual(lowerBound(">= 20.0.0"), [20, 0, 0]);
+  assert.deepEqual(lowerBound("^18.17||>=20"), [18, 17, 0]);
+  assert.deepEqual(lowerBound(">=1.2 <2"), [1, 2, 0]);
+  assert.equal(lowerBound("*"), null);
+  assert.equal(lowerBound("<3"), null);
+  assert.equal(lowerBound(">=18 || *"), null);
+});
+
+test("find-reuse's tools need Node 20, because ast-grep does", () => {
+  assert.deepEqual(requiredNode(lock, MAC), [20, 0, 0]);
+});
+
+test("a package limited to other platforms does not raise the Node floor", () => {
+  const fake = { packages: { "node_modules/a": { engines: { node: ">=18" } }, "node_modules/b": { os: ["win32"], engines: { node: ">=22" } } } };
+  assert.deepEqual(requiredNode(fake, MAC), [18, 0, 0]);
+});
+
+test("os, cpu and libc lists decide where a package installs", () => {
+  assert.ok(appliesToPlatform({ os: ["darwin"], cpu: ["arm64"] }, MAC));
+  assert.ok(!appliesToPlatform({ os: ["linux"] }, MAC));
+  assert.ok(!appliesToPlatform({ os: ["!darwin"] }, MAC));
+  assert.ok(appliesToPlatform({ os: ["linux"], libc: ["musl"] }, { os: "linux", cpu: "x64", libc: "musl" }));
+  assert.ok(!appliesToPlatform({ os: ["linux"], libc: ["glibc"] }, { os: "linux", cpu: "x64", libc: "musl" }));
+});
+
+test("every platform the repo supports has a build of each tool", () => {
+  for (const platform of [MAC, { os: "darwin", cpu: "x64" }, { os: "linux", cpu: "x64", libc: "glibc" },
+    { os: "linux", cpu: "arm64", libc: "musl" }, { os: "win32", cpu: "x64" }, { os: "win32", cpu: "arm64" }]) {
+    assert.deepEqual(missingBuilds(lock, platform), [], JSON.stringify(platform));
+  }
+});
+
+test("a platform without a build is named with the builds that exist", () => {
+  const [gap] = missingBuilds(lock, { os: "freebsd", cpu: "x64" });
+  assert.equal(gap.name, "@ast-grep/cli");
+  assert.equal(gap.version, "0.51.3");
+  assert.ok(gap.builds.includes("win32 x64"));
+  assert.ok(gap.builds.includes("linux x64 (glibc)"));
+});
+
+test("the tools folder follows each platform's convention and the override", () => {
+  assert.equal(toolsRoot({ platform: "darwin", env: {}, home: "/Users/a" }), "/Users/a/.cache/iandcarroll-skills/tools");
+  assert.equal(toolsRoot({ platform: "linux", env: { XDG_CACHE_HOME: "/c" }, home: "/home/a" }), "/c/iandcarroll-skills/tools");
+  assert.equal(toolsRoot({ platform: "win32", env: { LOCALAPPDATA: "C:\\Users\\a\\AppData\\Local" }, home: "C:\\Users\\a" }),
+    "C:\\Users\\a\\AppData\\Local\\iandcarroll-skills\\tools");
+  assert.equal(toolsRoot({ platform: "win32", env: { IANDCARROLL_SKILLS_TOOLS: "D:\\t" }, home: "C:\\Users\\a" }), "D:\\t");
+});
+
+test("only staging folders of installers that stopped running are stale", () => {
+  const entries = [stagingName("find-reuse", 11), stagingName("find-reuse", 22), stagingName("other", 33), "find-reuse", ".last-error-x.log"];
+  const alive = (pid) => pid === 22;
+  assert.deepEqual(staleStaging(entries, alive), [stagingName("find-reuse", 11), stagingName("other", 33)]);
+  assert.deepEqual(staleStaging(entries, alive, "find-reuse"), [stagingName("find-reuse", 11)]);
+});
+
+test("find-reuse declares each tool with why and where it comes from, pinned in its lockfile", () => {
+  const { tools, problems } = readTools(readJson(path.join(FIND_REUSE, "package.json")), lock);
+  assert.deepEqual(problems, []);
+  assert.deepEqual(tools.map((t) => `${t.package}@${t.version}`),
+    ["jscpd@5.4.3", "dependency-cruiser@16.10.4", "typescript@5.9.3", "@ast-grep/cli@0.51.3"]);
+});
+
+test("a tool list with gaps names each gap", () => {
+  const { problems } = readTools({ tools: [{ package: "nope", bin: "nope" }] }, { packages: {} });
+  assert.deepEqual(problems, ['tools[0] has no "purpose"', 'tools[0] has no "source"', "nope is not in package-lock.json"]);
+});
+
+test("detect uses tools only when installed from the skill's current pins", () => {
+  assert.equal(detectState({ skillLock: "v1", installedLock: "v1", binFolderExists: true }).usable, true);
+  assert.match(detectState({ skillLock: "v1", installedLock: null, binFolderExists: false }).reason, /not installed/);
+  assert.match(detectState({ skillLock: "v2", installedLock: "v1", binFolderExists: true }).reason, /older pins/);
+  assert.match(detectState({ skillLock: "v1", installedLock: "v1", binFolderExists: false }).reason, /not installed/);
+});
