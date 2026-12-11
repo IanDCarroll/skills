@@ -140,6 +140,19 @@ test("a 403 names the refused address and asks the admins to allow it", () => {
   assert.equal(d.exitCode, EXIT.blocked);
 });
 
+test("a 401 asks you to sign in to the registry, not the admins to change a policy", () => {
+  for (const failure of [{ code: "E401", status: 401 }, { code: "E401", status: null }]) {
+    const d = diagnoseNpm({ ...failure, url: "https://artifacts.example.com/npm/repo/jscpd/-/jscpd-5.4.3.tgz", logPath: "/l.log", tail: [] }, ctx(null, { mirror: true }));
+    assert.equal(d.title, "The registry wants a sign-in");
+    assert.match(d.fact, /jscpd-5\.4\.3\.tgz was 401 Unauthorized/);
+    assert.match(d.cause, /wants you to sign in, or your sign-in has expired/);
+    assert.match(d.steps.join(" "), /Sign in to it with npm again, as its owners describe, then retry\./);
+    assert.doesNotMatch(d.cause, /security policy/);
+    assert.equal(d.who, YOU);
+    assert.equal(d.exitCode, EXIT.blocked);
+  }
+});
+
 test("a proxy sign-in, a checksum mismatch and a full disk each say so", () => {
   assert.equal(diagnoseNpm({ ...fetchFailed("E407"), status: 407 }, ctx(null)).title, "The proxy wants a sign-in");
   assert.match(diagnoseNpm(fetchFailed("EINTEGRITY"), ctx(null)).steps.join(" "), /Do not remove the checksums/);

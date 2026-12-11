@@ -104,9 +104,16 @@ export function diagnoseNpm(failure, ctx) {
       cause: "The network's proxy only passes traffic for signed-in users, and npm did not sign in.",
       steps: [`Ask ${ADMIN} how npm should sign in to the proxy, or to allow ${where(ctx)} without it.`, "Never put a password in a repo."] });
   }
-  if (code === "E403" || failure.status === 403 || code === "E401" || failure.status === 401) {
+  if (code === "E401" || failure.status === 401) {
+    return withLog({ title: "The registry wants a sign-in", exitCode: EXIT.blocked, who: ctx.mirror ? YOU : ADMIN,
+      fact: `The answer to ${failure.url ?? "a download"} was 401 Unauthorized.`,
+      cause: `The registry at ${ctx.registry.host} wants you to sign in, or your sign-in has expired.`,
+      steps: blockedSteps(ctx, ...(ctx.mirror ? [] : [askPrivate]),
+        "Sign in to it with npm again, as its owners describe, then retry.", `If you have no sign-in for it, ask ${ADMIN} for one.`) });
+  }
+  if (code === "E403" || failure.status === 403) {
     return withLog({ title: "A server refused the download", exitCode: EXIT.blocked, who: ADMIN,
-      fact: `The answer to ${failure.url ?? "a download"} was ${failure.status ?? code.slice(1)} ${failure.status === 401 || code === "E401" ? "Unauthorized" : "Forbidden"}.`,
+      fact: `The answer to ${failure.url ?? "a download"} was 403 Forbidden.`,
       cause: "A security policy on the registry, a proxy or a mirror does not allow this package, or this registry.",
       steps: blockedSteps(ctx, ...(ctx.mirror ? [] : [askPrivate]),
         `${ctx.mirror ? "Show" : "If not, show"} ${ADMIN} this address and the package versions the skill pins, and ask them to allow them.`) });
