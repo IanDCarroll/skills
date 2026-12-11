@@ -49,6 +49,16 @@ export function proxyFrom({ env, npmConfig }) {
 // Whether two registry addresses are the same, with or without a last slash.
 export const sameRegistry = (a, b) => a.replace(/\/+$/, "") === b.replace(/\/+$/, "");
 
+// The address without the user name or password written into it, or null if it has none.
+export function withoutSignIn(text) {
+  let url;
+  try { url = new URL(text); } catch { return null; }
+  if (!url.username && !url.password) return null;
+  url.username = "";
+  url.password = "";
+  return url.href;
+}
+
 // An https address, or plain http to this computer for a local test mirror.
 // Plain http elsewhere would send any token the mirror needs in the clear.
 export function isSecureRegistry(text) {

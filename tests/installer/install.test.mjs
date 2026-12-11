@@ -338,6 +338,18 @@ test("a registry setting that is not an https address is refused before anything
   }
 });
 
+test("a registry setting with a sign-in in it is refused without showing the sign-in", async (t) => {
+  for (const bad of ["https://someone:s3cret@artifacts.example.com/npm/repo/", "http://token@mirror.test/npm/"]) {
+    const w = world(t);
+    const { sys, calls } = fakeSystem(w, { env: { IANDCARROLL_SKILLS_REGISTRY: bad } });
+    const r = await run(w, sys);
+    assert.equal(r.exitCode, EXIT.usage);
+    assert.equal(calls.npm.length, 0);
+    assert.doesNotMatch(r.said, /s3cret|token@|someone/);
+    assert.match(r.said, /IANDCARROLL_SKILLS_REGISTRY has a user name or password in it\. Set it to the address alone, such as https?:\/\/(artifacts\.example\.com|mirror\.test)\/npm\/(repo\/)?, and sign in to the registry with npm instead\./);
+  }
+});
+
 test("a plain http registry is allowed only on this computer, for a local test mirror", async (t) => {
   for (const local of ["http://localhost:4873/", "http://127.0.0.1:4873/", "http://[::1]:4873/"]) {
     const w = world(t);

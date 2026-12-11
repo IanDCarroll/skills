@@ -8,7 +8,7 @@ import { missingBuilds, platformLabel } from "./platform.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot, parentFolders } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
-import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint, sameRegistry } from "./network.mjs";
+import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint, sameRegistry, withoutSignIn } from "./network.mjs";
 import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, sharedFolder, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
 import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
 import { EXIT } from "./exit-codes.mjs";
@@ -150,6 +150,12 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   if (!loaded) return { exitCode: EXIT.usage };
   const { lock, tools } = loaded;
   const registryUrl = sys.env.IANDCARROLL_SKILLS_REGISTRY || PUBLIC_REGISTRY;
+  const bare = withoutSignIn(registryUrl);
+  if (bare) {
+    // Shown on screen and passed to npm on its command line, so a sign-in here would leak.
+    say(announce(`IANDCARROLL_SKILLS_REGISTRY has a user name or password in it. Set it to the address alone, such as ${bare}, and sign in to the registry with npm instead.`));
+    return { exitCode: EXIT.usage };
+  }
   if (!isSecureRegistry(registryUrl)) {
     say(announce(`IANDCARROLL_SKILLS_REGISTRY is "${registryUrl}", which is not an https address. Set it to the mirror's https address, such as https://mirror.example.com/npm/, or unset it to use the public registry.`));
     return { exitCode: EXIT.usage };
