@@ -18,13 +18,13 @@ A local, gitignored `.deny-list` holds the client terms to keep out. The pre-com
 
 ## Tools a skill uses
 
-A skill that uses an outside tool follows detect, ask, fall back:
+A skill that uses an outside tool follows detect, ask, fall back, as `skills/tools/optional-tools/SKILL.md` spells out:
 
 1. **Detect**: use the tool if it is already installed.
 2. **Ask**: if it is missing, ask once before fetching it, saying what each tool is for and linking its source. Skip the question when the user has already opted in.
 3. **Fall back**: if the answer is no, or the fetch fails, run the skill's manual procedure and say only "Tools not used to analyze; proceeding with manual alone."
 
-A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, and installed with `npm ci` from the public npm registry into a user-level folder, never into the repo being worked on.
+A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, and installed with `npm ci` from the public npm registry into a user-level folder (`$IANDCARROLL_SKILLS_TOOLS`, default `~/.cache/iandcarroll-skills/tools`), never into the repo being worked on. `skills/tools/optional-tools/install.sh` installs one skill; `scripts/install-tools.sh` installs them all.
 
 ## Prose
 
