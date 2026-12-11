@@ -105,7 +105,9 @@ export function controlHosts(env) {
 
 async function networkDiagnosis(failure, c, sys, npm, registryUrl, cwd, say) {
   const registry = registryEndpoint(registryUrl);
-  const ctx = { registry, root: c.root, platform: sys.platform, network: null, proxy: null, mirror: registryUrl !== PUBLIC_REGISTRY };
+  const mirror = registryUrl !== PUBLIC_REGISTRY;
+  const npmRegistry = mirror ? null : sys.npmConfig(npm, "registry", cwd);
+  const ctx = { registry, root: c.root, platform: sys.platform, network: null, proxy: null, mirror, npmRegistry };
   if (!NETWORK_CODES.test(failure.code ?? "")) return diagnoseNpm(failure, ctx);
   say(step.checkNetwork());
   const proxy = proxyFrom({ env: sys.env, npmConfig: { "https-proxy": sys.npmConfig(npm, "https-proxy", cwd), proxy: sys.npmConfig(npm, "proxy", cwd) } });

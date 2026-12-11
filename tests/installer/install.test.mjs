@@ -151,7 +151,7 @@ test("a refused download is checked against the network, and the staging folder 
   assert.equal(r.exitCode, EXIT.blocked);
   assert.deepEqual(calls.probes.sort(), ["a.test:443", "b.test:8443", "registry.npmjs.org:443"]);
   // Not the folder the installer was started in, which may be a repo with its own .npmrc.
-  assert.deepEqual(calls.configCwds, [calls.npm[0].cwd, calls.npm[0].cwd]);
+  assert.deepEqual(calls.configCwds, [calls.npm[0].cwd, calls.npm[0].cwd, calls.npm[0].cwd]);
   assert.match(r.said, /The network blocks the registry/);
   assert.match(r.said, /Who can help: whoever manages this computer/);
   assert.deepEqual(fs.readdirSync(w.root), [".last-error-demo-skill.log"], "only npm's log is kept, for the person to read");
@@ -167,6 +167,30 @@ test("a refusal that is not a network error skips the network checks", async (t)
   assert.equal(r.exitCode, EXIT.blocked);
   assert.equal(calls.probes.length, 0);
   assert.match(r.said, /demo-1\.0\.0\.tgz was 403 Forbidden/);
+});
+
+test("a refused download names the private registry npm is set to use, read in the staging folder", async (t) => {
+  const w = world(t);
+  const asked = [];
+  const { sys, calls } = fakeSystem(w, {
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "npm error code E403\nnpm error 403 403 Forbidden - GET https://registry.npmjs.org/demo/-/demo-1.0.0.tgz\n" },
+    sys: { npmConfig: (npm, key, cwd) => { asked.push({ key, cwd }); return key === "registry" ? "https://artifacts.example.com/npm/repo/" : null; } },
+  });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.blocked);
+  assert.match(r.said, /npm on this computer is set to use the registry https:\/\/artifacts\.example\.com\/npm\/repo\/, which may be the one you are meant to use\./);
+  assert.deepEqual(asked, [{ key: "registry", cwd: calls.npm[0].cwd }]);
+});
+
+test("npm set to the public registry adds no private-registry hint", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, {
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "npm error code E403\nnpm error 403 403 Forbidden - GET https://registry.npmjs.org/demo/-/demo-1.0.0.tgz\n" },
+    sys: { npmConfig: (npm, key) => (key === "registry" ? "https://registry.npmjs.org/" : null) },
+  });
+  const r = await run(w, sys);
+  assert.doesNotMatch(r.said, /npm on this computer is set to use/);
+  assert.match(r.said, /whether you are meant to use a private npm registry/);
 });
 
 test("a tool stopped on start fails the install and leaves the old tools in place", async (t) => {

@@ -61,6 +61,6 @@ If the answer is no, or the install fails, carry on with the calling skill's man
 
 - `remove <skill>` deletes a skill's tools; `install-all` and `remove-all` cover every skill in this repo.
 - `IANDCARROLL_SKILLS_TOOLS` sets the tools folder. The default is `~/.cache/iandcarroll-skills/tools` (or `$XDG_CACHE_HOME/iandcarroll-skills/tools`) on Linux and macOS, and `%LOCALAPPDATA%\iandcarroll-skills\tools` on Windows.
-- `IANDCARROLL_SKILLS_REGISTRY` points the install at an approved npm mirror instead of the public registry.
+- `IANDCARROLL_SKILLS_REGISTRY` points the install at an approved npm registry instead of the public one, such as a company mirror or private registry, by its https address. The lockfile's checksums still apply, so the registry can serve the pinned packages but cannot change them. When the public registry is blocked and npm on the computer is already set to another registry, the failure report names that registry as the one to try.
 - `IANDCARROLL_SKILLS_PROBE_HOSTS` lists the well-known hosts (`host` or `host:port`) compared with the registry to tell a blocked registry from no network.
 - On Windows the bin folder holds `.cmd` files; run a tool as `<bin>\<tool>.cmd`.

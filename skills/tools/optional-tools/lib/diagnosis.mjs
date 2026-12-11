@@ -2,7 +2,8 @@
 // what to try next, and who can help. Every function here takes facts and
 // returns a diagnosis; none of them reads the computer.
 import { EXIT } from "./exit-codes.mjs";
-import { VERDICTS } from "./network.mjs";
+import { VERDICTS, isSecureRegistry } from "./network.mjs";
+import { PINNED_REGISTRY } from "./lockfile.mjs";
 import { formatVersion, lowerBound } from "./versions.mjs";
 
 export const ADMIN = "whoever manages this computer (often an IT help desk or security team)";
@@ -19,9 +20,22 @@ const NETWORK_CODES = new Set([
 ]);
 
 const where = (ctx) => `${ctx.registry.host} on port ${ctx.registry.port}`;
-const askForAccess = (ctx) =>
-  `Ask ${ADMIN} to allow downloads from ${where(ctx)}, or for an approved npm mirror. ` +
-  "Then retry; for a mirror, set IANDCARROLL_SKILLS_REGISTRY to its address first.";
+const askPrivate = `Ask ${ADMIN} whether you are meant to use a private npm registry, such as a company mirror. ` +
+  "If so, set IANDCARROLL_SKILLS_REGISTRY to its https address and retry.";
+const askForAccess = (ctx) => ctx.mirror
+  ? `Ask ${ADMIN} to allow downloads from ${where(ctx)}, then retry.`
+  : `${askPrivate} If not, ask them to allow downloads from ${where(ctx)}.`;
+const withoutSlash = (url) => url.replace(/\/+$/, "");
+
+// A computer that blocks the public registry often has npm set to the
+// registry it is meant to use instead, as a private registry's login does.
+function npmRegistryStep(ctx) {
+  const registry = ctx.npmRegistry;
+  if (ctx.mirror || !registry || withoutSlash(registry) === withoutSlash(PINNED_REGISTRY) || !isSecureRegistry(registry)) return null;
+  return `npm on this computer is set to use the registry ${registry}, which may be the one you are meant to use. ` +
+    "Set IANDCARROLL_SKILLS_REGISTRY to that address and retry.";
+}
+const blockedSteps = (ctx, ...steps) => [npmRegistryStep(ctx), ...steps].filter(Boolean);
 const retry = "Retry the install.";
 
 function network(failure, ctx) {
@@ -36,11 +50,11 @@ function network(failure, ctx) {
     case VERDICTS.dnsBlocked:
       return { ...base, title: "The network does not look up the registry", exitCode: EXIT.blocked, who: ADMIN,
         cause: `Other sites' names were found, but ${ctx.registry.host} was not, so the network's name service (DNS) is filtering it.`,
-        steps: [askForAccess(ctx)] };
+        steps: blockedSteps(ctx, askForAccess(ctx)) };
     case VERDICTS.registryBlocked:
       return { ...base, title: "The network blocks the registry", exitCode: EXIT.blocked, who: ADMIN,
         cause: `Other sites could be reached, but ${where(ctx)} could not, so a firewall is blocking it.`,
-        steps: [askForAccess(ctx)] };
+        steps: blockedSteps(ctx, askForAccess(ctx)) };
     case VERDICTS.proxyRequired:
       return { ...base, title: "The network needs a proxy", exitCode: EXIT.blocked, who: ADMIN,
         cause: "Names were found, but no site could be reached directly, which is what a network does when it only lets traffic out through a proxy.",
@@ -54,7 +68,7 @@ function network(failure, ctx) {
     case VERDICTS.proxyRefuses:
       return { ...base, title: "The proxy did not pass the download through", exitCode: EXIT.blocked, who: ADMIN,
         cause: `The proxy ${ctx.proxy.shown} could be reached, but downloads through it failed, so it is blocking the registry or wants a sign-in.`,
-        steps: [askForAccess(ctx), "If the proxy needs a sign-in, ask how npm should provide it. Never put a password in a repo."] };
+        steps: blockedSteps(ctx, askForAccess(ctx), "If the proxy needs a sign-in, ask how npm should provide it. Never put a password in a repo.") };
     case VERDICTS.reachable:
       return { ...base, title: "The registry is reachable, but the download failed", exitCode: EXIT.failed, who: YOU,
         cause: `${where(ctx)} answered a direct connection, so the network is not blocking it. The registry may have failed for a moment.`,
@@ -62,7 +76,7 @@ function network(failure, ctx) {
     default:
       return { ...base, title: "The download failed", exitCode: EXIT.failed, who: YOU,
         cause: "npm reported a network error, and the network could not be checked.",
-        steps: ["Check the connection, and any VPN, then retry.", `If it keeps failing, ${askForAccess(ctx).replace(/^Ask/, "ask")}`] };
+        steps: blockedSteps(ctx, "Check the connection, and any VPN, then retry.", `If it keeps failing, ${askForAccess(ctx).replace(/^Ask/, "ask")}`) };
   }
 }
 
@@ -94,8 +108,8 @@ export function diagnoseNpm(failure, ctx) {
     return withLog({ title: "A server refused the download", exitCode: EXIT.blocked, who: ADMIN,
       fact: `The answer to ${failure.url ?? "a download"} was ${failure.status ?? code.slice(1)} ${failure.status === 401 || code === "E401" ? "Unauthorized" : "Forbidden"}.`,
       cause: "A security policy on the registry, a proxy or a mirror does not allow this package, or this registry.",
-      steps: [`Show ${ADMIN} this address and the package versions the skill pins, and ask them to allow them, or for an approved npm mirror.`,
-        "For a mirror, set IANDCARROLL_SKILLS_REGISTRY to its address and retry."] });
+      steps: blockedSteps(ctx, ...(ctx.mirror ? [] : [askPrivate]),
+        `${ctx.mirror ? "Show" : "If not, show"} ${ADMIN} this address and the package versions the skill pins, and ask them to allow them.`) });
   }
   if (code === "E404" || failure.status === 404) {
     return withLog({ title: "A pinned package was not found", exitCode: EXIT.failed, who: ctx.mirror ? ADMIN : YOU,

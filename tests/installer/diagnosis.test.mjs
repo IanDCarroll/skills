@@ -76,6 +76,38 @@ test("each kind of network block points at the admins and names the host and por
   }
 });
 
+const PRIVATE = "https://artifacts.example.com/npm/repo/";
+const blockedCases = [
+  ["DNS filtering", fetchFailed("ENOTFOUND"), verdict(VERDICTS.dnsBlocked)],
+  ["a firewall", fetchFailed("ECONNREFUSED"), verdict(VERDICTS.registryBlocked)],
+  ["a proxy that refuses", fetchFailed("ECONNRESET"), verdict(VERDICTS.proxyRefuses)],
+  ["an unchecked network", fetchFailed("ECONNRESET"), null],
+  ["a 403", { code: "E403", status: 403, url: "https://registry.npmjs.org/x.tgz", logPath: "/l.log", tail: [] }, null],
+  ["a 401", { code: "E401", status: 401, url: "https://registry.npmjs.org/x.tgz", logPath: "/l.log", tail: [] }, null],
+];
+
+test("a blocked public registry first suggests the private registry npm is already set to use", () => {
+  for (const [name, failure, network] of blockedCases) {
+    const d = diagnoseNpm(failure, ctx(network, { proxy: { shown: "proxy.example:8080" }, npmRegistry: PRIVATE }));
+    assert.equal(d.steps[0], `npm on this computer is set to use the registry ${PRIVATE}, which may be the one you are meant to use. Set IANDCARROLL_SKILLS_REGISTRY to that address and retry.`, name);
+  }
+});
+
+test("a blocked public registry with no private one set asks whether there is one to use", () => {
+  for (const [name, failure, network] of blockedCases) {
+    const d = diagnoseNpm(failure, ctx(network, { proxy: { shown: "proxy.example:8080" } }));
+    assert.match(d.steps.join(" "), /[Aa]sk whoever manages this computer \(often an IT help desk or security team\) whether you are meant to use a private npm registry, such as a company mirror\. If so, set IANDCARROLL_SKILLS_REGISTRY to its https address and retry\./, name);
+  }
+});
+
+test("the private-registry hint is left out once a mirror is chosen, when offline, or for an unusable address", () => {
+  const blocked = verdict(VERDICTS.registryBlocked);
+  const steps = (extra, network = blocked) => diagnoseNpm(fetchFailed("ECONNREFUSED"), ctx(network, extra)).steps.join(" ");
+  assert.doesNotMatch(steps({ npmRegistry: PRIVATE, mirror: true }), /npm on this computer is set to use/);
+  assert.doesNotMatch(steps({ npmRegistry: PRIVATE }, verdict(VERDICTS.offline)), /npm on this computer is set to use/);
+  assert.doesNotMatch(steps({ npmRegistry: "http://artifacts.example.com/npm/" }), /npm on this computer is set to use/);
+});
+
 test("a network that wants a proxy asks the admins for its address", () => {
   const d = diagnoseNpm(fetchFailed("ETIMEDOUT"), ctx(verdict(VERDICTS.proxyRequired)));
   assert.equal(d.who, ADMIN);
