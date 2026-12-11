@@ -4,7 +4,7 @@ import path from "node:path";
 import { readTools, binScript } from "./tools.mjs";
 import { requiredNode, parseVersion, compareVersions, formatVersion } from "./versions.mjs";
 import { missingBuilds, platformLabel } from "./platform.mjs";
-import { toolsRoot, staleStaging, stagingName, lastErrorLogName, STAGING_PREFIX } from "./paths.mjs";
+import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
 import { classifyNetwork, proxyFrom, registryEndpoint } from "./network.mjs";
@@ -191,7 +191,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     await sys.remove(path.join(staging, ".npm-logs"));
     sys.copy(path.join(c.skillDir, "package-lock.json"), path.join(staging, "installed-lock.json"));
     // The old tools step aside rather than being deleted, so a failed move can put them back.
-    const previous = path.join(c.root, `${STAGING_PREFIX}previous-${c.skill}-${pid}`);
+    const previous = path.join(c.root, previousName(c.skill, pid));
     const hadTools = sys.exists(c.target);
     try {
       if (hadTools) await sys.rename(c.target, previous);
@@ -230,5 +230,3 @@ export function skillsWithTools(repoSkills, sys) {
   }
   return found;
 }
-
-export { STAGING_PREFIX };

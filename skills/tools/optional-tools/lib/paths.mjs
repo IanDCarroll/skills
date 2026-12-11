@@ -16,18 +16,23 @@ export function stagingName(skill, pid) {
   return `${STAGING_PREFIX}${skill}-${pid}`;
 }
 
+// Where an install sets the old tools aside while it moves the new ones into place.
+export function previousName(skill, pid) {
+  return stagingName(`previous-${skill}`, pid);
+}
+
 export function lastErrorLogName(skill) {
   return `.last-error-${skill}.log`;
 }
 
-// Staging folders whose installer is no longer running, for example after a
-// forced stop or a power cut. Those of live installers are left alone.
+// Staging and set-aside folders whose installer is no longer running, for
+// example after a forced stop or a power cut. Those of live installers are left alone.
 export function staleStaging(entries, isAlive, skill = null) {
   return entries.filter((entry) => {
     if (!entry.startsWith(STAGING_PREFIX)) return false;
     const match = /^(.+)-(\d+)$/.exec(entry.slice(STAGING_PREFIX.length));
     if (!match) return false;
-    if (skill !== null && match[1] !== skill) return false;
+    if (skill !== null && match[1] !== skill && match[1] !== `previous-${skill}`) return false;
     return !isAlive(Number(match[2]));
   });
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { lowerBound, requiredNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
 import { appliesToPlatform, missingBuilds } from "../../skills/tools/optional-tools/lib/platform.mjs";
-import { toolsRoot, staleStaging, stagingName } from "../../skills/tools/optional-tools/lib/paths.mjs";
+import { toolsRoot, staleStaging, stagingName, previousName } from "../../skills/tools/optional-tools/lib/paths.mjs";
 import { readTools } from "../../skills/tools/optional-tools/lib/tools.mjs";
 import { detectState } from "../../skills/tools/optional-tools/lib/detect-state.mjs";
 import { FIND_REUSE, readJson } from "./helpers.mjs";
@@ -65,6 +65,13 @@ test("only staging folders of installers that stopped running are stale", () => 
   const alive = (pid) => pid === 22;
   assert.deepEqual(staleStaging(entries, alive), [stagingName("find-reuse", 11), stagingName("other", 33)]);
   assert.deepEqual(staleStaging(entries, alive, "find-reuse"), [stagingName("find-reuse", 11)]);
+});
+
+test("a skill's stale folders include the old tools an install set aside before it stopped", () => {
+  const entries = [previousName("find-reuse", 11), previousName("find-reuse", 22), previousName("other", 33), stagingName("find-reuse", 44)];
+  const alive = (pid) => pid === 22;
+  assert.equal(previousName("find-reuse", 11), ".staging-previous-find-reuse-11");
+  assert.deepEqual(staleStaging(entries, alive, "find-reuse"), [previousName("find-reuse", 11), stagingName("find-reuse", 44)]);
 });
 
 test("find-reuse declares each tool with why and where it comes from, pinned in its lockfile", () => {
