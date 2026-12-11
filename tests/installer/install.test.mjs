@@ -248,15 +248,25 @@ test("remove leaves the folders of an install that is still running", async (t) 
   assert.match(said.at(-1), /\.staging-demo-skill-111/);
 });
 
-test("a registry setting that is not an http or https address is refused before anything is written", async (t) => {
-  for (const bad of ["mirror.test/npm", "ftp://mirror.test/npm/"]) {
+test("a registry setting that is not an https address is refused before anything is written", async (t) => {
+  for (const bad of ["mirror.test/npm", "ftp://mirror.test/npm/", "http://mirror.test/npm/"]) {
     const w = world(t);
     const { sys, calls } = fakeSystem(w, { env: { IANDCARROLL_SKILLS_REGISTRY: bad } });
     const r = await run(w, sys);
     assert.equal(r.exitCode, EXIT.usage);
     assert.equal(calls.npm.length, 0);
     assert.equal(fs.existsSync(w.root), false);
-    assert.match(r.said, new RegExp(`IANDCARROLL_SKILLS_REGISTRY is "${bad.replace(/[./]/g, "\\$&")}", which is not a web address\\. Set it to the mirror's address, such as https://mirror\\.example\\.com/npm/, or unset it to use the public registry\\.`));
+    assert.match(r.said, new RegExp(`IANDCARROLL_SKILLS_REGISTRY is "${bad.replace(/[./]/g, "\\$&")}", which is not an https address\\. Set it to the mirror's https address, such as https://mirror\\.example\\.com/npm/, or unset it to use the public registry\\.`));
+  }
+});
+
+test("a plain http registry is allowed only on this computer, for a local test mirror", async (t) => {
+  for (const local of ["http://localhost:4873/", "http://127.0.0.1:4873/", "http://[::1]:4873/"]) {
+    const w = world(t);
+    const { sys, calls } = fakeSystem(w, { env: { IANDCARROLL_SKILLS_REGISTRY: local } });
+    const r = await run(w, sys);
+    assert.equal(r.exitCode, EXIT.ok, local);
+    assert.ok(calls.npm[0].args.includes(`--registry=${local}`));
   }
 });
 

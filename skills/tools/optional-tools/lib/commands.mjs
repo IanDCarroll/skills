@@ -8,7 +8,7 @@ import { missingBuilds, platformLabel } from "./platform.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
-import { classifyNetwork, isWebAddress, proxyFrom, registryEndpoint } from "./network.mjs";
+import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint } from "./network.mjs";
 import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
 import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
 import { EXIT } from "./exit-codes.mjs";
@@ -122,8 +122,8 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   if (!loaded) return { exitCode: EXIT.usage };
   const { lock, tools } = loaded;
   const registryUrl = sys.env.IANDCARROLL_SKILLS_REGISTRY || PUBLIC_REGISTRY;
-  if (!isWebAddress(registryUrl)) {
-    say(announce(`IANDCARROLL_SKILLS_REGISTRY is "${registryUrl}", which is not a web address. Set it to the mirror's address, such as https://mirror.example.com/npm/, or unset it to use the public registry.`));
+  if (!isSecureRegistry(registryUrl)) {
+    say(announce(`IANDCARROLL_SKILLS_REGISTRY is "${registryUrl}", which is not an https address. Set it to the mirror's https address, such as https://mirror.example.com/npm/, or unset it to use the public registry.`));
     return { exitCode: EXIT.usage };
   }
 

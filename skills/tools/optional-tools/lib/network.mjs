@@ -46,9 +46,12 @@ export function proxyFrom({ env, npmConfig }) {
   }
 }
 
-export function isWebAddress(text) {
+// An https address, or plain http to this computer for a local test mirror.
+// Plain http elsewhere would send any token the mirror needs in the clear.
+export function isSecureRegistry(text) {
   try {
-    return ["http:", "https:"].includes(new URL(text).protocol);
+    const url = new URL(text);
+    return url.protocol === "https:" || (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname));
   } catch {
     return false;
   }
