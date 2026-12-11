@@ -17,3 +17,27 @@ jobs:
         run: python3 scripts/check-skills.py
       - name: Tests
         run: python3 -m unittest discover -s tests -v
+
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ["20", "22"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Installer tests
+        shell: bash
+        run: node --test tests/installer/*.test.mjs
+      - name: Real install of every skill's tools
+        shell: bash
+        env:
+          IANDCARROLL_SKILLS_TOOLS: ${{ runner.temp }}/tools
+        run: |
+          node skills/tools/optional-tools/optional-tools.mjs install-all
+          node skills/tools/optional-tools/optional-tools.mjs detect skills/engineering/find-reuse
+          node skills/tools/optional-tools/optional-tools.mjs remove-all
