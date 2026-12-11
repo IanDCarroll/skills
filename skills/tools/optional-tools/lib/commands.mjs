@@ -69,6 +69,11 @@ export function detect(c, sys, say, print) {
   });
   say(announce(state.reason));
   if (!state.usable) return { exitCode: 1 };
+  const shared = sharedRoot({ platform: sys.platform, folder: sys.folderInfo(c.root), uid: sys.uid() });
+  if (shared) {
+    say(announce(`The tools in ${c.root} are not used: ${shared}, so another account could have replaced them. Set IANDCARROLL_SKILLS_TOOLS to a folder only you can write, and install again.`));
+    return { exitCode: 1 };
+  }
   print(c.bin);
   return { exitCode: EXIT.ok };
 }

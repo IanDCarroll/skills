@@ -327,6 +327,18 @@ test("a tools folder another account can write is refused before anything is dow
   assert.match(r.said, /Set IANDCARROLL_SKILLS_TOOLS to a folder only you can write/);
 });
 
+test("detect does not hand out tools from a folder another account can write", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w);
+  const { c } = await run(w, sys);
+  const said = [];
+  const printed = [];
+  const shared = { ...sys, folderInfo: () => ({ mode: 0o41777, uid: 0 }), uid: () => 501 };
+  assert.equal(detect(c, shared, (s) => said.push(s), (s) => printed.push(s)).exitCode, 1);
+  assert.deepEqual(printed, []);
+  assert.match(said.join("\n"), new RegExp(`The tools in ${w.root.replace(/[\\/.]/g, "\\$&")} are not used: it belongs to another account and anyone can write to it, so another account could have replaced them\\.`));
+});
+
 test("a lockfile package npm could not check is refused before anything is downloaded", async (t) => {
   const w = world(t);
   const file = path.join(w.skillDir, "package-lock.json");
