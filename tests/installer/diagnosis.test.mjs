@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyNetwork, proxyFrom, registryEndpoint, VERDICTS } from "../../skills/tools/optional-tools/lib/network.mjs";
-import { ADMIN, YOU, diagnoseNpm, nodeTooOld, noBuild, toolBlocked, cannotWrite } from "../../skills/tools/optional-tools/lib/diagnosis.mjs";
+import { ADMIN, YOU, diagnoseNpm, nodeTooOld, npmMissing, noBuild, toolBlocked, cannotWrite } from "../../skills/tools/optional-tools/lib/diagnosis.mjs";
 import { EXIT } from "../../skills/tools/optional-tools/lib/exit-codes.mjs";
 import { formatDiagnosis, describeTools, step } from "../../skills/tools/optional-tools/lib/messages.mjs";
 
@@ -136,6 +136,11 @@ test("an old Node names both versions", () => {
 test("npm's own range in an engine error becomes the Node version to install", () => {
   const d = diagnoseNpm({ ...fetchFailed("EBADENGINE"), nodeRequired: ">=20", nodeActual: "v18.20.4" }, ctx(null));
   assert.equal(d.steps[0], "Install Node 20 or newer from https://nodejs.org or your usual package manager, then retry.");
+});
+
+test("missing npm says where it was looked for", () => {
+  assert.equal(npmMissing().fact,
+    "Node is installed, but npm was not found. The installer looks for npm's npm-cli.js in the folder this Node came with, then in each folder on PATH.");
 });
 
 test("an error npm gives no reason for shows its last lines and the log", () => {

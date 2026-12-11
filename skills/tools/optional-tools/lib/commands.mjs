@@ -124,7 +124,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   say(step.checkNode(formatVersion(required)));
   if (compareVersions(parseVersion(nodeVersion), required) < 0) return fail(nodeTooOld({ required, actual: nodeVersion }), c, say);
   const npm = sys.npm();
-  if (!npm) return fail(npmMissing({ platform: sys.platform }), c, say);
+  if (!npm) return fail(npmMissing(), c, say);
   const missing = missingBuilds(lock, c.platformInfo);
   if (missing.length) return fail(noBuild({ missing, platformName: platformLabel(c.platformInfo) }), c, say);
 
