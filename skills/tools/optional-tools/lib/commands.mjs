@@ -163,7 +163,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
       const failure = { ...parseNpmFailure(result.errorCode ? `npm error code ${result.errorCode}\n${result.stderr}` : result.stderr, log ? sys.readText(log) : ""), logPath: log ? kept : null };
       const d = await networkDiagnosis(failure, c, sys, npm, registryUrl, say);
       await cleanUp();
-      return fail(d, c, say);
+      return stopped ? { exitCode: EXIT.interrupted } : fail(d, c, say);
     }
 
     say(step.checkTools());
@@ -182,13 +182,18 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     swapping = true;
     await sys.remove(path.join(staging, ".npm-logs"));
     sys.copy(path.join(c.skillDir, "package-lock.json"), path.join(staging, "installed-lock.json"));
+    // The old tools step aside rather than being deleted, so a failed move can put them back.
+    const previous = path.join(c.root, `${STAGING_PREFIX}previous-${c.skill}-${pid}`);
+    const hadTools = sys.exists(c.target);
     try {
-      await sys.remove(c.target);
+      if (hadTools) await sys.rename(c.target, previous);
       await sys.rename(staging, c.target);
     } catch (error) {
+      if (hadTools && !sys.exists(c.target)) await sys.rename(previous, c.target).catch(() => {});
       await cleanUp();
       return fail(cannotWrite({ path: c.target, code: error.code ?? String(error), platform: sys.platform }), c, say);
     }
+    if (hadTools) await sys.remove(previous);
     await sys.remove(path.join(c.root, lastErrorLogName(c.skill)));
     say(step.done({ skill: c.skill, bin: c.bin }));
     print(c.bin);

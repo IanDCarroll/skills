@@ -52,7 +52,7 @@ function fakeSystem(w, overrides = {}) {
       return { status: 0, signal: null, stdout: "", stderr: "" };
     },
     runTool: () => overrides.toolResult ?? { status: 0, signal: null, errorCode: null, stdout: "1.0.0", stderr: "" },
-    async probe(host, port) { calls.probes.push(`${host}:${port}`); return overrides.probe?.(host) ?? { host, dns: true, tcp: true }; },
+    async probe(host, port) { calls.probes.push(`${host}:${port}`); return overrides.probe?.(host, (signal) => stopHandler(signal)) ?? { host, dns: true, tcp: true }; },
     stopChild: () => { calls.stopChild++; },
     onStop: (handler) => { stopHandler = handler; return () => { stopHandler = null; }; },
     ...(overrides.sys ?? {}),
@@ -203,4 +203,35 @@ test("detect refuses tools installed from older pins, and remove deletes them an
 test("control hosts take an optional port", () => {
   assert.deepEqual(controlHosts({}), [{ host: "example.com", port: 443 }, { host: "wikipedia.org", port: 443 }]);
   assert.deepEqual(controlHosts({ IANDCARROLL_SKILLS_PROBE_HOSTS: "127.0.0.1:8080, x.test" }), [{ host: "127.0.0.1", port: 8080 }, { host: "x.test", port: 443 }]);
+});
+
+test("stopping during the network checks reports the stop, not the failure", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, {
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "" },
+    npmLog: "171 http fetch GET https://registry.npmjs.org/x.tgz attempt 1 failed with ECONNREFUSED\n",
+    probe: (host, stop) => { stop("SIGINT"); return { host, dns: true, tcp: true }; },
+  });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.interrupted);
+  assert.doesNotMatch(r.said, /Could not install/);
+  assert.match(r.said, /Cleaned up: removed/);
+});
+
+test("if the new tools cannot be moved into place, the old ones are put back", async (t) => {
+  const w = world(t);
+  await run(w, fakeSystem(w).sys);
+  const installed = fs.readFileSync(path.join(w.root, "demo-skill", "installed-lock.json"), "utf8");
+  fs.writeFileSync(path.join(w.skillDir, "package-lock.json"), installed.replace(/1\.0\.0/g, "1.0.1"));
+  const { sys } = fakeSystem(w);
+  const rename = sys.rename;
+  sys.rename = async (from, to) => {
+    if (path.basename(from).startsWith(".staging-demo-skill-")) throw Object.assign(new Error("busy"), { code: "EBUSY" });
+    return rename(from, to);
+  };
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.folder);
+  assert.match(r.said, /EBUSY/);
+  assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
+  assert.equal(fs.readFileSync(path.join(w.root, "demo-skill", "installed-lock.json"), "utf8"), installed);
 });
