@@ -26,6 +26,15 @@ jobs:
         run: python3 scripts/check-workflows.py
       - name: Tests
         run: python3 -m unittest discover -s tests -v
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - name: find-reuse rule tests
+        run: |
+          export IANDCARROLL_SKILLS_TOOLS="$RUNNER_TEMP/tools"
+          BIN=$(node skills/tools/optional-tools/optional-tools.mjs install skills/engineering/find-reuse)
+          cd skills/engineering/find-reuse/ast-grep
+          "$BIN/ast-grep" test --skip-snapshot-tests
 
   installer:
     strategy:

@@ -1,0 +1,13 @@
+id: auth-header
+language: TypeScript
+severity: info
+message: Builds an authorization header. Auth helpers are often written more than once.
+rule:
+  any:
+    - kind: pair
+      has: { field: key, regex: "^['\"]?(?i:authorization)['\"]?$" }
+    - kind: assignment_expression
+      has:
+        field: left
+        kind: subscript_expression
+        has: { field: index, regex: "^['\"](?i:authorization)['\"]$" }

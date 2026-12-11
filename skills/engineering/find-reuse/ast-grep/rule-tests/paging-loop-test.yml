@@ -1,0 +1,7 @@
+id: paging-loop
+valid:
+  - "for (const row of rows) { total += row.count; }"
+invalid:
+  - "while (cursor) { const res = await list(cursor); cursor = res.nextCursor; }"
+  - "do { const res = await get(page); page = page + 1; } while (more);"
+  - "for (;;) { const res = await get(url); if (!res.next) break; url = res.next; }"

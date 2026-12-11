@@ -1,0 +1,7 @@
+id: auth-header
+valid:
+  - "const headers = { Accept: 'application/json' };"
+invalid:
+  - "const headers = { Authorization: `Bearer ${token}` };"
+  - "fetch(url, { headers: { authorization: 'Basic ' + creds } });"
+  - "headers['Authorization'] = 'token ' + token;"

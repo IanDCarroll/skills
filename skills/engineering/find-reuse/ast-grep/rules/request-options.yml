@@ -1,0 +1,9 @@
+id: request-options
+language: TypeScript
+severity: info
+message: A request options object. Repeated option objects are a candidate for one request helper.
+rule:
+  kind: object
+  has:
+    kind: pair
+    has: { field: key, regex: "^['\"]?headers['\"]?$" }
