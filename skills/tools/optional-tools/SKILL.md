@@ -7,44 +7,60 @@ metadata:
 
 # optional-tools
 
-The procedure every skill with outside tools follows. The calling skill lists its tools, each with what it is for and a link to its source, and ships them pinned in a `package.json` and `package-lock.json` in its own folder.
+The procedure every skill with outside tools follows. The calling skill ships its tools pinned in a `package.json` and `package-lock.json` in its own folder; the `package.json` lists each tool under `tools` with what it is for and a link to its source.
+
+Everything runs through one Node script, the same way on Linux, macOS and Windows. It needs Node 20 or newer and the npm that comes with it, and nothing else:
+
+```bash
+node <this-skill-folder>/optional-tools.mjs <command> <calling-skill-folder>
+```
+
+It writes only the answer to stdout (a bin folder, or the question to ask) and narrates each step, and why, on stderr. Pass that narration on to the person.
 
 ## 1. Detect
 
-Run:
-
-```bash
-bash <this-skill-folder>/detect.sh <calling-skill-folder>
-```
-
-It prints the bin folder when the tools in `$IANDCARROLL_SKILLS_TOOLS/<skill>` (default `~/.cache/iandcarroll-skills/tools/<skill>`) were installed from the calling skill's current `package-lock.json`. Use the tools from there and skip to the skill's work. It exits 1 when they are missing, were installed from older pins, or a past install failed; go to step 2. Tools found elsewhere on `PATH` do not count, because they lack the pinned packages the skill's tools rely on.
+Run `detect`. If it exits 0, it printed the bin folder: use the tools from there and skip to the skill's work. It exits 1 when they are missing, were installed from older pins, or a past install failed; go to step 2. Tools found elsewhere on `PATH` do not count, because they lack the pinned packages the skill's tools rely on.
 
 ## 2. Ask
 
-If `detect.sh` exits 1, ask once, before fetching anything. Name each tool, say in a few words what it is for, and link its source, for example:
+Run `describe` and put the question it prints to the person, once, before fetching anything. It names each tool, what it is for and its source, and where the tools will go. If `detect` said the tools were installed from older pins, say they need updating.
 
-> This skill can use these tools to speed up the search. May I install them into ~/.cache/iandcarroll-skills/tools/find-reuse?
-> - jscpd finds copied code: https://github.com/kucherenko/jscpd
-> - dependency-cruiser maps imports: https://github.com/sverweij/dependency-cruiser
-> - typescript lets dependency-cruiser read .ts files: https://github.com/microsoft/TypeScript
-> - ast-grep finds repeated code shapes: https://github.com/ast-grep/ast-grep
-
-If the tools were installed before from older pins, say they need updating and ask the same way.
-
-Skip the question if the person has said yes already in this session, or ran `scripts/install-tools.sh` (the tools are then found in step 1).
+Skip the question if the person said yes already in this session, or ran `install-all` (the tools are then found in step 1).
 
 ## 3. Install
 
-On a yes, run:
+On a yes, run `install`. It:
 
-```bash
-bash <this-skill-folder>/install.sh <calling-skill-folder>
-```
+- checks Node, npm and that the tools have builds for this computer;
+- downloads into a staging folder beside the tools folder with `npm ci`, install scripts off, every file checked against the lockfile's checksums;
+- checks each tool starts, then moves the staging folder into place and prints the bin folder.
 
-It copies the calling skill's lockfile into the tools folder and runs `npm ci` from the public npm registry with install scripts turned off. It fails if the installed Node is older than a tool needs. It prints the bin folder to use. Nothing is written into the repo being worked on. Some tools print a note that their install script did not run; it is harmless.
+If it fails or is stopped (Ctrl+C, a closed terminal), it removes what it made and keeps only npm's log, at the path it prints. Tools already installed stay as they were.
+
+On failure it prints what happened, the likely cause, the network checks it ran, the next steps and who can help. Show the person that report as it is. Do not work around it: do not turn off TLS checks, change npm's settings or use another registry unless the report says to.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Installed |
+| 2 | Not a skill with tools, or a usage error |
+| 3 | Node or npm missing or too old, or no build for this computer |
+| 4 | This computer is offline |
+| 5 | The network or a policy blocks the registry; whoever manages this computer can help |
+| 6 | The tools folder cannot be written |
+| 7 | Security software stopped a tool from running |
+| 8 | npm failed for another reason |
+| 130 | Stopped by the person |
 
 ## 4. Fall back
 
-If the answer is no, Node or npm is missing or too old, or the install fails, carry on with the calling skill's manual procedure. In the findings, say only:
+If the answer is no, or the install fails, carry on with the calling skill's manual procedure. In the findings, say only:
 
 > Tools not used to analyze; proceeding with manual alone.
+
+## Other commands and settings
+
+- `remove <skill>` deletes a skill's tools; `install-all` and `remove-all` cover every skill in this repo.
+- `IANDCARROLL_SKILLS_TOOLS` sets the tools folder. The default is `~/.cache/iandcarroll-skills/tools` (or `$XDG_CACHE_HOME/iandcarroll-skills/tools`) on Linux and macOS, and `%LOCALAPPDATA%\iandcarroll-skills\tools` on Windows.
+- `IANDCARROLL_SKILLS_REGISTRY` points the install at an approved npm mirror instead of the public registry.
+- `IANDCARROLL_SKILLS_PROBE_HOSTS` lists the well-known hosts (`host` or `host:port`) compared with the registry to tell a blocked registry from no network.
+- On Windows the bin folder holds `.cmd` files; run a tool as `<bin>\<tool>.cmd`.

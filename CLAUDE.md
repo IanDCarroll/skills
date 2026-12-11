@@ -24,7 +24,9 @@ A skill that uses an outside tool follows detect, ask, fall back, as `skills/too
 2. **Ask**: if it is missing, ask once before fetching it, saying what each tool is for and linking its source. Skip the question when the user has already opted in.
 3. **Fall back**: if the answer is no, or the fetch fails, run the skill's manual procedure and say only "Tools not used to analyze; proceeding with manual alone."
 
-A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, and installed with `npm ci` from the public npm registry into a user-level folder (`$IANDCARROLL_SKILLS_TOOLS`, default `~/.cache/iandcarroll-skills/tools`), never into the repo being worked on. `skills/tools/optional-tools/detect.sh` finds one skill's tools and `install.sh` installs them; `scripts/install-tools.sh` installs them all.
+A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, with a `tools` list saying what each is for and where its source is. They are installed with `npm ci` into a user-level folder (`$IANDCARROLL_SKILLS_TOOLS`), never into the repo being worked on. `node skills/tools/optional-tools/optional-tools.mjs` detects, describes, installs and removes them on Linux, macOS and Windows; `install-all` installs them all.
+
+The installer is plain Node with no dependencies. Its logic lives in pure modules under `skills/tools/optional-tools/lib/` (values in, values out); only `system.mjs` touches the computer. Its tests are in `tests/installer/`: run `node --test tests/installer/*.test.mjs`. Every failure message says what happened, the likely cause, what to do next and who can help, and an install cleans up after itself when it fails or is stopped.
 
 ## Prose
 
