@@ -11,16 +11,25 @@ The procedure every skill with outside tools follows. The calling skill lists it
 
 ## 1. Detect
 
-The tools folder is `$IANDCARROLL_SKILLS_TOOLS/<skill>`, or `~/.cache/iandcarroll-skills/tools/<skill>` when that variable is unset. If `node_modules/.bin` in it holds every tool the skill needs, use them from there and skip to the skill's work. Tools already on `PATH` at the pinned versions count too.
+Run:
+
+```bash
+bash <this-skill-folder>/detect.sh <calling-skill-folder>
+```
+
+It prints the bin folder when the tools in `$IANDCARROLL_SKILLS_TOOLS/<skill>` (default `~/.cache/iandcarroll-skills/tools/<skill>`) were installed from the calling skill's current `package-lock.json`. Use the tools from there and skip to the skill's work. It exits 1 when they are missing, were installed from older pins, or a past install failed; go to step 2. Tools found elsewhere on `PATH` do not count, because they lack the pinned packages the skill's tools rely on.
 
 ## 2. Ask
 
-If any tool is missing, ask once, before fetching anything. Name each tool, say in a few words what it is for, and link its source, for example:
+If `detect.sh` exits 1, ask once, before fetching anything. Name each tool, say in a few words what it is for, and link its source, for example:
 
-> This skill can use three tools to speed up the search. May I install them into ~/.cache/iandcarroll-skills/tools/find-reuse?
+> This skill can use these tools to speed up the search. May I install them into ~/.cache/iandcarroll-skills/tools/find-reuse?
 > - jscpd finds copied code: https://github.com/kucherenko/jscpd
 > - dependency-cruiser maps imports: https://github.com/sverweij/dependency-cruiser
+> - typescript lets dependency-cruiser read .ts files: https://github.com/microsoft/TypeScript
 > - ast-grep finds repeated code shapes: https://github.com/ast-grep/ast-grep
+
+If the tools were installed before from older pins, say they need updating and ask the same way.
 
 Skip the question if the person has said yes already in this session, or ran `scripts/install-tools.sh` (the tools are then found in step 1).
 
@@ -32,10 +41,10 @@ On a yes, run:
 bash <this-skill-folder>/install.sh <calling-skill-folder>
 ```
 
-It copies the calling skill's lockfile into the tools folder and runs `npm ci` from the public npm registry with install scripts turned off. It prints the bin folder to use. Nothing is written into the repo being worked on. Some tools print a note that their install script did not run; it is harmless.
+It copies the calling skill's lockfile into the tools folder and runs `npm ci` from the public npm registry with install scripts turned off. It fails if the installed Node is older than a tool needs. It prints the bin folder to use. Nothing is written into the repo being worked on. Some tools print a note that their install script did not run; it is harmless.
 
 ## 4. Fall back
 
-If the answer is no, Node or npm is missing, or the install fails, carry on with the calling skill's manual procedure. In the findings, say only:
+If the answer is no, Node or npm is missing or too old, or the install fails, carry on with the calling skill's manual procedure. In the findings, say only:
 
 > Tools not used to analyze; proceeding with manual alone.

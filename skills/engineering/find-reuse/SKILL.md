@@ -9,4 +9,4 @@ metadata:
 
 Stub. The first draft lands with issue #4.
 
-Uses optional tools (see the optional-tools skill): jscpd, dependency-cruiser and ast-grep, pinned in this folder's `package-lock.json`.
+Uses optional tools (see the optional-tools skill): jscpd, dependency-cruiser (with typescript, so it can read .ts files) and ast-grep, pinned in this folder's `package-lock.json`.
