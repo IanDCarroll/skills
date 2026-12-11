@@ -129,9 +129,12 @@ export function controlHosts(env) {
 async function networkDiagnosis(failure, c, sys, npm, registryUrl, cwd, say) {
   const registry = registryEndpoint(registryUrl);
   const mirror = !sameRegistry(registryUrl, PUBLIC_REGISTRY);
-  const npmRegistry = mirror ? null : sys.npmConfig(npm, "registry", cwd);
+  const network = NETWORK_CODES.test(failure.code ?? "");
+  // Only a refusal or a network failure could mean npm is meant to use another registry.
+  const refused = [401, 403].includes(failure.status) || /^E40[13]$/.test(failure.code ?? "");
+  const npmRegistry = mirror || !(network || refused) ? null : sys.npmConfig(npm, "registry", cwd);
   const ctx = { registry, root: c.root, platform: sys.platform, network: null, proxy: null, mirror, npmRegistry };
-  if (!NETWORK_CODES.test(failure.code ?? "")) return diagnoseNpm(failure, ctx);
+  if (!network) return diagnoseNpm(failure, ctx);
   say(step.checkNetwork());
   const proxy = proxyFrom({ env: sys.env, npmConfig: { "https-proxy": sys.npmConfig(npm, "https-proxy", cwd), proxy: sys.npmConfig(npm, "proxy", cwd) } });
   const [registryProbe, proxyProbe, ...controlProbes] = await Promise.all([

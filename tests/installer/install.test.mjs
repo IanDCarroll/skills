@@ -203,6 +203,16 @@ test("the public registry's address without its last slash is still the public r
   assert.match(r.said, /whether you are meant to use a private npm registry/);
 });
 
+test("npm's registry setting is looked up only for a failure that could be a block", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, {
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "npm error code EINTEGRITY\nnpm error sha512 integrity checksum failed\n" },
+  });
+  const r = await run(w, sys);
+  assert.match(r.said, /did not match its pinned checksum/);
+  assert.deepEqual(calls.configCwds, []);
+});
+
 test("a tool stopped on start fails the install and leaves the old tools in place", async (t) => {
   const w = world(t);
   const first = fakeSystem(w);
