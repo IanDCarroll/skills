@@ -20,6 +20,7 @@ export const step = {
   done: ({ skill, bin }) => announce(`Done. ${skill}'s tools are in ${bin}`),
   removed: (paths) => announce(`Cleaned up: removed ${paths.join(", ")}`),
   stopped: (signal) => announce(`Stopped (${signal}). Cleaning up before exit; stop again to exit at once.`),
+  leftover: ({ path, code }) => announce(`Could not delete the old tools at ${path} (${code}); the next install or remove clears them.`),
   stoppedAfterSwap: ({ signal, skill, bin }) =>
     announce(`Stopped (${signal}) after ${skill}'s tools were moved into place, so they are installed, in ${bin}`),
   stoppedAgain: (signal) => announce(`Stopped again (${signal}). Exiting now without cleaning up; the next install or remove clears what is left.`),

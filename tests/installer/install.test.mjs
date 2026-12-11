@@ -278,3 +278,18 @@ test("a stop during the move into place waits for it, then is reported, so insta
   assert.match(r.said, /Stopped \(SIGINT\) after .*tools were moved into place/);
   assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
 });
+
+test("old tools that cannot be deleted after a successful move leave the install a success", async (t) => {
+  const w = world(t);
+  await run(w, fakeSystem(w).sys);
+  const { sys } = fakeSystem(w);
+  const remove = sys.remove;
+  sys.remove = async (target) => {
+    if (path.basename(target).startsWith(".staging-previous-")) throw Object.assign(new Error("busy"), { code: "EBUSY" });
+    return remove(target);
+  };
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.deepEqual(r.printed, [path.join(w.root, "demo-skill", "node_modules", ".bin")]);
+  assert.match(r.said, /Could not delete the old tools at .*\.staging-previous-demo-skill-4242 \(EBUSY\); the next install or remove clears them\./);
+});

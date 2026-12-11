@@ -201,8 +201,10 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
       await cleanUp();
       return fail(cannotWrite({ path: c.target, code: error.code ?? String(error), platform: sys.platform }), c, say);
     }
-    if (hadTools) await sys.remove(previous);
-    await sys.remove(path.join(c.root, lastErrorLogName(c.skill)));
+    // The new tools are in place, so a leftover here is untidy, not a failure.
+    for (const leftover of [...(hadTools ? [previous] : []), path.join(c.root, lastErrorLogName(c.skill))]) {
+      await sys.remove(leftover).catch((error) => say(step.leftover({ path: leftover, code: error.code ?? String(error) })));
+    }
     if (stopped) {
       say(step.stoppedAfterSwap({ signal: stopped, skill: c.skill, bin: c.bin }));
       return { exitCode: EXIT.interrupted };
