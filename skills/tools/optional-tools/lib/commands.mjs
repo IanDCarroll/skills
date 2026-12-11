@@ -8,7 +8,7 @@ import { missingBuilds, platformLabel } from "./platform.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot, parentFolders } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
-import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint } from "./network.mjs";
+import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint, sameRegistry } from "./network.mjs";
 import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, sharedFolder, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
 import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
 import { EXIT } from "./exit-codes.mjs";
@@ -128,7 +128,7 @@ export function controlHosts(env) {
 
 async function networkDiagnosis(failure, c, sys, npm, registryUrl, cwd, say) {
   const registry = registryEndpoint(registryUrl);
-  const mirror = registryUrl !== PUBLIC_REGISTRY;
+  const mirror = !sameRegistry(registryUrl, PUBLIC_REGISTRY);
   const npmRegistry = mirror ? null : sys.npmConfig(npm, "registry", cwd);
   const ctx = { registry, root: c.root, platform: sys.platform, network: null, proxy: null, mirror, npmRegistry };
   if (!NETWORK_CODES.test(failure.code ?? "")) return diagnoseNpm(failure, ctx);

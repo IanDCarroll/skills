@@ -2,7 +2,7 @@
 // what to try next, and who can help. Every function here takes facts and
 // returns a diagnosis; none of them reads the computer.
 import { EXIT } from "./exit-codes.mjs";
-import { VERDICTS, isSecureRegistry } from "./network.mjs";
+import { VERDICTS, isSecureRegistry, sameRegistry } from "./network.mjs";
 import { PINNED_REGISTRY } from "./lockfile.mjs";
 import { formatVersion, lowerBound } from "./versions.mjs";
 
@@ -25,13 +25,12 @@ const askPrivate = `Ask ${ADMIN} whether you are meant to use a private npm regi
 const askForAccess = (ctx) => ctx.mirror
   ? `Ask ${ADMIN} to allow downloads from ${where(ctx)}, then retry.`
   : `${askPrivate} If not, ask them to allow downloads from ${where(ctx)}.`;
-const withoutSlash = (url) => url.replace(/\/+$/, "");
 
 // A computer that blocks the public registry often has npm set to the
 // registry it is meant to use instead, as a private registry's login does.
 function npmRegistryStep(ctx) {
   const registry = ctx.npmRegistry;
-  if (ctx.mirror || !registry || withoutSlash(registry) === withoutSlash(PINNED_REGISTRY) || !isSecureRegistry(registry)) return null;
+  if (ctx.mirror || !registry || sameRegistry(registry, PINNED_REGISTRY) || !isSecureRegistry(registry)) return null;
   return `npm on this computer is set to use the registry ${registry}, which may be the one you are meant to use. ` +
     "Set IANDCARROLL_SKILLS_REGISTRY to that address and retry.";
 }

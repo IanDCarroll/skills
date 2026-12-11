@@ -193,6 +193,16 @@ test("npm set to the public registry adds no private-registry hint", async (t) =
   assert.match(r.said, /whether you are meant to use a private npm registry/);
 });
 
+test("the public registry's address without its last slash is still the public registry, not a mirror", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, {
+    env: { IANDCARROLL_SKILLS_REGISTRY: "https://registry.npmjs.org" },
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "npm error code E403\nnpm error 403 403 Forbidden - GET https://registry.npmjs.org/demo/-/demo-1.0.0.tgz\n" },
+  });
+  const r = await run(w, sys);
+  assert.match(r.said, /whether you are meant to use a private npm registry/);
+});
+
 test("a tool stopped on start fails the install and leaves the old tools in place", async (t) => {
   const w = world(t);
   const first = fakeSystem(w);
