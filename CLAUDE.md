@@ -18,13 +18,17 @@ A local, gitignored `.deny-list` holds the client terms to keep out. The pre-com
 
 ## Tools a skill uses
 
-A skill that uses an outside tool follows detect, ask, fall back:
+A skill that uses an outside tool follows detect, ask, fall back, as `skills/tools/optional-tools/SKILL.md` spells out:
 
-1. **Detect**: use the tool if it is already installed.
+1. **Detect**: use the tools if they are installed from the skill's current pins.
 2. **Ask**: if it is missing, ask once before fetching it, saying what each tool is for and linking its source. Skip the question when the user has already opted in.
 3. **Fall back**: if the answer is no, or the fetch fails, run the skill's manual procedure and say only "Tools not used to analyze; proceeding with manual alone."
 
-A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, and installed with `npm ci` from the public npm registry into a user-level folder, never into the repo being worked on.
+A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, with a `tools` list saying what each is for and where its source is. They are installed with `npm ci` into a user-level folder (`$IANDCARROLL_SKILLS_TOOLS`), never into the repo being worked on. `node skills/tools/optional-tools/optional-tools.mjs` detects, describes, installs and removes them on Linux, macOS and Windows; `install-all` installs them all.
+
+Every package in a skill's lockfile must come from `https://registry.npmjs.org/` with a `sha512` checksum, or the installer refuses it: npm checks a download only against a checksum the lockfile has. A new skill with tools also gets an npm entry in `.github/dependabot.yml`. CI pins actions to commit SHAs and keeps a read-only token; `python3 scripts/check-workflows.py` checks both.
+
+The installer is plain Node with no dependencies. Its logic lives in pure modules under `skills/tools/optional-tools/lib/` (values in, values out); only `system.mjs` touches the computer. Its tests are in `tests/installer/`: run `node --test tests/installer/*.test.mjs`. Every failure message says what happened, the likely cause, what to do next and who can help, and an install cleans up after itself when it fails or is stopped.
 
 ## Prose
 
