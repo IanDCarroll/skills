@@ -43,6 +43,22 @@ class CheckSkills(unittest.TestCase):
             path = skill(tmp, "find-reuse", GOOD.replace("status: draft", "status: done"))
             self.assertEqual(check_skills.problems(path), ["status 'done' is not one of stub, draft, ready"])
 
+    def test_two_skills_with_one_name_in_different_buckets_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for bucket in ("discovery", "engineering"):
+                path = pathlib.Path(tmp) / "skills" / bucket / "find-reuse" / "SKILL.md"
+                path.parent.mkdir(parents=True)
+                path.write_text(GOOD)
+            self.assertEqual(check_skills.main(pathlib.Path(tmp)), 1)
+            self.assertEqual(check_skills.duplicate_names(pathlib.Path(tmp)),
+                             ["find-reuse is the name of more than one skill: "
+                              "skills/discovery/find-reuse, skills/engineering/find-reuse"])
+
+    def test_distinct_names_are_not_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill(tmp, "find-reuse", GOOD)
+            self.assertEqual(check_skills.duplicate_names(pathlib.Path(tmp)), [])
+
 
 if __name__ == "__main__":
     unittest.main()
