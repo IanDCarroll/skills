@@ -133,6 +133,11 @@ test("an old Node names both versions", () => {
   assert.match(diagnoseNpm({ ...fetchFailed("EBADENGINE"), nodeRequired: ">= 20.0.0", nodeActual: "v18.20.4" }, ctx(null)).fact, /v18\.20\.4.*>= 20\.0\.0/);
 });
 
+test("npm's own range in an engine error becomes the Node version to install", () => {
+  const d = diagnoseNpm({ ...fetchFailed("EBADENGINE"), nodeRequired: ">=20", nodeActual: "v18.20.4" }, ctx(null));
+  assert.equal(d.steps[0], "Install Node 20 or newer from https://nodejs.org or your usual package manager, then retry.");
+});
+
 test("an error npm gives no reason for shows its last lines and the log", () => {
   const d = diagnoseNpm({ code: "EWEIRD", status: null, url: null, logPath: "/l.log", tail: ["npm error boom"] }, ctx(null));
   assert.match(d.fact, /npm error boom/);

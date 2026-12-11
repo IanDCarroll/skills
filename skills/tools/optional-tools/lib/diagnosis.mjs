@@ -3,7 +3,7 @@
 // returns a diagnosis; none of them reads the computer.
 import { EXIT } from "./exit-codes.mjs";
 import { VERDICTS } from "./network.mjs";
-import { formatVersion } from "./versions.mjs";
+import { formatVersion, lowerBound } from "./versions.mjs";
 
 export const ADMIN = "whoever manages this computer (often an IT help desk or security team)";
 export const YOU = "you";
@@ -141,7 +141,7 @@ export function nodeTooOld({ required, actual }) {
   return { title: "Node is too old for these tools", exitCode: EXIT.prerequisite, who: YOU,
     fact: `This computer has Node ${actual}, and the tools need ${need}${Array.isArray(required) ? " or newer" : ""}.`,
     cause: "One of the pinned tools does not run on this Node version.",
-    steps: [`Install Node ${Array.isArray(required) ? required[0] : need} or newer from https://nodejs.org or your usual package manager, then retry.`,
+    steps: [`Install Node ${(Array.isArray(required) ? required : lowerBound(String(required ?? "")))?.[0] ?? need} or newer from https://nodejs.org or your usual package manager, then retry.`,
       `If you cannot install software on this computer, ask ${ADMIN}.`],
     evidence: [] };
 }
