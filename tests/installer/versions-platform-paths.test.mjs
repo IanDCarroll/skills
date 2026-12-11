@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { lowerBound, requiredNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
 import { appliesToPlatform, missingBuilds } from "../../skills/tools/optional-tools/lib/platform.mjs";
-import { toolsRoot, staleStaging, stagingName, previousName } from "../../skills/tools/optional-tools/lib/paths.mjs";
+import { toolsRoot, staleStaging, stagingName, previousName, sharedRoot } from "../../skills/tools/optional-tools/lib/paths.mjs";
 import { readTools, binScript } from "../../skills/tools/optional-tools/lib/tools.mjs";
 import { detectState } from "../../skills/tools/optional-tools/lib/detect-state.mjs";
 import { FIND_REUSE, readJson } from "./helpers.mjs";
@@ -105,6 +105,16 @@ test("a package's command script must sit inside the package", () => {
   assert.equal(binScript({ bin: { demo: "/usr/bin/env" } }, "demo"), null);
   assert.equal(binScript({ bin: { demo: "C:\\Windows\\cmd.exe" } }, "demo"), null);
   assert.equal(binScript({ bin: { demo: "bin\\..\\..\\x.js" } }, "demo"), null);
+});
+
+test("a tools folder another account can write is named, because it could swap the tools", () => {
+  const me = 501;
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40755, uid: me }, uid: me }), null);
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40775, uid: me }, uid: me }), null);
+  assert.equal(sharedRoot({ platform: "darwin", folder: { mode: 0o41777, uid: 0 }, uid: me }), "it belongs to another account and anyone can write to it");
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40777, uid: me }, uid: me }), "anyone can write to it");
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40755, uid: 0 }, uid: me }), "it belongs to another account");
+  assert.equal(sharedRoot({ platform: "win32", folder: { mode: 0o40666, uid: 0 }, uid: -1 }), null);
 });
 
 test("detect uses tools only when installed from the skill's current pins", () => {

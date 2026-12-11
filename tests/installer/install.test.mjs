@@ -288,6 +288,18 @@ test("a tool whose command points outside its package is not run, and nothing is
   assert.match(r.said, /demo 1\.0\.0 names no command "demo" inside its own folder, so it was not run\./);
 });
 
+test("a tools folder another account can write is refused before anything is downloaded into it", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, { sys: { folderInfo: () => ({ mode: 0o41777, uid: 0 }), uid: () => 501 } });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.folder);
+  assert.equal(calls.npm.length, 0);
+  assert.deepEqual(fs.readdirSync(w.root), []);
+  assert.match(r.said, new RegExp(`Could not install demo-skill's tools: The tools folder is shared with other accounts\\.`));
+  assert.match(r.said, /it belongs to another account and anyone can write to it, so they could replace the tools/);
+  assert.match(r.said, /Set IANDCARROLL_SKILLS_TOOLS to a folder only you can write/);
+});
+
 test("a lockfile package npm could not check is refused before anything is downloaded", async (t) => {
   const w = world(t);
   const file = path.join(w.skillDir, "package-lock.json");

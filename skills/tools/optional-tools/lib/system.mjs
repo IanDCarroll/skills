@@ -29,6 +29,8 @@ export function makeSystem({ env = process.env, platform = process.platform, tim
     writeText: (file, text) => fs.writeFileSync(file, text),
     copy: (from, to) => fs.copyFileSync(from, to),
     mkdir: (dir) => fs.mkdirSync(dir, { recursive: true }),
+    folderInfo: (dir) => { const { mode, uid } = fs.statSync(dir); return { mode, uid }; },
+    uid: () => (process.getuid ? process.getuid() : -1),
     list: (dir) => { try { return fs.readdirSync(dir); } catch { return []; } },
     removeNow: (target) => fs.rmSync(target, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }),
     newestFile: (dir) => {

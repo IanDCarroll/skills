@@ -5,11 +5,11 @@ import { readTools, binScript } from "./tools.mjs";
 import { uncheckedPackages, PINNED_REGISTRY } from "./lockfile.mjs";
 import { requiredNode, parseVersion, compareVersions, formatVersion } from "./versions.mjs";
 import { missingBuilds, platformLabel } from "./platform.mjs";
-import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName } from "./paths.mjs";
+import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
 import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint } from "./network.mjs";
-import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
+import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, sharedFolder, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
 import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
 import { EXIT } from "./exit-codes.mjs";
 
@@ -161,6 +161,8 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   });
   try {
     sys.mkdir(c.root);
+    const shared = sharedRoot({ platform: sys.platform, folder: sys.folderInfo(c.root), uid: sys.uid() });
+    if (shared) { offStop(); return fail(sharedFolder({ path: c.root, reason: shared }), c, say); }
     const stale = staleStaging(sys.list(c.root), (p) => p !== pid && sys.isAlive(p));
     if (stale.length) {
       say(step.cleanStale(stale));

@@ -36,3 +36,14 @@ export function staleStaging(entries, isAlive, skill = null) {
     return !isAlive(Number(match[2]));
   });
 }
+
+// Why a tools folder is unsafe on macOS and Linux, or null. Another account
+// that can write to it could replace the tools between installs. Windows keeps
+// the default under the person's own profile, so it is not checked there.
+export function sharedRoot({ platform, folder, uid }) {
+  if (platform === "win32") return null;
+  const reasons = [];
+  if (folder.uid !== uid) reasons.push("it belongs to another account");
+  if (folder.mode & 0o002) reasons.push("anyone can write to it");
+  return reasons.length ? reasons.join(" and ") : null;
+}

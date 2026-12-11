@@ -175,6 +175,14 @@ export function cannotWrite({ path, code, platform }) {
     evidence: [] };
 }
 
+export function sharedFolder({ path, reason }) {
+  return { title: "The tools folder is shared with other accounts", exitCode: EXIT.folder, who: YOU,
+    fact: `${path} is not safe for tools: ${reason}, so they could replace the tools between installs.`,
+    cause: "IANDCARROLL_SKILLS_TOOLS points at a shared folder, such as /tmp.",
+    steps: ["Set IANDCARROLL_SKILLS_TOOLS to a folder only you can write, such as one in your home folder, or unset it to use the default, and retry."],
+    evidence: [] };
+}
+
 const WINDOWS_POLICY = /group policy|Application Control|Device Guard|software restriction|blocked by your (organization|administrator)/i;
 
 export function toolOutsidePackage({ tool }) {
