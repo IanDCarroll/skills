@@ -101,3 +101,46 @@ test("Ctrl+C during the download stops npm, removes the unfinished install and e
   assert.match(r.stderr, /Cleaned up: removed/);
   assert.equal(fs.existsSync(w.root), false);
 });
+
+test("a folder that is not a skill with tools is refused before npm runs", async (t) => {
+  const w = world(t);
+  fs.rmSync(path.join(w.skillDir, "package-lock.json"));
+  const r = await exec(w, ["install", w.skillDir], "hang");
+  assert.equal(r.code, 2);
+  assert.match(r.stderr, /has no package-lock\.json, so it has no tools to install/);
+  assert.equal(fs.existsSync(path.join(w.base, "started")), false);
+});
+
+function twoSkills(w) {
+  const skills = path.join(w.base, "skills");
+  for (const name of ["first", "second"]) fs.cpSync(w.skillDir, path.join(skills, "engineering", name), { recursive: true });
+  fs.mkdirSync(path.join(skills, "tools", "no-tools"), { recursive: true });
+  return skills;
+}
+
+test("install-all installs every skill that pins tools, and remove-all removes them", async (t) => {
+  const w = world(t);
+  const skills = twoSkills(w);
+  const r = await exec(w, ["install-all", skills], "ok");
+  assert.equal(r.code, 0, r.stderr);
+  assert.deepEqual(fs.readdirSync(w.root).sort(), ["first", "second"]);
+  assert.equal((await exec(w, ["remove-all", skills], "ok")).code, 0);
+  assert.equal(fs.existsSync(w.root), false);
+});
+
+test("install-all stops at the first failure and leaves nothing half installed", async (t) => {
+  const w = world(t);
+  const skills = twoSkills(w);
+  const r = await exec(w, ["install-all", skills], "refused");
+  assert.equal(r.code, 5);
+  assert.equal((r.stderr.match(/Downloading/g) ?? []).length, 1);
+  assert.deepEqual(fs.readdirSync(w.root), [".last-error-first.log"]);
+});
+
+test("detect finds nothing after a failed install", async (t) => {
+  const w = world(t);
+  await exec(w, ["install", w.skillDir], "refused");
+  const r = await exec(w, ["detect", w.skillDir], "ok");
+  assert.equal(r.code, 1);
+  assert.equal(r.stdout, "");
+});

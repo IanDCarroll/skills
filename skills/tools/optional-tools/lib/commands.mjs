@@ -32,7 +32,8 @@ function fail(d, c, say) {
 
 function loadTools(c, say) {
   if (c.lockText === null || c.packageText === null) {
-    say(announce(`${c.skillDir} has no package.json and package-lock.json, so it has no tools to install.`));
+    const missing = [c.packageText === null && "package.json", c.lockText === null && "package-lock.json"].filter(Boolean);
+    say(announce(`${c.skillDir} has no ${missing.join(" or ")}, so it has no tools to install. Check the path is a skill's folder.`));
     return null;
   }
   const lock = JSON.parse(c.lockText);

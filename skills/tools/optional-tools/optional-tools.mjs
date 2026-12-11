@@ -15,8 +15,8 @@ const USAGE = `usage: node optional-tools.mjs <command> <skill-folder>
   describe SKILL   print the question to ask before installing: each tool, what it is for, its source
   install SKILL    download the skill's pinned tools into the user's tools folder, check they run, print the folder
   remove SKILL     delete the skill's tools
-  install-all      install the tools of every skill in this repo
-  remove-all       delete every skill's tools
+  install-all [SKILLS]  install the tools of every skill in this repo (or under the SKILLS folder); stops at the first failure
+  remove-all [SKILLS]   delete the tools of every skill in this repo (or under the SKILLS folder)
 
 stdout carries only the tools folder or the question; everything else goes to stderr.
 Exit codes: 0 ok, 1 not detected, 2 usage, 3 Node, npm or platform, 4 offline,
@@ -37,7 +37,9 @@ function platformInfo() {
 
 async function main([command, skillArg]) {
   const sys = makeSystem();
-  const repoSkills = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  const repoSkills = skillArg && command.endsWith("-all")
+    ? path.resolve(skillArg)
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
   const context = (dir) => skillContext({ skillDir: path.resolve(dir), sys, home: os.homedir(), platformInfo: platformInfo() });
   const needsSkill = ["detect", "describe", "install", "remove"].includes(command);
   if (!command || command === "--help" || command === "-h" || (needsSkill && !skillArg)) {
