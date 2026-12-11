@@ -127,7 +127,13 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     if (removed.length) say(step.removed(removed));
   };
   const offStop = sys.onStop((signal) => {
-    if (stopped) return;
+    // A second stop is for when npm or the cleanup hangs: end now, and let the next run sweep up.
+    if (stopped) {
+      say(step.stoppedAgain(signal));
+      sys.stopChild("SIGKILL");
+      sys.exitNow(EXIT.interrupted);
+      return;
+    }
     stopped = signal;
     if (swapping) return;
     say(step.stopped(signal));

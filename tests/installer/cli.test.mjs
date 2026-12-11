@@ -97,7 +97,7 @@ test("Ctrl+C during the download stops npm, removes the unfinished install and e
   child.kill("SIGINT");
   const r = await done;
   assert.equal(r.code, 130, r.stderr);
-  assert.match(r.stderr, /Stopped \(SIGINT\)\. Cleaning up before exit\./);
+  assert.match(r.stderr, /Stopped \(SIGINT\)\. Cleaning up before exit; stop again to exit at once\./);
   assert.match(r.stderr, /Cleaned up: removed/);
   assert.equal(fs.existsSync(w.root), false);
 });

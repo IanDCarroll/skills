@@ -72,9 +72,10 @@ export function makeSystem({ env = process.env, platform = process.platform, tim
       const result = spawnSync(npm.command, [...npm.prefix, "config", "get", key], { env, encoding: "utf8", windowsHide: true, timeout: 15000 });
       return result.status === 0 ? result.stdout.trim() : null;
     },
-    stopChild() {
-      if (child) child.kill();
+    stopChild(signal = "SIGTERM") {
+      if (child) child.kill(signal);
     },
+    exitNow: (code) => process.exit(code),
     // On Windows a tool's .cmd shim needs a shell, so run the tool's own script with this Node instead.
     runTool(file, script) {
       const [command, args] = platform === "win32" ? [process.execPath, [script, "--version"]] : [file, ["--version"]];

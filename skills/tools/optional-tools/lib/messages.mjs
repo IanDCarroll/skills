@@ -19,7 +19,8 @@ export const step = {
   checkNetwork: () => announce("The download failed. Checking the network to see why."),
   done: ({ skill, bin }) => announce(`Done. ${skill}'s tools are in ${bin}`),
   removed: (paths) => announce(`Cleaned up: removed ${paths.join(", ")}`),
-  stopped: (signal) => announce(`Stopped (${signal}). Cleaning up before exit.`),
+  stopped: (signal) => announce(`Stopped (${signal}). Cleaning up before exit; stop again to exit at once.`),
+  stoppedAgain: (signal) => announce(`Stopped again (${signal}). Exiting now without cleaning up; the next install or remove clears what is left.`),
 };
 
 export function formatDiagnosis(d, { skill }) {

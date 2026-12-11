@@ -29,7 +29,7 @@ function world(t, { engines = ">=18", lockVersion = "1.0.0" } = {}) {
 // Real files, fake processes: npm "installs" by writing the package, and nothing touches the network.
 function fakeSystem(w, overrides = {}) {
   const real = makeSystem({ env: { IANDCARROLL_SKILLS_TOOLS: w.root, ...(overrides.env ?? {}) }, platform: "linux" });
-  const calls = { npm: [], probes: [], stopChild: 0 };
+  const calls = { npm: [], probes: [], stopChild: 0, stopSignals: [], exits: [] };
   let stopHandler = null;
   const sys = {
     ...real,
@@ -53,7 +53,8 @@ function fakeSystem(w, overrides = {}) {
     },
     runTool: () => overrides.toolResult ?? { status: 0, signal: null, errorCode: null, stdout: "1.0.0", stderr: "" },
     async probe(host, port) { calls.probes.push(`${host}:${port}`); return overrides.probe?.(host, (signal) => stopHandler(signal)) ?? { host, dns: true, tcp: true }; },
-    stopChild: () => { calls.stopChild++; },
+    stopChild: (signal) => { calls.stopChild++; calls.stopSignals.push(signal ?? "SIGTERM"); },
+    exitNow: (code) => { calls.exits.push(code); },
     onStop: (handler) => { stopHandler = handler; return () => { stopHandler = null; }; },
     ...(overrides.sys ?? {}),
   };
@@ -114,6 +115,18 @@ test("stopping during the download stops npm and removes everything it made", as
   assert.match(r.said, /Stopped \(SIGINT\)\. Cleaning up/);
   assert.match(r.said, /Cleaned up: removed .*\.staging-demo-skill-4242/);
   assert.equal(fs.existsSync(w.root), false, "the tools folder it created is gone too");
+});
+
+test("a second stop ends the install at once, killing npm, for when npm or the cleanup hangs", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, {
+    duringNpm: async ({ stop }) => { stop("SIGINT"); stop("SIGINT"); },
+    npmResult: { status: null, signal: "SIGKILL", stdout: "", stderr: "" },
+  });
+  const r = await run(w, sys);
+  assert.deepEqual(calls.stopSignals, ["SIGTERM", "SIGKILL"]);
+  assert.deepEqual(calls.exits, [EXIT.interrupted]);
+  assert.match(r.said, /Stopped again \(SIGINT\)\. Exiting now without cleaning up; the next install or remove clears what is left\./);
 });
 
 test("a refused download is checked against the network, and the staging folder is removed", async (t) => {
