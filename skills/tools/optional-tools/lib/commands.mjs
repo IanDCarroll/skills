@@ -2,6 +2,7 @@
 // modules what they mean, and reports through `say` (stderr) and `print` (stdout).
 import path from "node:path";
 import { readTools, binScript } from "./tools.mjs";
+import { uncheckedPackages, PINNED_REGISTRY } from "./lockfile.mjs";
 import { requiredNode, parseVersion, compareVersions, formatVersion } from "./versions.mjs";
 import { missingBuilds, platformLabel } from "./platform.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName } from "./paths.mjs";
@@ -46,6 +47,12 @@ function loadTools(c, say) {
     }
   }
   const lock = parsed["package-lock.json"];
+  const unchecked = uncheckedPackages(lock);
+  if (unchecked.length) {
+    say(announce(`${c.skill}'s package-lock.json pins packages npm cannot check: ${unchecked.join("; ")}. ` +
+      `Every package must come from ${PINNED_REGISTRY} with a sha512 checksum, so what is downloaded is what was reviewed. Restore the lockfile from the skills repo.`));
+    return null;
+  }
   const { tools, problems } = readTools(parsed["package.json"], lock);
   if (problems.length) {
     say(announce(`${c.skill}'s package.json does not describe its tools: ${problems.join("; ")}.`));

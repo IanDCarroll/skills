@@ -20,7 +20,9 @@ function world(t) {
     tools: [{ package: "demo", bin: "demo", purpose: "does a demo", source: "https://example.com/demo" }],
   }));
   fs.writeFileSync(path.join(skillDir, "package-lock.json"), JSON.stringify({
-    lockfileVersion: 3, packages: { "": {}, "node_modules/demo": { version: "1.0.0", engines: { node: ">=18" } } },
+    lockfileVersion: 3, packages: { "": {}, "node_modules/demo": {
+      version: "1.0.0", engines: { node: ">=18" },
+      resolved: "https://registry.npmjs.org/demo/-/demo-1.0.0.tgz", integrity: "sha512-AAAA" } },
   }));
   return { base, skillDir, root: path.join(base, "tools") };
 }

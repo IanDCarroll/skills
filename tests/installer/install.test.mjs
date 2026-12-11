@@ -20,7 +20,9 @@ function world(t, { engines = ">=18", lockVersion = "1.0.0" } = {}) {
     tools: [{ package: "demo", bin: "demo", purpose: "does a demo", source: "https://example.com/demo" }],
   }));
   fs.writeFileSync(path.join(skillDir, "package-lock.json"), JSON.stringify({
-    lockfileVersion: 3, packages: { "": {}, "node_modules/demo": { version: lockVersion, engines: { node: engines } } },
+    lockfileVersion: 3, packages: { "": {}, "node_modules/demo": {
+      version: lockVersion, engines: { node: engines },
+      resolved: `https://registry.npmjs.org/demo/-/demo-${lockVersion}.tgz`, integrity: "sha512-AAAA" } },
   }));
   const root = path.join(base, "tools");
   return { base, skillDir, root };
@@ -253,6 +255,21 @@ test("a registry setting that is not an http or https address is refused before 
     assert.equal(fs.existsSync(w.root), false);
     assert.match(r.said, new RegExp(`IANDCARROLL_SKILLS_REGISTRY is "${bad.replace(/[./]/g, "\\$&")}", which is not a web address\\. Set it to the mirror's address, such as https://mirror\\.example\\.com/npm/, or unset it to use the public registry\\.`));
   }
+});
+
+test("a lockfile package npm could not check is refused before anything is downloaded", async (t) => {
+  const w = world(t);
+  const file = path.join(w.skillDir, "package-lock.json");
+  const lock = JSON.parse(fs.readFileSync(file, "utf8"));
+  delete lock.packages["node_modules/demo"].integrity;
+  fs.writeFileSync(file, JSON.stringify(lock));
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.usage);
+  assert.equal(calls.npm.length, 0);
+  assert.equal(fs.existsSync(w.root), false);
+  assert.match(r.said, /demo-skill's package-lock\.json pins packages npm cannot check: node_modules\/demo has no sha512 checksum\./);
+  assert.match(r.said, /so what is downloaded is what was reviewed\. Restore the lockfile from the skills repo\./);
 });
 
 test("a lockfile that is not valid JSON is named, not reported as an unexpected error", async (t) => {
