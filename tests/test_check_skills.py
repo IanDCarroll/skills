@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import pathlib
 import tempfile
 import unittest
@@ -49,7 +51,9 @@ class CheckSkills(unittest.TestCase):
                 path = pathlib.Path(tmp) / "skills" / bucket / "find-reuse" / "SKILL.md"
                 path.parent.mkdir(parents=True)
                 path.write_text(GOOD)
-            self.assertEqual(check_skills.main(pathlib.Path(tmp)), 1)
+            with contextlib.redirect_stdout(io.StringIO()) as printed:
+                self.assertEqual(check_skills.main(pathlib.Path(tmp)), 1)
+            self.assertIn("find-reuse is the name of more than one skill", printed.getvalue())
             self.assertEqual(check_skills.duplicate_names(pathlib.Path(tmp)),
                              ["find-reuse is the name of more than one skill: "
                               "skills/discovery/find-reuse, skills/engineering/find-reuse"])
