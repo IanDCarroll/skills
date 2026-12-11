@@ -13,6 +13,8 @@ fi
 
 target="${IANDCARROLL_SKILLS_TOOLS:-$HOME/.cache/iandcarroll-skills/tools}/$(basename "$skill")"
 mkdir -p "$target"
+rm -f "$target/installed-lock.json"
 cp "$skill/package.json" "$skill/package-lock.json" "$target/"
-(cd "$target" && npm ci --ignore-scripts --no-audit --no-fund --registry=https://registry.npmjs.org >&2)
+(cd "$target" && npm ci --ignore-scripts --no-audit --no-fund --engine-strict --registry=https://registry.npmjs.org >&2)
+cp "$skill/package-lock.json" "$target/installed-lock.json"
 echo "$target/node_modules/.bin"
