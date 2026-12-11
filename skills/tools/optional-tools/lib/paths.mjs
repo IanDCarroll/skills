@@ -40,10 +40,28 @@ export function staleStaging(entries, isAlive, skill = null) {
 // Why a tools folder is unsafe on macOS and Linux, or null. Another account
 // that can write to it could replace the tools between installs. Windows keeps
 // the default under the person's own profile, so it is not checked there.
-export function sharedRoot({ platform, folder, uid }) {
+// A folder above it is safe if it is the person's or root's, and anyone else who
+// can write in it is held back by the sticky bit of a root-owned folder, as in /tmp.
+export function sharedRoot({ platform, folder, uid, parents = [] }) {
   if (platform === "win32") return null;
   const reasons = [];
   if (folder.uid !== uid) reasons.push("it belongs to another account");
   if (folder.mode & 0o002) reasons.push("anyone can write to it");
+  else if (folder.mode & 0o020) reasons.push("others in its group can write to it");
+  const unsafe = parents.find((p) => {
+    if (p.uid !== uid && p.uid !== 0) return true;
+    const othersWrite = p.mode & 0o022;
+    return othersWrite && !(p.uid === 0 && p.mode & 0o1000);
+  });
+  if (unsafe) reasons.push(`${unsafe.path}, a folder above it, can be renamed or replaced by another account`);
   return reasons.length ? reasons.join(" and ") : null;
+}
+
+// Every folder above dir, nearest first, up to the top of the disk.
+export function parentFolders(dir) {
+  const parents = [];
+  for (let at = path.dirname(dir); ; at = path.dirname(at)) {
+    parents.push(at);
+    if (path.dirname(at) === at) return parents;
+  }
 }

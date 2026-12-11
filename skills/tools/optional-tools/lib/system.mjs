@@ -28,7 +28,8 @@ export function makeSystem({ env = process.env, platform = process.platform, tim
     readTextOrNull: (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return null; } },
     writeText: (file, text) => fs.writeFileSync(file, text),
     copy: (from, to) => fs.copyFileSync(from, to),
-    mkdir: (dir) => fs.mkdirSync(dir, { recursive: true }),
+    // Only the person can write the folders it makes, whatever their umask.
+    mkdir: (dir) => fs.mkdirSync(dir, { recursive: true, mode: 0o700 }),
     folderInfo: (dir) => { const { mode, uid } = fs.statSync(dir); return { mode, uid }; },
     uid: () => (process.getuid ? process.getuid() : -1),
     list: (dir) => { try { return fs.readdirSync(dir); } catch { return []; } },

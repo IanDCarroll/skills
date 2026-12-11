@@ -5,7 +5,7 @@ import { readTools, binScript } from "./tools.mjs";
 import { uncheckedPackages, PINNED_REGISTRY } from "./lockfile.mjs";
 import { requiredNode, parseVersion, compareVersions, formatVersion } from "./versions.mjs";
 import { missingBuilds, platformLabel } from "./platform.mjs";
-import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot } from "./paths.mjs";
+import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot, parentFolders } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
 import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint } from "./network.mjs";
@@ -24,6 +24,13 @@ export function skillContext({ skillDir, sys, home, platformInfo }) {
   const lockText = sys.readTextOrNull(path.join(skillDir, "package-lock.json"));
   const packageText = sys.readTextOrNull(path.join(skillDir, "package.json"));
   return { skill, skillDir, root, target, lockText, packageText, bin: path.join(target, "node_modules", ".bin"), platformInfo };
+}
+
+// Why another account could change the tools in c.root, or null.
+function sharedTools(c, sys) {
+  if (sys.platform === "win32") return null;
+  const parents = parentFolders(c.root).map((dir) => ({ path: dir, ...sys.folderInfo(dir) }));
+  return sharedRoot({ platform: sys.platform, folder: sys.folderInfo(c.root), uid: sys.uid(), parents });
 }
 
 function fail(d, c, say) {
@@ -69,7 +76,7 @@ export function detect(c, sys, say, print) {
   });
   say(announce(state.reason));
   if (!state.usable) return { exitCode: 1 };
-  const shared = sharedRoot({ platform: sys.platform, folder: sys.folderInfo(c.root), uid: sys.uid() });
+  const shared = sharedTools(c, sys);
   if (shared) {
     say(announce(`The tools in ${c.root} are not used: ${shared}, so another account could have replaced them. Set IANDCARROLL_SKILLS_TOOLS to a folder only you can write, and install again.`));
     return { exitCode: 1 };
@@ -179,7 +186,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   });
   try {
     sys.mkdir(c.root);
-    const shared = sharedRoot({ platform: sys.platform, folder: sys.folderInfo(c.root), uid: sys.uid() });
+    const shared = sharedTools(c, sys);
     if (shared) { offStop(); return fail(sharedFolder({ path: c.root, reason: shared }), c, say); }
     if (notOurs(c, sys)) {
       offStop();

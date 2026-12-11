@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { lowerBound, requiredNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
 import { appliesToPlatform, missingBuilds } from "../../skills/tools/optional-tools/lib/platform.mjs";
-import { toolsRoot, staleStaging, stagingName, previousName, sharedRoot } from "../../skills/tools/optional-tools/lib/paths.mjs";
+import { toolsRoot, staleStaging, stagingName, previousName, sharedRoot, parentFolders } from "../../skills/tools/optional-tools/lib/paths.mjs";
 import { readTools, binScript } from "../../skills/tools/optional-tools/lib/tools.mjs";
 import { detectState } from "../../skills/tools/optional-tools/lib/detect-state.mjs";
 import { FIND_REUSE, readJson } from "./helpers.mjs";
@@ -113,10 +113,23 @@ test("a package's command script must sit inside the package", () => {
 test("a tools folder another account can write is named, because it could swap the tools", () => {
   const me = 501;
   assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40755, uid: me }, uid: me }), null);
-  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40775, uid: me }, uid: me }), null);
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40775, uid: me }, uid: me }), "others in its group can write to it");
   assert.equal(sharedRoot({ platform: "darwin", folder: { mode: 0o41777, uid: 0 }, uid: me }), "it belongs to another account and anyone can write to it");
   assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40777, uid: me }, uid: me }), "anyone can write to it");
   assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40755, uid: 0 }, uid: me }), "it belongs to another account");
+  const mine = { path: "/home/someone", mode: 0o40755, uid: me };
+  const top = { path: "/", mode: 0o40755, uid: 0 };
+  const tmp = { path: "/tmp", mode: 0o41777, uid: 0 };
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40700, uid: me }, uid: me, parents: [mine, { path: "/home", mode: 0o40755, uid: 0 }, top] }), null);
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40700, uid: me }, uid: me, parents: [tmp, top] }), null);
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40700, uid: me }, uid: me, parents: [{ path: "/srv/team", mode: 0o40777, uid: 0 }, top] }),
+    "/srv/team, a folder above it, can be renamed or replaced by another account");
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40700, uid: me }, uid: me, parents: [{ path: "/srv/team", mode: 0o40775, uid: me }, top] }),
+    "/srv/team, a folder above it, can be renamed or replaced by another account");
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40700, uid: me }, uid: me, parents: [{ path: "/home/other", mode: 0o40755, uid: 502 }, top] }),
+    "/home/other, a folder above it, can be renamed or replaced by another account");
+  assert.equal(sharedRoot({ platform: "linux", folder: { mode: 0o40700, uid: me }, uid: me, parents: [{ path: "/srv/sticky", mode: 0o41777, uid: 502 }, top] }),
+    "/srv/sticky, a folder above it, can be renamed or replaced by another account");
   assert.equal(sharedRoot({ platform: "win32", folder: { mode: 0o40666, uid: 0 }, uid: -1 }), null);
 });
 
@@ -125,4 +138,8 @@ test("detect uses tools only when installed from the skill's current pins", () =
   assert.match(detectState({ skillLock: "v1", installedLock: null, binFolderExists: false }).reason, /not installed/);
   assert.match(detectState({ skillLock: "v2", installedLock: "v1", binFolderExists: true }).reason, /older pins/);
   assert.match(detectState({ skillLock: "v1", installedLock: "v1", binFolderExists: false }).reason, /not installed/);
+});
+
+test("the folders above a tools folder run up to the top of the disk", () => {
+  assert.deepEqual(parentFolders("/home/someone/.cache/tools"), ["/home/someone/.cache", "/home/someone", "/home", "/"]);
 });

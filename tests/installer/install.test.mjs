@@ -358,6 +358,16 @@ test("a tools folder another account can write is refused before anything is dow
   assert.match(r.said, /Set IANDCARROLL_SKILLS_TOOLS to a folder only you can write/);
 });
 
+test("a tools folder inside a folder another account can write is refused too", async (t) => {
+  const w = world(t);
+  const open = (dir) => (dir === w.base ? { mode: 0o40777, uid: 502 } : { mode: 0o40700, uid: 501 });
+  const { sys, calls } = fakeSystem(w, { sys: { folderInfo: open } });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.folder);
+  assert.equal(calls.npm.length, 0);
+  assert.match(r.said, new RegExp(`${w.base.replace(/[\\/.]/g, "\\$&")}, a folder above it, can be renamed or replaced by another account`));
+});
+
 test("detect does not hand out tools from a folder another account can write", async (t) => {
   const w = world(t);
   const { sys } = fakeSystem(w);
