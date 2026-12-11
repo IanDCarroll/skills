@@ -203,6 +203,10 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     }
     if (hadTools) await sys.remove(previous);
     await sys.remove(path.join(c.root, lastErrorLogName(c.skill)));
+    if (stopped) {
+      say(step.stoppedAfterSwap({ signal: stopped, skill: c.skill, bin: c.bin }));
+      return { exitCode: EXIT.interrupted };
+    }
     say(step.done({ skill: c.skill, bin: c.bin }));
     print(c.bin);
     return { exitCode: EXIT.ok };

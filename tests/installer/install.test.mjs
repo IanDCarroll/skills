@@ -59,6 +59,7 @@ function fakeSystem(w, overrides = {}) {
     stopChild: (signal) => { calls.stopChild++; calls.stopSignals.push(signal ?? "SIGTERM"); },
     exitNow: (code) => { calls.exits.push(code); },
     onStop: (handler) => { stopHandler = handler; return () => { stopHandler = null; }; },
+    stop: (signal) => stopHandler?.(signal),
     ...(overrides.sys ?? {}),
   };
   return { sys, calls };
@@ -263,4 +264,17 @@ test("if the new tools cannot be moved into place, the old ones are put back", a
   assert.match(r.said, /EBUSY/);
   assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
   assert.equal(fs.readFileSync(path.join(w.root, "demo-skill", "installed-lock.json"), "utf8"), installed);
+});
+
+test("a stop during the move into place waits for it, then is reported, so install-all stops too", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w);
+  const rename = sys.rename;
+  sys.rename = async (from, to) => { sys.stop("SIGINT"); return rename(from, to); };
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.interrupted);
+  assert.equal(calls.stopChild, 0);
+  assert.deepEqual(r.printed, []);
+  assert.match(r.said, /Stopped \(SIGINT\) after .*tools were moved into place/);
+  assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
 });
