@@ -180,6 +180,8 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
       if (run.status !== 0 || run.signal || run.errorCode) {
         const file = path.join(c.target, "node_modules", ".bin", tool.bin);
         await cleanUp();
+        // Ctrl+C reaches the tool too, and is handled only once the blocking check returns.
+        if (stopped || run.signal === "SIGINT") return { exitCode: EXIT.interrupted };
         return fail(toolBlocked({ tool, file, result: run, platform: sys.platform }), c, say);
       }
     }

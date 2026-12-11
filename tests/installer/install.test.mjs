@@ -51,7 +51,10 @@ function fakeSystem(w, overrides = {}) {
       fs.writeFileSync(path.join(cwd, "node_modules", ".bin", "demo"), "");
       return { status: 0, signal: null, stdout: "", stderr: "" };
     },
-    runTool: () => overrides.toolResult ?? { status: 0, signal: null, errorCode: null, stdout: "1.0.0", stderr: "" },
+    runTool: () => {
+      overrides.duringTool?.((signal) => stopHandler?.(signal));
+      return overrides.toolResult ?? { status: 0, signal: null, errorCode: null, stdout: "1.0.0", stderr: "" };
+    },
     async probe(host, port) { calls.probes.push(`${host}:${port}`); return overrides.probe?.(host, (signal) => stopHandler(signal)) ?? { host, dns: true, tcp: true }; },
     stopChild: (signal) => { calls.stopChild++; calls.stopSignals.push(signal ?? "SIGTERM"); },
     exitNow: (code) => { calls.exits.push(code); },
@@ -169,6 +172,19 @@ test("a tool stopped on start fails the install and leaves the old tools in plac
   assert.match(r.said, /Security software stopped a tool from running/);
   assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
   assert.equal(fs.readFileSync(path.join(w.root, "demo-skill", "installed-lock.json"), "utf8"), installed);
+});
+
+test("a stop during the tool check is reported as a stop, not as a tool that failed", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, {
+    // The tool check blocks, so the stop is handled only after the tool, also stopped by Ctrl+C, has exited.
+    duringTool: (stop) => setImmediate(() => stop("SIGINT")),
+    toolResult: { status: null, signal: "SIGINT", errorCode: null, stdout: "", stderr: "" },
+  });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.interrupted);
+  assert.doesNotMatch(r.said, /Could not install/);
+  assert.equal(fs.existsSync(w.root), false);
 });
 
 test("staging folders of installs that stopped are removed; a running install's is not", async (t) => {
