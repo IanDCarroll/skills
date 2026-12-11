@@ -1,0 +1,17 @@
+{
+  "name": "iandcarroll",
+  "owner": {
+    "name": "Ian Carroll",
+    "url": "https://github.com/IanDCarroll"
+  },
+  "description": "Ian Carroll's portable agent skills. A stub: not published yet.",
+  "plugins": [
+    {
+      "name": "iandcarroll-skills",
+      "source": "./",
+      "description": "Portable agent skills for discovery, reuse and engineering, with optional deterministic tools.",
+      "category": "engineering",
+      "keywords": ["skills", "discovery", "reuse", "engineering"]
+    }
+  ]
+}

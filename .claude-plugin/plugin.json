@@ -1,0 +1,13 @@
+{
+  "name": "iandcarroll-skills",
+  "version": "0.0.0",
+  "description": "Portable agent skills for discovery, reuse and engineering, with optional deterministic tools.",
+  "author": {
+    "name": "Ian Carroll",
+    "url": "https://github.com/IanDCarroll"
+  },
+  "repository": "https://github.com/IanDCarroll/skills",
+  "license": "MIT",
+  "keywords": ["skills", "discovery", "reuse", "engineering"],
+  "skills": []
+}

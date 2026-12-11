@@ -1,0 +1,29 @@
+# skills
+
+Agent skills, and the deterministic tools they use, that travel from client to client, project to project and repo to repo.
+
+Every skill is written for any source of the same kind: an issue tracker, a CI/build server, a code host, a deploy tool. None of them assumes a particular product. See [GLOSSARY.md](./GLOSSARY.md) for the source roles and the other terms the skills share.
+
+## Buckets
+
+- [`discovery/`](./skills/discovery/README.md): turning a raw capture of a source into a puller and a spec.
+- [`engineering/`](./skills/engineering/README.md): day-to-day code work, useful in any repo.
+- [`tools/`](./skills/tools/README.md): small deterministic tools that other skills and people call.
+
+## Tools are optional
+
+A skill that can use an outside tool looks for it first, asks before fetching it, and works without it if the answer is no. Run `scripts/install-tools.sh` to say yes ahead of time.
+
+## Installing
+
+The repo is laid out as a Claude Code plugin, but is not published yet. To use the skills locally, link them into your agent's skill folders:
+
+```bash
+scripts/link-skills.sh
+```
+
+Each entry is a symlink into this repo, so a `git pull` keeps them current.
+
+## Working on this repo
+
+Work is tracked in GitHub Issues. See [CONTRIBUTING.md](./CONTRIBUTING.md).

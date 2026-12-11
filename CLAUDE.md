@@ -1,0 +1,45 @@
+Skills are organized into bucket folders under `skills/`:
+
+- `discovery/`: turning a raw capture of a source into a puller and a spec
+- `engineering/`: day-to-day code work, useful in any repo
+- `tools/`: small deterministic tools that other skills and people call
+
+Each bucket folder has a `README.md` that lists every skill in it with a one-line description, the skill name linked to its `SKILL.md`. The top-level `README.md` links each bucket.
+
+Every `SKILL.md` starts with front matter holding `name` (the folder's name), a one-line `description` and `metadata.status`: `stub`, `draft` or `ready`. `scripts/check-skills.py` checks this, and CI runs it.
+
+`.claude-plugin/` is a stub: the plugin is not published. Keep `plugin.json`'s `skills` array in step with the skills that are `draft` or `ready`.
+
+## Generic by design
+
+Skills, tools and docs here are used across clients, so they never name a client, its people, hosts, repos, tickets or data. Name a source by its role (issue tracker, CI/build server, code host, deploy tool, chat, wiki), never by product: not "Jira", "Jenkins" or "GitHub Actions". This repo's own tracking may name GitHub, because that is where this repo lives. The open-source dev-waymark repo may be named.
+
+A local, gitignored `.deny-list` holds the client terms to keep out. The pre-commit and commit-msg hooks in `.githooks/` refuse a change that adds one. Run `git config core.hooksPath .githooks` once per clone.
+
+## Tools a skill uses
+
+A skill that uses an outside tool follows detect, ask, fall back:
+
+1. **Detect**: use the tool if it is already installed.
+2. **Ask**: if it is missing, ask once before fetching it, saying what each tool is for and linking its source. Skip the question when the user has already opted in.
+3. **Fall back**: if the answer is no, or the fetch fails, run the skill's manual procedure and say only "Tools not used to analyze; proceeding with manual alone."
+
+A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, and installed with `npm ci` from the public npm registry into a user-level folder, never into the repo being worked on.
+
+## Prose
+
+No em-dashes in this repo's prose. Rewrite the sentence with a comma, colon, period or parentheses instead.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues. Commit subjects are plain, imperative and one line, with `(#n)` when the commit belongs to an issue. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, unchanged. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the root and decisions in `docs/agents/decisions/`. See `docs/agents/domain.md`.

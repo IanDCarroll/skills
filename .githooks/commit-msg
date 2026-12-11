@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Refuses a commit message that holds a term from .deny-list.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+python3 "$root/scripts/check-deny-list.py" "commit message" < "$1"

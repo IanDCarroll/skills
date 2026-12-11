@@ -1,0 +1,6 @@
+# One term per line: an extended regular expression, matched without regard to case.
+# Copy this file to .deny-list (gitignored) and fill in your own client terms.
+acme-health
+acme\.example\.com
+\bACME-[0-9]+\b
+Jane Placeholder

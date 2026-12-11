@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Refuses a commit whose added lines or file names hold a term from .deny-list.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+{
+  git diff --cached --name-only --diff-filter=ACR
+  git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+' | grep -vE '^\+\+\+ ' || true
+} | python3 "$root/scripts/check-deny-list.py" "staged change"
