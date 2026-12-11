@@ -46,6 +46,14 @@ export function proxyFrom({ env, npmConfig }) {
   }
 }
 
+export function isWebAddress(text) {
+  try {
+    return ["http:", "https:"].includes(new URL(text).protocol);
+  } catch {
+    return false;
+  }
+}
+
 export function registryEndpoint(registryUrl) {
   const url = new URL(registryUrl);
   return { host: url.hostname, port: Number(url.port) || (url.protocol === "http:" ? 80 : 443) };

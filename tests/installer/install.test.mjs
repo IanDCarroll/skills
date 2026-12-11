@@ -243,6 +243,18 @@ test("remove leaves the folders of an install that is still running", async (t) 
   assert.match(said.at(-1), /\.staging-demo-skill-111/);
 });
 
+test("a registry setting that is not an http or https address is refused before anything is written", async (t) => {
+  for (const bad of ["mirror.test/npm", "ftp://mirror.test/npm/"]) {
+    const w = world(t);
+    const { sys, calls } = fakeSystem(w, { env: { IANDCARROLL_SKILLS_REGISTRY: bad } });
+    const r = await run(w, sys);
+    assert.equal(r.exitCode, EXIT.usage);
+    assert.equal(calls.npm.length, 0);
+    assert.equal(fs.existsSync(w.root), false);
+    assert.match(r.said, new RegExp(`IANDCARROLL_SKILLS_REGISTRY is "${bad.replace(/[./]/g, "\\$&")}", which is not a web address\\. Set it to the mirror's address, such as https://mirror\\.example\\.com/npm/, or unset it to use the public registry\\.`));
+  }
+});
+
 test("control hosts take an optional port", () => {
   assert.deepEqual(controlHosts({}), [{ host: "example.com", port: 443 }, { host: "wikipedia.org", port: 443 }]);
   assert.deepEqual(controlHosts({ IANDCARROLL_SKILLS_PROBE_HOSTS: "127.0.0.1:8080, x.test" }), [{ host: "127.0.0.1", port: 8080 }, { host: "x.test", port: 443 }]);
