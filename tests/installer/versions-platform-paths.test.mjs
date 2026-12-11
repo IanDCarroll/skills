@@ -15,6 +15,9 @@ test("a range's floor is its lowest branch, and open-ended ranges have none", ()
   assert.deepEqual(lowerBound(">= 20.0.0"), [20, 0, 0]);
   assert.deepEqual(lowerBound("^18.17||>=20"), [18, 17, 0]);
   assert.deepEqual(lowerBound(">=1.2 <2"), [1, 2, 0]);
+  assert.deepEqual(lowerBound("18 - 22"), [18, 0, 0]);
+  assert.deepEqual(lowerBound("^16 || 18.4 - 20"), [16, 0, 0]);
+  assert.deepEqual(lowerBound("18.4 - 20 || >=22"), [18, 4, 0]);
   assert.equal(lowerBound("*"), null);
   assert.equal(lowerBound("<3"), null);
   assert.equal(lowerBound(">=18 || *"), null);

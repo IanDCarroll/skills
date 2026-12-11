@@ -19,6 +19,9 @@ export function formatVersion(v) {
 // The lowest version a range allows, or null when it sets no floor ("*", "<3").
 // Each "||" branch is a way to satisfy the range, so the floor is the lowest branch's.
 function branchFloor(branch) {
+  // A hyphen range "A - B" allows A up to B, so its floor is A.
+  const hyphen = /^\s*(\S+)\s+-\s+\S+\s*$/.exec(branch);
+  if (hyphen) return parseVersion(hyphen[1]);
   const comparators = branch.trim().replace(/([<>=^~]+)\s+/g, "$1").split(/\s+/).filter(Boolean);
   let floor = null;
   for (const comparator of comparators) {
