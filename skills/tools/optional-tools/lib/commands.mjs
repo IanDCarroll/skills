@@ -103,12 +103,12 @@ export function controlHosts(env) {
     });
 }
 
-async function networkDiagnosis(failure, c, sys, npm, registryUrl, say) {
+async function networkDiagnosis(failure, c, sys, npm, registryUrl, cwd, say) {
   const registry = registryEndpoint(registryUrl);
   const ctx = { registry, root: c.root, platform: sys.platform, network: null, proxy: null, mirror: registryUrl !== PUBLIC_REGISTRY };
   if (!NETWORK_CODES.test(failure.code ?? "")) return diagnoseNpm(failure, ctx);
   say(step.checkNetwork());
-  const proxy = proxyFrom({ env: sys.env, npmConfig: { "https-proxy": sys.npmConfig(npm, "https-proxy"), proxy: sys.npmConfig(npm, "proxy") } });
+  const proxy = proxyFrom({ env: sys.env, npmConfig: { "https-proxy": sys.npmConfig(npm, "https-proxy", cwd), proxy: sys.npmConfig(npm, "proxy", cwd) } });
   const [registryProbe, proxyProbe, ...controlProbes] = await Promise.all([
     sys.probe(registry.host, registry.port),
     proxy ? sys.probe(proxy.host, proxy.port) : null,
@@ -187,7 +187,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
       const kept = path.join(c.root, lastErrorLogName(c.skill));
       if (log) sys.copy(log, kept);
       const failure = { ...parseNpmFailure(result.errorCode ? `npm error code ${result.errorCode}\n${result.stderr}` : result.stderr, log ? sys.readText(log) : ""), logPath: log ? kept : null };
-      const d = await networkDiagnosis(failure, c, sys, npm, registryUrl, say);
+      const d = await networkDiagnosis(failure, c, sys, npm, registryUrl, staging, say);
       await cleanUp();
       return stopped ? { exitCode: EXIT.interrupted } : fail(d, c, say);
     }
@@ -196,7 +196,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     for (const tool of tools) {
       const packageDir = path.join(staging, "node_modules", ...tool.package.split("/"));
       const script = path.join(packageDir, binScript(JSON.parse(sys.readText(path.join(packageDir, "package.json"))), tool.bin) ?? "");
-      const run = sys.runTool(path.join(staging, "node_modules", ".bin", tool.bin), script);
+      const run = sys.runTool(path.join(staging, "node_modules", ".bin", tool.bin), script, staging);
       if (run.status !== 0 || run.signal || run.errorCode) {
         const file = path.join(c.target, "node_modules", ".bin", tool.bin);
         await cleanUp();

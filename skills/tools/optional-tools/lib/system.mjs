@@ -68,8 +68,8 @@ export function makeSystem({ env = process.env, platform = process.platform, tim
         });
       });
     },
-    npmConfig(npm, key) {
-      const result = spawnSync(npm.command, [...npm.prefix, "config", "get", key], { env, encoding: "utf8", windowsHide: true, timeout: 15000 });
+    npmConfig(npm, key, cwd) {
+      const result = spawnSync(npm.command, [...npm.prefix, "config", "get", key], { cwd, env, encoding: "utf8", windowsHide: true, timeout: 15000 });
       return result.status === 0 ? result.stdout.trim() : null;
     },
     stopChild(signal = "SIGTERM") {
@@ -77,9 +77,10 @@ export function makeSystem({ env = process.env, platform = process.platform, tim
     },
     exitNow: (code) => process.exit(code),
     // On Windows a tool's .cmd shim needs a shell, so run the tool's own script with this Node instead.
-    runTool(file, script) {
+    // cwd keeps the check out of the folder the installer was started in, whose files it should not trust.
+    runTool(file, script, cwd) {
       const [command, args] = platform === "win32" ? [process.execPath, [script, "--version"]] : [file, ["--version"]];
-      const result = spawnSync(command, args, { env, encoding: "utf8", windowsHide: true, timeout: 60000 });
+      const result = spawnSync(command, args, { cwd, env, encoding: "utf8", windowsHide: true, timeout: 60000 });
       return { status: result.status, signal: result.signal, errorCode: result.error?.code ?? null, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
     },
     async probe(host, port) {

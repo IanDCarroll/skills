@@ -31,12 +31,12 @@ function world(t, { engines = ">=18", lockVersion = "1.0.0" } = {}) {
 // Real files, fake processes: npm "installs" by writing the package, and nothing touches the network.
 function fakeSystem(w, overrides = {}) {
   const real = makeSystem({ env: { IANDCARROLL_SKILLS_TOOLS: w.root, ...(overrides.env ?? {}) }, platform: "linux" });
-  const calls = { npm: [], probes: [], stopChild: 0, stopSignals: [], exits: [] };
+  const calls = { npm: [], probes: [], stopChild: 0, stopSignals: [], exits: [], toolCwds: [], configCwds: [] };
   let stopHandler = null;
   const sys = {
     ...real,
     npm: () => ({ command: "node", prefix: ["npm-cli.js"], shown: "npm-cli.js" }),
-    npmConfig: () => null,
+    npmConfig: (npm, key, cwd) => { calls.configCwds.push(cwd); return null; },
     async runNpm(npm, args, cwd) {
       calls.npm.push({ args, cwd });
       if (overrides.duringNpm) await overrides.duringNpm({ stop: (signal) => stopHandler(signal), cwd });
@@ -53,7 +53,8 @@ function fakeSystem(w, overrides = {}) {
       fs.writeFileSync(path.join(cwd, "node_modules", ".bin", "demo"), "");
       return { status: 0, signal: null, stdout: "", stderr: "" };
     },
-    runTool: () => {
+    runTool: (file, script, cwd) => {
+      calls.toolCwds.push(cwd);
       overrides.duringTool?.((signal) => stopHandler?.(signal));
       return overrides.toolResult ?? { status: 0, signal: null, errorCode: null, stdout: "1.0.0", stderr: "" };
     },
@@ -146,6 +147,8 @@ test("a refused download is checked against the network, and the staging folder 
   const r = await run(w, sys);
   assert.equal(r.exitCode, EXIT.blocked);
   assert.deepEqual(calls.probes.sort(), ["a.test:443", "b.test:8443", "registry.npmjs.org:443"]);
+  // Not the folder the installer was started in, which may be a repo with its own .npmrc.
+  assert.deepEqual(calls.configCwds, [calls.npm[0].cwd, calls.npm[0].cwd]);
   assert.match(r.said, /The network blocks the registry/);
   assert.match(r.said, /Who can help: whoever manages this computer/);
   assert.deepEqual(fs.readdirSync(w.root), [".last-error-demo-skill.log"], "only npm's log is kept, for the person to read");
@@ -255,6 +258,14 @@ test("a registry setting that is not an http or https address is refused before 
     assert.equal(fs.existsSync(w.root), false);
     assert.match(r.said, new RegExp(`IANDCARROLL_SKILLS_REGISTRY is "${bad.replace(/[./]/g, "\\$&")}", which is not a web address\\. Set it to the mirror's address, such as https://mirror\\.example\\.com/npm/, or unset it to use the public registry\\.`));
   }
+});
+
+test("each tool is checked from the staging folder, not the folder the installer was started in", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.deepEqual(calls.toolCwds, [path.join(w.root, ".staging-demo-skill-4242")]);
 });
 
 test("a lockfile package npm could not check is refused before anything is downloaded", async (t) => {
