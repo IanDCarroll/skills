@@ -51,6 +51,15 @@ jobs:
         run: |
           node skills/tools/optional-tools/optional-tools.mjs install-all
           node skills/tools/optional-tools/optional-tools.mjs detect skills/engineering/find-reuse
+      # The lockfile checksums prove the files are the ones pinned; this proves
+      # the registry signed them and checks any publisher attestations.
+      - name: Registry signatures of the installed tools
+        shell: bash
+        env:
+          TOOLS: ${{ runner.temp }}/tools
+        run: |
+          if command -v cygpath >/dev/null; then TOOLS="$(cygpath -u "$TOOLS")"; fi
+          for dir in "$TOOLS"/*/; do (cd "$dir" && npm audit signatures --registry=https://registry.npmjs.org/); done
       - name: Remove every skill's tools
         shell: bash
         env:
