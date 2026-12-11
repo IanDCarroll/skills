@@ -87,14 +87,25 @@ export function describe(c, sys, say, print) {
   return { exitCode: EXIT.ok };
 }
 
+// A folder in the tools folder is the installer's only if it holds the lockfile an install leaves.
+const notOurs = (c, sys) => sys.exists(c.target) && !sys.exists(path.join(c.target, "installed-lock.json"));
+const leftAlone = (c) => `${c.target} was not made by this installer, so it was left alone.`;
+
 export async function remove(c, sys, say) {
+  if (!c.skill || c.lockText === null) {
+    say(announce(`${c.skillDir} has no package-lock.json, so it is not a skill with tools. Nothing was removed.`));
+    return { exitCode: EXIT.usage };
+  }
   const removed = [];
-  for (const name of [c.skill, ...staleStaging(sys.list(c.root), (p) => sys.isAlive(p), c.skill), lastErrorLogName(c.skill)]) {
+  const kept = notOurs(c, sys);
+  if (kept) say(announce(leftAlone(c)));
+  for (const name of [...(kept ? [] : [c.skill]), ...staleStaging(sys.list(c.root), (p) => sys.isAlive(p), c.skill), lastErrorLogName(c.skill)]) {
     const full = path.join(c.root, name);
     if (sys.exists(full)) { await sys.remove(full); removed.push(full); }
   }
   if (sys.exists(c.root) && sys.list(c.root).length === 0) { await sys.remove(c.root); removed.push(c.root); }
-  say(removed.length ? step.removed(removed) : announce(`Nothing to remove: ${c.skill}'s tools are not installed.`));
+  if (removed.length) say(step.removed(removed));
+  else if (!kept) say(announce(`Nothing to remove: ${c.skill}'s tools are not installed.`));
   return { exitCode: EXIT.ok };
 }
 
@@ -170,6 +181,11 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     sys.mkdir(c.root);
     const shared = sharedRoot({ platform: sys.platform, folder: sys.folderInfo(c.root), uid: sys.uid() });
     if (shared) { offStop(); return fail(sharedFolder({ path: c.root, reason: shared }), c, say); }
+    if (notOurs(c, sys)) {
+      offStop();
+      say(announce(`${leftAlone(c)} Move it, or set IANDCARROLL_SKILLS_TOOLS to another folder.`));
+      return { exitCode: EXIT.folder };
+    }
     const stale = staleStaging(sys.list(c.root), (p) => p !== pid && sys.isAlive(p));
     if (stale.length) {
       say(step.cleanStale(stale));

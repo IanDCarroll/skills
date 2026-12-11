@@ -275,6 +275,37 @@ test("remove leaves the folders of an install that is still running", async (t) 
   assert.match(said.at(-1), /\.staging-demo-skill-111/);
 });
 
+test("remove deletes nothing for a folder that is not a skill with tools, such as /", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w);
+  await run(w, sys);
+  for (const dir of ["/", w.base]) {
+    const c = skillContext({ skillDir: dir, sys, home: w.base, platformInfo: PLATFORM });
+    const said = [];
+    assert.equal((await remove(c, sys, (s) => said.push(s))).exitCode, EXIT.usage);
+    assert.match(said.join("\n"), /has no package-lock\.json, so it is not a skill with tools\. Nothing was removed\./);
+  }
+  assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
+});
+
+test("remove and install leave a folder in the tools folder that the installer did not make", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w);
+  const mine = path.join(w.root, "demo-skill");
+  fs.mkdirSync(mine, { recursive: true });
+  fs.writeFileSync(path.join(mine, "notes.txt"), "keep");
+  const c = skillContext({ skillDir: w.skillDir, sys, home: w.base, platformInfo: PLATFORM });
+  const said = [];
+  await remove(c, sys, (s) => said.push(s));
+  assert.equal(fs.readFileSync(path.join(mine, "notes.txt"), "utf8"), "keep");
+  assert.match(said.join("\n"), new RegExp(`${mine.replace(/[\\/.]/g, "\\$&")} was not made by this installer, so it was left alone\.`));
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.folder);
+  assert.equal(calls.npm.length, 0);
+  assert.equal(fs.readFileSync(path.join(mine, "notes.txt"), "utf8"), "keep");
+  assert.match(r.said, /was not made by this installer, so it was left alone\. Move it, or set IANDCARROLL_SKILLS_TOOLS to another folder\./);
+});
+
 test("a registry setting that is not an https address is refused before anything is written", async (t) => {
   for (const bad of ["mirror.test/npm", "ftp://mirror.test/npm/", "http://mirror.test/npm/"]) {
     const w = world(t);
