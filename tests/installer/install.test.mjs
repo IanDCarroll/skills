@@ -37,6 +37,9 @@ function fakeSystem(w, overrides = {}) {
     ...real,
     npm: () => ({ command: "node", prefix: ["npm-cli.js"], shown: "npm-cli.js" }),
     npmConfig: (npm, key, cwd) => { calls.configCwds.push(cwd); return null; },
+    // The fake says linux on every OS, so the tools folder is the person's own here.
+    folderInfo: () => ({ mode: 0o40700, uid: 501 }),
+    uid: () => 501,
     async runNpm(npm, args, cwd) {
       calls.npm.push({ args, cwd });
       if (overrides.duringNpm) await overrides.duringNpm({ stop: (signal) => stopHandler(signal), cwd });
