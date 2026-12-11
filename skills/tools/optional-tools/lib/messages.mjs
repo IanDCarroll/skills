@@ -26,6 +26,12 @@ export const step = {
   stoppedAgain: (signal) => announce(`Stopped again (${signal}). Exiting now without cleaning up; the next install or remove clears what is left.`),
 };
 
+// Shows control characters as \xNN, so text quoted from npm or a tool cannot
+// move the cursor, clear the screen or set the clipboard. Keeps line breaks and tabs.
+export function printable(text) {
+  return String(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, (ch) => `\\x${ch.charCodeAt(0).toString(16).padStart(2, "0")}`);
+}
+
 export function formatDiagnosis(d, { skill }) {
   const lines = [
     announce(`Could not install ${skill}'s tools: ${d.title}.`),
@@ -37,7 +43,7 @@ export function formatDiagnosis(d, { skill }) {
   lines.push("Next:", ...d.steps.map((s, i) => `  ${i + 1}. ${s}`));
   lines.push(`Who can help: ${d.who}`);
   if (d.logPath) lines.push(`npm's full log (kept until the next install succeeds or the tools are removed): ${d.logPath}`);
-  return lines.join("\n");
+  return printable(lines.join("\n"));
 }
 
 export function describeTools({ tools, root }) {

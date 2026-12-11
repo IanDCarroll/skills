@@ -193,3 +193,11 @@ test("the install question lists each tool, what it is for, and its source", () 
     "This skill can use these tools to speed up the work. May I install them into /r/find-reuse?\n" +
     "- @ast-grep/cli finds repeated code shapes: https://github.com/ast-grep/ast-grep");
 });
+
+test("output quoted from npm or a tool cannot send control codes to the terminal", () => {
+  const hostile = "1.0.0\x1b]52;c;ZWNobyBoaQ==\x07\x1b[2J\rfake line\u009b31m";
+  const text = formatDiagnosis(toolBlocked({ tool: { bin: "demo", package: "demo", version: "1.0.0" }, file: "/t/demo",
+    result: { status: 2, signal: null, errorCode: null, stdout: hostile, stderr: "" }, platform: "linux" }), { skill: "demo-skill" });
+  assert.doesNotMatch(text, /[\x00-\x08\x0b-\x1f\x7f-\x9f]/);
+  assert.match(text, /1\.0\.0\\x1b\]52;c;ZWNobyBoaQ==\\x07\\x1b\[2J\\x0dfake line\\x9b31m/);
+});
