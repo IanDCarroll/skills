@@ -167,7 +167,7 @@ test("no build for this computer lists the builds that exist", () => {
 test("a failure prints what happened, why, what next, who can help, and the log", () => {
   const text = formatDiagnosis(diagnoseNpm(fetchFailed("ENOTFOUND"), ctx(verdict(VERDICTS.dnsBlocked))), { skill: "find-reuse" });
   assert.match(text, /^optional-tools: Could not install find-reuse's tools: The network does not look up the registry\./);
-  for (const part of ["What happened:", "Likely cause:", "Network checks:", "Next:", "  1. ", "Who can help: whoever manages this computer", "npm's full log: /l.log"]) {
+  for (const part of ["What happened:", "Likely cause:", "Network checks:", "Next:", "  1. ", "Who can help: whoever manages this computer", "npm's full log (kept until the next install succeeds or the tools are removed): /l.log"]) {
     assert.ok(text.includes(part), part);
   }
 });

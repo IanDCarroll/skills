@@ -32,7 +32,7 @@ export function formatDiagnosis(d, { skill }) {
   if (d.evidence?.length) lines.push("Network checks:", ...d.evidence.map((e) => `  - ${e}`));
   lines.push("Next:", ...d.steps.map((s, i) => `  ${i + 1}. ${s}`));
   lines.push(`Who can help: ${d.who}`);
-  if (d.logPath) lines.push(`npm's full log: ${d.logPath}`);
+  if (d.logPath) lines.push(`npm's full log (kept until the next install succeeds or the tools are removed): ${d.logPath}`);
   return lines.join("\n");
 }
 

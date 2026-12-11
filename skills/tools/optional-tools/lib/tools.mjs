@@ -15,3 +15,9 @@ export function readTools(packageJson, lock) {
   });
   return { tools, problems };
 }
+
+// The script a package runs for one of its commands, relative to the package.
+export function binScript(packageJson, bin) {
+  if (typeof packageJson.bin === "string") return packageJson.bin;
+  return packageJson.bin?.[bin] ?? null;
+}

@@ -1,0 +1,206 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { makeSystem } from "../../skills/tools/optional-tools/lib/system.mjs";
+import { skillContext, install, detect, remove, describe, controlHosts } from "../../skills/tools/optional-tools/lib/commands.mjs";
+import { EXIT } from "../../skills/tools/optional-tools/lib/exit-codes.mjs";
+
+const PLATFORM = { os: "linux", cpu: "x64", libc: "glibc" };
+
+// A skill with one tool, "demo", pinned in a lockfile.
+function world(t, { engines = ">=18", lockVersion = "1.0.0" } = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), "optional-tools-"));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const skillDir = path.join(base, "skills", "engineering", "demo-skill");
+  fs.mkdirSync(skillDir, { recursive: true });
+  fs.writeFileSync(path.join(skillDir, "package.json"), JSON.stringify({
+    name: "demo-skill-tools", private: true, dependencies: { demo: lockVersion },
+    tools: [{ package: "demo", bin: "demo", purpose: "does a demo", source: "https://example.com/demo" }],
+  }));
+  fs.writeFileSync(path.join(skillDir, "package-lock.json"), JSON.stringify({
+    lockfileVersion: 3, packages: { "": {}, "node_modules/demo": { version: lockVersion, engines: { node: engines } } },
+  }));
+  const root = path.join(base, "tools");
+  return { base, skillDir, root };
+}
+
+// Real files, fake processes: npm "installs" by writing the package, and nothing touches the network.
+function fakeSystem(w, overrides = {}) {
+  const real = makeSystem({ env: { IANDCARROLL_SKILLS_TOOLS: w.root, ...(overrides.env ?? {}) }, platform: "linux" });
+  const calls = { npm: [], probes: [], stopChild: 0 };
+  let stopHandler = null;
+  const sys = {
+    ...real,
+    npm: () => ({ command: "node", prefix: ["npm-cli.js"], shown: "npm-cli.js" }),
+    npmConfig: () => null,
+    async runNpm(npm, args, cwd) {
+      calls.npm.push({ args, cwd });
+      if (overrides.duringNpm) await overrides.duringNpm({ stop: (signal) => stopHandler(signal), cwd });
+      if (overrides.npmResult) {
+        const logsDir = args.find((a) => a.startsWith("--logs-dir=")).slice("--logs-dir=".length);
+        fs.mkdirSync(logsDir, { recursive: true });
+        fs.writeFileSync(path.join(logsDir, "debug-0.log"), overrides.npmLog ?? "");
+        return overrides.npmResult;
+      }
+      const pkg = path.join(cwd, "node_modules", "demo");
+      fs.mkdirSync(path.join(cwd, "node_modules", ".bin"), { recursive: true });
+      fs.mkdirSync(pkg, { recursive: true });
+      fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "demo", bin: { demo: "cli.js" } }));
+      fs.writeFileSync(path.join(cwd, "node_modules", ".bin", "demo"), "");
+      return { status: 0, signal: null, stdout: "", stderr: "" };
+    },
+    runTool: () => overrides.toolResult ?? { status: 0, signal: null, errorCode: null, stdout: "1.0.0", stderr: "" },
+    async probe(host, port) { calls.probes.push(`${host}:${port}`); return overrides.probe?.(host) ?? { host, dns: true, tcp: true }; },
+    stopChild: () => { calls.stopChild++; },
+    onStop: (handler) => { stopHandler = handler; return () => { stopHandler = null; }; },
+    ...(overrides.sys ?? {}),
+  };
+  return { sys, calls };
+}
+
+async function run(w, sys, options = {}) {
+  const said = [];
+  const printed = [];
+  const c = skillContext({ skillDir: w.skillDir, sys, home: w.base, platformInfo: PLATFORM });
+  const result = await install(c, sys, (s) => said.push(s), (s) => printed.push(s), { pid: 4242, nodeVersion: "20.11.0", ...options });
+  return { ...result, said: said.join("\n"), printed, c };
+}
+
+test("a successful install announces each step, prints only the bin folder, and detect then finds it", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.deepEqual(r.printed, [path.join(w.root, "demo-skill", "node_modules", ".bin")]);
+  for (const words of ["Checking Node and npm", "never into your repo", "Install scripts are off", "security software", "Done."]) {
+    assert.ok(r.said.includes(words), words);
+  }
+  assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
+  assert.ok(calls.npm[0].args.includes("--ignore-scripts"));
+  assert.ok(calls.npm[0].args.includes("--engine-strict"));
+  assert.ok(calls.npm[0].args.includes("--registry=https://registry.npmjs.org/"));
+  assert.equal(detect(r.c, sys, () => {}, () => {}).exitCode, EXIT.ok);
+});
+
+test("a Node older than the tools need stops before anything is written", async (t) => {
+  const w = world(t, { engines: ">=20" });
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys, { nodeVersion: "18.19.0" });
+  assert.equal(r.exitCode, EXIT.prerequisite);
+  assert.match(r.said, /Node 18\.19\.0, and the tools need 20\.0\.0 or newer/);
+  assert.equal(calls.npm.length, 0);
+  assert.equal(fs.existsSync(w.root), false);
+});
+
+test("a missing npm is reported as such", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, { sys: { npm: () => null } });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.prerequisite);
+  assert.match(r.said, /npm was not found/);
+});
+
+test("stopping during the download stops npm and removes everything it made", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, {
+    duringNpm: async ({ stop }) => stop("SIGINT"),
+    npmResult: { status: null, signal: "SIGTERM", stdout: "", stderr: "" },
+  });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.interrupted);
+  assert.equal(calls.stopChild, 1);
+  assert.match(r.said, /Stopped \(SIGINT\)\. Cleaning up/);
+  assert.match(r.said, /Cleaned up: removed .*\.staging-demo-skill-4242/);
+  assert.equal(fs.existsSync(w.root), false, "the tools folder it created is gone too");
+});
+
+test("a refused download is checked against the network, and the staging folder is removed", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, {
+    env: { IANDCARROLL_SKILLS_PROBE_HOSTS: "a.test,b.test:8443" },
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "npm error Exit handler never called!\n" },
+    npmLog: "171 http fetch GET https://registry.npmjs.org/x.tgz attempt 1 failed with ECONNREFUSED\n",
+    probe: (host) => ({ host, dns: true, tcp: host !== "registry.npmjs.org" }),
+  });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.blocked);
+  assert.deepEqual(calls.probes.sort(), ["a.test:443", "b.test:8443", "registry.npmjs.org:443"]);
+  assert.match(r.said, /The network blocks the registry/);
+  assert.match(r.said, /Who can help: whoever manages this computer/);
+  assert.deepEqual(fs.readdirSync(w.root), [".last-error-demo-skill.log"], "only npm's log is kept, for the person to read");
+  assert.match(r.said, /\.last-error-demo-skill\.log/);
+});
+
+test("a refusal that is not a network error skips the network checks", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, {
+    npmResult: { status: 1, signal: null, stdout: "", stderr: "npm error code E403\nnpm error 403 403 Forbidden - GET https://registry.npmjs.org/demo/-/demo-1.0.0.tgz\n" },
+  });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.blocked);
+  assert.equal(calls.probes.length, 0);
+  assert.match(r.said, /demo-1\.0\.0\.tgz was 403 Forbidden/);
+});
+
+test("a tool stopped on start fails the install and leaves the old tools in place", async (t) => {
+  const w = world(t);
+  const first = fakeSystem(w);
+  await run(w, first.sys);
+  const installed = fs.readFileSync(path.join(w.root, "demo-skill", "installed-lock.json"), "utf8");
+  fs.writeFileSync(path.join(w.skillDir, "package-lock.json"), installed.replace(/1\.0\.0/g, "1.0.1"));
+  const { sys } = fakeSystem(w, { toolResult: { status: null, signal: "SIGKILL", errorCode: null, stdout: "", stderr: "" } });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.toolBlocked);
+  assert.match(r.said, /Security software stopped a tool from running/);
+  assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"]);
+  assert.equal(fs.readFileSync(path.join(w.root, "demo-skill", "installed-lock.json"), "utf8"), installed);
+});
+
+test("staging folders of installs that stopped are removed; a running install's is not", async (t) => {
+  const w = world(t);
+  fs.mkdirSync(path.join(w.root, ".staging-demo-skill-111"), { recursive: true });
+  fs.mkdirSync(path.join(w.root, ".staging-other-222"), { recursive: true });
+  const { sys } = fakeSystem(w, { sys: { isAlive: (pid) => pid === 222 } });
+  const r = await run(w, sys);
+  assert.match(r.said, /Removing 1 unfinished install folder\(s\) .*\.staging-demo-skill-111/);
+  assert.deepEqual(fs.readdirSync(w.root).sort(), [".staging-other-222", "demo-skill"]);
+});
+
+test("a folder that cannot be written points at IANDCARROLL_SKILLS_TOOLS", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, { sys: { mkdir: () => { throw Object.assign(new Error("no"), { code: "EACCES", path: "/locked" }); } } });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.folder);
+  assert.match(r.said, /Writing \/locked failed \(EACCES\)/);
+});
+
+test("an approved mirror replaces the public registry", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, { env: { IANDCARROLL_SKILLS_REGISTRY: "https://mirror.test/npm/" } });
+  const r = await run(w, sys);
+  assert.ok(calls.npm[0].args.includes("--registry=https://mirror.test/npm/"));
+  assert.match(r.said, /from mirror\.test\./);
+});
+
+test("detect refuses tools installed from older pins, and remove deletes them and the empty tools folder", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w);
+  const { c } = await run(w, sys);
+  fs.writeFileSync(path.join(w.skillDir, "package-lock.json"), "{}");
+  const fresh = skillContext({ skillDir: w.skillDir, sys, home: w.base, platformInfo: PLATFORM });
+  const said = [];
+  assert.equal(detect(fresh, sys, (s) => said.push(s), () => {}).exitCode, 1);
+  assert.match(said[0], /older pins/);
+  const printed = [];
+  describe(fresh, sys, () => {}, (s) => printed.push(s));
+  await remove(c, sys, (s) => said.push(s));
+  assert.equal(fs.existsSync(w.root), false);
+  assert.match(said.at(-1), /Cleaned up: removed/);
+});
+
+test("control hosts take an optional port", () => {
+  assert.deepEqual(controlHosts({}), [{ host: "example.com", port: 443 }, { host: "wikipedia.org", port: 443 }]);
+  assert.deepEqual(controlHosts({ IANDCARROLL_SKILLS_PROBE_HOSTS: "127.0.0.1:8080, x.test" }), [{ host: "127.0.0.1", port: 8080 }, { host: "x.test", port: 443 }]);
+});

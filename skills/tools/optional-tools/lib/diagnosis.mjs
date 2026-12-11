@@ -20,7 +20,7 @@ const NETWORK_CODES = new Set([
 
 const where = (ctx) => `${ctx.registry.host} on port ${ctx.registry.port}`;
 const askForAccess = (ctx) =>
-  `Ask ${ADMIN} to allow HTTPS downloads from ${where(ctx)}, or for an approved npm mirror. ` +
+  `Ask ${ADMIN} to allow downloads from ${where(ctx)}, or for an approved npm mirror. ` +
   "Then retry; for a mirror, set IANDCARROLL_SKILLS_REGISTRY to its address first.";
 const retry = "Retry the install.";
 

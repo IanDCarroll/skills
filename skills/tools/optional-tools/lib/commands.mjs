@@ -1,0 +1,214 @@
+// The installer's commands. Each one reads facts through `sys`, asks the pure
+// modules what they mean, and reports through `say` (stderr) and `print` (stdout).
+import path from "node:path";
+import { readTools, binScript } from "./tools.mjs";
+import { requiredNode, parseVersion, compareVersions, formatVersion } from "./versions.mjs";
+import { missingBuilds, platformLabel } from "./platform.mjs";
+import { toolsRoot, staleStaging, stagingName, lastErrorLogName, STAGING_PREFIX } from "./paths.mjs";
+import { detectState } from "./detect-state.mjs";
+import { parseNpmFailure } from "./npm-failure.mjs";
+import { classifyNetwork, proxyFrom, registryEndpoint } from "./network.mjs";
+import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, toolBlocked } from "./diagnosis.mjs";
+import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
+import { EXIT } from "./exit-codes.mjs";
+
+export const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
+const DEFAULT_CONTROLS = ["example.com", "wikipedia.org"];
+const NETWORK_CODES = /^(ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH|EPIPE|ESOCKETTIMEDOUT|FETCH_ERROR|EXIT_HANDLER|ERR_SOCKET_TIMEOUT|UND_ERR_CONNECT_TIMEOUT)$/;
+
+export function skillContext({ skillDir, sys, home, platformInfo }) {
+  const skill = path.basename(skillDir);
+  const root = toolsRoot({ platform: sys.platform, env: sys.env, home });
+  const target = path.join(root, skill);
+  const lockText = sys.readTextOrNull(path.join(skillDir, "package-lock.json"));
+  const packageText = sys.readTextOrNull(path.join(skillDir, "package.json"));
+  return { skill, skillDir, root, target, lockText, packageText, bin: path.join(target, "node_modules", ".bin"), platformInfo };
+}
+
+function fail(d, c, say) {
+  say(formatDiagnosis(d, { skill: c.skill }));
+  return { exitCode: d.exitCode };
+}
+
+function loadTools(c, say) {
+  if (c.lockText === null || c.packageText === null) {
+    say(announce(`${c.skillDir} has no package.json and package-lock.json, so it has no tools to install.`));
+    return null;
+  }
+  const lock = JSON.parse(c.lockText);
+  const { tools, problems } = readTools(JSON.parse(c.packageText), lock);
+  if (problems.length) {
+    say(announce(`${c.skill}'s package.json does not describe its tools: ${problems.join("; ")}.`));
+    return null;
+  }
+  return { lock, tools };
+}
+
+export function detect(c, sys, say, print) {
+  const state = detectState({
+    skillLock: c.lockText,
+    installedLock: sys.readTextOrNull(path.join(c.target, "installed-lock.json")),
+    binFolderExists: sys.exists(c.bin),
+  });
+  say(announce(state.reason));
+  if (!state.usable) return { exitCode: 1 };
+  print(c.bin);
+  return { exitCode: EXIT.ok };
+}
+
+export function describe(c, sys, say, print) {
+  const loaded = loadTools(c, say);
+  if (!loaded) return { exitCode: EXIT.usage };
+  const installed = sys.readTextOrNull(path.join(c.target, "installed-lock.json"));
+  if (installed !== null && installed !== c.lockText) print("These tools were installed before from older pins and need updating.");
+  print(describeTools({ tools: loaded.tools, root: c.target }));
+  return { exitCode: EXIT.ok };
+}
+
+export async function remove(c, sys, say) {
+  const removed = [];
+  for (const name of [c.skill, ...staleStaging(sys.list(c.root), () => false, c.skill), lastErrorLogName(c.skill)]) {
+    const full = path.join(c.root, name);
+    if (sys.exists(full)) { await sys.remove(full); removed.push(full); }
+  }
+  if (sys.exists(c.root) && sys.list(c.root).length === 0) { await sys.remove(c.root); removed.push(c.root); }
+  say(removed.length ? step.removed(removed) : announce(`Nothing to remove: ${c.skill}'s tools are not installed.`));
+  return { exitCode: EXIT.ok };
+}
+
+// Well-known hosts to compare the registry with. "host" or "host:port"; port 443 if none.
+export function controlHosts(env) {
+  return (env.IANDCARROLL_SKILLS_PROBE_HOSTS || DEFAULT_CONTROLS.join(","))
+    .split(",").map((entry) => entry.trim()).filter(Boolean)
+    .map((entry) => {
+      const match = /^(.*):(\d+)$/.exec(entry);
+      return match ? { host: match[1], port: Number(match[2]) } : { host: entry, port: 443 };
+    });
+}
+
+async function networkDiagnosis(failure, c, sys, npm, registryUrl, say) {
+  const registry = registryEndpoint(registryUrl);
+  const ctx = { registry, root: c.root, platform: sys.platform, network: null, proxy: null, mirror: registryUrl !== PUBLIC_REGISTRY };
+  if (!NETWORK_CODES.test(failure.code ?? "")) return diagnoseNpm(failure, ctx);
+  say(step.checkNetwork());
+  const proxy = proxyFrom({ env: sys.env, npmConfig: { "https-proxy": sys.npmConfig(npm, "https-proxy"), proxy: sys.npmConfig(npm, "proxy") } });
+  const [registryProbe, proxyProbe, ...controlProbes] = await Promise.all([
+    sys.probe(registry.host, registry.port),
+    proxy ? sys.probe(proxy.host, proxy.port) : null,
+    ...controlHosts(sys.env).map(({ host, port }) => sys.probe(host, port)),
+  ]);
+  return diagnoseNpm(failure, { ...ctx, proxy, network: classifyNetwork({ registry: registryProbe, controls: controlProbes, proxy: proxyProbe }) });
+}
+
+export async function install(c, sys, say, print, { pid = process.pid, nodeVersion = process.versions.node } = {}) {
+  const loaded = loadTools(c, say);
+  if (!loaded) return { exitCode: EXIT.usage };
+  const { lock, tools } = loaded;
+  const registryUrl = sys.env.IANDCARROLL_SKILLS_REGISTRY || PUBLIC_REGISTRY;
+
+  const required = requiredNode(lock, c.platformInfo) ?? [0, 0, 0];
+  say(step.checkNode(formatVersion(required)));
+  if (compareVersions(parseVersion(nodeVersion), required) < 0) return fail(nodeTooOld({ required, actual: nodeVersion }), c, say);
+  const npm = sys.npm();
+  if (!npm) return fail(npmMissing({ platform: sys.platform }), c, say);
+  const missing = missingBuilds(lock, c.platformInfo);
+  if (missing.length) return fail(noBuild({ missing, platformName: platformLabel(c.platformInfo) }), c, say);
+
+  say(step.checkFolder(c.root));
+  const staging = path.join(c.root, stagingName(c.skill, pid));
+  // Once the swap into place starts, a stop waits for it, so the tools are never left half moved.
+  let swapping = false;
+  let stopped = null;
+  const cleanUp = async () => {
+    const removed = [];
+    if (sys.exists(staging)) { await sys.remove(staging); removed.push(staging); }
+    if (sys.exists(c.root) && sys.list(c.root).length === 0) { await sys.remove(c.root); removed.push(c.root); }
+    if (removed.length) say(step.removed(removed));
+  };
+  const offStop = sys.onStop((signal) => {
+    if (stopped) return;
+    stopped = signal;
+    if (swapping) return;
+    say(step.stopped(signal));
+    sys.stopChild();
+  });
+  try {
+    sys.mkdir(c.root);
+    const stale = staleStaging(sys.list(c.root), (p) => p !== pid && sys.isAlive(p));
+    if (stale.length) {
+      say(step.cleanStale(stale));
+      for (const name of stale) await sys.remove(path.join(c.root, name));
+    }
+    sys.mkdir(staging);
+    sys.copy(path.join(c.skillDir, "package.json"), path.join(staging, "package.json"));
+    sys.copy(path.join(c.skillDir, "package-lock.json"), path.join(staging, "package-lock.json"));
+  } catch (error) {
+    await sys.remove(staging).catch(() => {});
+    offStop();
+    return fail(cannotWrite({ path: error.path ?? c.root, code: error.code ?? String(error), platform: sys.platform }), c, say);
+  }
+
+  try {
+    if (stopped) { await cleanUp(); return { exitCode: EXIT.interrupted }; }
+    say(step.download({ skill: c.skill, tools, registryHost: registryEndpoint(registryUrl).host }));
+    const logsDir = path.join(staging, ".npm-logs");
+    const result = await sys.runNpm(npm, ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--engine-strict",
+      `--registry=${registryUrl}`, `--logs-dir=${logsDir}`, "--loglevel=warn"], staging);
+    if (stopped) { await cleanUp(); return { exitCode: EXIT.interrupted }; }
+    if (result.status !== 0) {
+      const log = sys.newestFile(logsDir);
+      const kept = path.join(c.root, lastErrorLogName(c.skill));
+      if (log) sys.copy(log, kept);
+      const failure = { ...parseNpmFailure(result.errorCode ? `npm error code ${result.errorCode}\n${result.stderr}` : result.stderr, log ? sys.readText(log) : ""), logPath: log ? kept : null };
+      const d = await networkDiagnosis(failure, c, sys, npm, registryUrl, say);
+      await cleanUp();
+      return fail(d, c, say);
+    }
+
+    say(step.checkTools());
+    for (const tool of tools) {
+      const packageDir = path.join(staging, "node_modules", ...tool.package.split("/"));
+      const script = path.join(packageDir, binScript(JSON.parse(sys.readText(path.join(packageDir, "package.json"))), tool.bin) ?? "");
+      const run = sys.runTool(path.join(staging, "node_modules", ".bin", tool.bin), script);
+      if (run.status !== 0 || run.signal || run.errorCode) {
+        const file = path.join(c.target, "node_modules", ".bin", tool.bin);
+        await cleanUp();
+        return fail(toolBlocked({ tool, file, result: run, platform: sys.platform }), c, say);
+      }
+    }
+    if (stopped) { await cleanUp(); return { exitCode: EXIT.interrupted }; }
+
+    swapping = true;
+    await sys.remove(path.join(staging, ".npm-logs"));
+    sys.copy(path.join(c.skillDir, "package-lock.json"), path.join(staging, "installed-lock.json"));
+    try {
+      await sys.remove(c.target);
+      await sys.rename(staging, c.target);
+    } catch (error) {
+      await cleanUp();
+      return fail(cannotWrite({ path: c.target, code: error.code ?? String(error), platform: sys.platform }), c, say);
+    }
+    await sys.remove(path.join(c.root, lastErrorLogName(c.skill)));
+    say(step.done({ skill: c.skill, bin: c.bin }));
+    print(c.bin);
+    return { exitCode: EXIT.ok };
+  } catch (error) {
+    await cleanUp();
+    throw error;
+  } finally {
+    offStop();
+  }
+}
+
+export function skillsWithTools(repoSkills, sys) {
+  const found = [];
+  for (const bucket of sys.list(repoSkills).sort()) {
+    for (const skill of sys.list(path.join(repoSkills, bucket)).sort()) {
+      const dir = path.join(repoSkills, bucket, skill);
+      if (sys.exists(path.join(dir, "package-lock.json"))) found.push(dir);
+    }
+  }
+  return found;
+}
+
+export { STAGING_PREFIX };
