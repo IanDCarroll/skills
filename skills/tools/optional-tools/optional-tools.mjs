@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { makeSystem } from "./lib/system.mjs";
 import { skillContext, detect, describe, install, remove, skillsWithTools } from "./lib/commands.mjs";
 import { EXIT } from "./lib/exit-codes.mjs";
-import { FALLBACK } from "./lib/messages.mjs";
+import { FALLBACK, announce } from "./lib/messages.mjs";
 
 const USAGE = `usage: node optional-tools.mjs <command> <skill-folder>
 
@@ -56,14 +56,20 @@ async function main([command, skillArg]) {
     }
     case "remove": return (await remove(context(skillArg), sys, say)).exitCode;
     case "install-all":
-      for (const dir of skillsWithTools(repoSkills, sys)) {
-        const { exitCode } = await install(context(dir), sys, say, () => {});
+    case "remove-all": {
+      const dirs = skillsWithTools(repoSkills, sys);
+      if (!dirs.length) {
+        say(announce(`No skills with tools found in ${repoSkills}. ${command} expects the skills repo's skills folder, laid out as <bucket>/<skill>/package-lock.json.`));
+        return EXIT.usage;
+      }
+      for (const dir of dirs) {
+        const { exitCode } = command === "install-all"
+          ? await install(context(dir), sys, say, () => {})
+          : await remove(context(dir), sys, say);
         if (exitCode !== EXIT.ok) return exitCode;
       }
       return EXIT.ok;
-    case "remove-all":
-      for (const dir of skillsWithTools(repoSkills, sys)) await remove(context(dir), sys, say);
-      return EXIT.ok;
+    }
     default:
       say(`Unknown command: ${command}\n\n${USAGE}`);
       return EXIT.usage;

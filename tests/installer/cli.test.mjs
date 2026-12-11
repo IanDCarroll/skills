@@ -137,6 +137,16 @@ test("install-all stops at the first failure and leaves nothing half installed",
   assert.deepEqual(fs.readdirSync(w.root), [".last-error-first.log"]);
 });
 
+test("install-all and remove-all refuse a folder that holds no skills with tools, naming the layout they expect", async (t) => {
+  const w = world(t);
+  for (const [command, folder] of [["install-all", w.skillDir], ["remove-all", path.join(w.base, "missing")]]) {
+    const r = await exec(w, [command, folder], "ok");
+    assert.equal(r.code, 2);
+    assert.ok(r.stderr.includes(`No skills with tools found in ${folder}. ${command} expects the skills repo's skills folder, laid out as <bucket>/<skill>/package-lock.json.`), r.stderr);
+    assert.equal(fs.existsSync(w.root), false);
+  }
+});
+
 test("detect finds nothing after a failed install", async (t) => {
   const w = world(t);
   await exec(w, ["install", w.skillDir], "refused");
