@@ -6,8 +6,29 @@ import pathlib
 import re
 import sys
 
-USES = re.compile(r"^\s*-?\s*uses:\s*([^\s#]+)", re.M)
+USES = re.compile(r"^\s*-?\s*uses:\s*[\"']?([^\s#\"']+)", re.M)
+STEP = re.compile(r"^(\s*)-\s")
 PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
+
+
+def steps(text):
+    """Each list item that holds a uses: line, with the lines indented under it."""
+    lines = text.splitlines()
+    found = []
+    for i, line in enumerate(lines):
+        if not USES.match(line):
+            continue
+        start = i
+        while start >= 0 and not STEP.match(lines[start]):
+            start -= 1
+        if start < 0:
+            continue
+        indent = len(STEP.match(lines[start]).group(1))
+        end = i + 1
+        while end < len(lines) and (not lines[end].strip() or len(lines[end]) - len(lines[end].lstrip()) > indent):
+            end += 1
+        found.append("\n".join(lines[start:end]))
+    return found
 
 
 def workflow_problems(name, text):
@@ -19,8 +40,9 @@ def workflow_problems(name, text):
         problems.append(f"{name}: has no top-level permissions block, so its token gets the repo's default rights")
     if re.search(r"\bpull_request_target\b", text):
         problems.append(f"{name}: uses pull_request_target, which runs pull request code with the repo's secrets")
-    checkouts = len(re.findall(r"uses:\s*actions/checkout@", text))
-    kept = checkouts - len(re.findall(r"persist-credentials:\s*false", text))
+    kept = sum(1 for step in steps(text)
+               if re.search(r"uses:\s*[\"']?actions/checkout@", step)
+               and not re.search(r"persist-credentials:\s*[\"']?false\b", step))
     if kept > 0:
         problems.append(f"{name}: {kept} checkout step(s) keep the token on disk; set persist-credentials: false")
     return problems

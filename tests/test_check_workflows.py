@@ -51,6 +51,15 @@ class Workflows(unittest.TestCase):
                          ["ci.yml: 1 checkout step(s) keep the token on disk; set persist-credentials: false"])
 
 
+    def test_each_checkout_must_drop_its_own_token(self):
+        text = GOOD + "      - uses: actions/checkout@" + SHA + "\n      - uses: ./other-action\n        with:\n          persist-credentials: false\n"
+        self.assertEqual(check_workflows.workflow_problems("ci.yml", text),
+                         ["ci.yml: 1 checkout step(s) keep the token on disk; set persist-credentials: false"])
+
+    def test_a_quoted_pinned_action_is_read_without_its_quotes(self):
+        text = GOOD.replace(f"- uses: actions/checkout@{SHA}", f"- uses: \"actions/checkout@{SHA}\"").replace("- uses: ./local-action", "- uses: './local-action'")
+        self.assertEqual(check_workflows.workflow_problems("ci.yml", text), [])
+
 class Dependabot(unittest.TestCase):
     CONFIG = 'version: 2\nupdates:\n  - package-ecosystem: "github-actions"\n    directory: "/"\n  - package-ecosystem: "npm"\n    directory: "/skills/engineering/find-reuse"\n'
 
