@@ -1,0 +1,15 @@
+id: retry-loop
+language: TypeScript
+severity: info
+message: A loop that retries after an error. Retry logic is often written more than once.
+rule:
+  any: [ { kind: for_statement }, { kind: while_statement }, { kind: do_statement }, { kind: for_in_statement } ]
+  has:
+    stopBy: end
+    kind: catch_clause
+    has:
+      stopBy: end
+      any:
+        - pattern: setTimeout($$$)
+        - kind: call_expression
+          has: { field: function, regex: "(?i)(sleep|delay|wait|backoff|retry)" }

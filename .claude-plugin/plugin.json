@@ -15,6 +15,7 @@
     "engineering"
   ],
   "skills": [
+    "./skills/engineering/find-reuse",
     "./skills/tools/optional-tools"
   ]
 }
