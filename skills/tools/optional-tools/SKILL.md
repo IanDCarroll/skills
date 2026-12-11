@@ -59,8 +59,8 @@ If the answer is no, or the install fails, carry on with the calling skill's man
 
 ## Other commands and settings
 
-- `remove <skill>` deletes a skill's tools; `install-all` and `remove-all` cover every skill in this repo.
-- `IANDCARROLL_SKILLS_TOOLS` sets the tools folder. The default is `~/.cache/iandcarroll-skills/tools` (or `$XDG_CACHE_HOME/iandcarroll-skills/tools`) on Linux and macOS, and `%LOCALAPPDATA%\iandcarroll-skills\tools` on Windows.
-- `IANDCARROLL_SKILLS_REGISTRY` points the install at an approved npm registry instead of the public one, such as a company mirror or private registry, by its https address. The lockfile's checksums still apply, so the registry can serve the pinned packages but cannot change them. When the public registry is blocked and npm on the computer is already set to another registry, the failure report names that registry as the one to try.
+- `remove <skill>` deletes a skill's tools; `install-all` and `remove-all` cover every skill in this repo. Neither touches a folder in the tools folder that the installer did not make.
+- `IANDCARROLL_SKILLS_TOOLS` sets the tools folder. The default is `~/.cache/iandcarroll-skills/tools` (or `$XDG_CACHE_HOME/iandcarroll-skills/tools`) on Linux and macOS, and `%LOCALAPPDATA%\iandcarroll-skills\tools` on Windows. On Linux and macOS it must be yours, written only by you, and inside folders no other account can change, or the tools in it are neither installed nor used.
+- `IANDCARROLL_SKILLS_REGISTRY` points the install at an approved npm registry instead of the public one, such as a company mirror or private registry, by its https address alone: sign in to the registry with npm, never in this setting. The lockfile's checksums still apply, so the registry can serve the pinned packages but cannot change them. When the public registry is blocked and npm on the computer is already set to another registry, the failure report names that registry as the one to try.
 - `IANDCARROLL_SKILLS_PROBE_HOSTS` lists the well-known hosts (`host` or `host:port`) compared with the registry to tell a blocked registry from no network.
 - On Windows the bin folder holds `.cmd` files; run a tool as `<bin>\<tool>.cmd`.
