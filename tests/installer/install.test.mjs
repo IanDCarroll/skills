@@ -230,6 +230,19 @@ test("detect refuses tools installed from older pins, and remove deletes them an
   assert.match(said.at(-1), /Cleaned up: removed/);
 });
 
+test("remove leaves the folders of an install that is still running", async (t) => {
+  const w = world(t);
+  const { sys } = fakeSystem(w, { sys: { isAlive: (pid) => pid === 222 } });
+  const { c } = await run(w, sys);
+  for (const name of [".staging-demo-skill-111", ".staging-demo-skill-222", ".staging-previous-demo-skill-222"]) {
+    fs.mkdirSync(path.join(w.root, name));
+  }
+  const said = [];
+  await remove(c, sys, (s) => said.push(s));
+  assert.deepEqual(fs.readdirSync(w.root).sort(), [".staging-demo-skill-222", ".staging-previous-demo-skill-222"]);
+  assert.match(said.at(-1), /\.staging-demo-skill-111/);
+});
+
 test("control hosts take an optional port", () => {
   assert.deepEqual(controlHosts({}), [{ host: "example.com", port: 443 }, { host: "wikipedia.org", port: 443 }]);
   assert.deepEqual(controlHosts({ IANDCARROLL_SKILLS_PROBE_HOSTS: "127.0.0.1:8080, x.test" }), [{ host: "127.0.0.1", port: 8080 }, { host: "x.test", port: 443 }]);

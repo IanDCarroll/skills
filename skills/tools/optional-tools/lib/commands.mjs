@@ -68,7 +68,7 @@ export function describe(c, sys, say, print) {
 
 export async function remove(c, sys, say) {
   const removed = [];
-  for (const name of [c.skill, ...staleStaging(sys.list(c.root), () => false, c.skill), lastErrorLogName(c.skill)]) {
+  for (const name of [c.skill, ...staleStaging(sys.list(c.root), (p) => sys.isAlive(p), c.skill), lastErrorLogName(c.skill)]) {
     const full = path.join(c.root, name);
     if (sys.exists(full)) { await sys.remove(full); removed.push(full); }
   }
