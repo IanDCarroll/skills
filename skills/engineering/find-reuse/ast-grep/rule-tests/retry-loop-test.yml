@@ -1,0 +1,7 @@
+id: retry-loop
+valid:
+  - "for (const item of items) { try { save(item); } catch (e) { log(e); } }"
+  - "while (more) { more = await next(); }"
+invalid:
+  - "for (let attempt = 0; attempt < 3; attempt++) { try { return await call(); } catch (e) { await sleep(1000); } }"
+  - "while (true) { try { return await call(); } catch (e) { await new Promise((r) => setTimeout(r, delay)); } }"

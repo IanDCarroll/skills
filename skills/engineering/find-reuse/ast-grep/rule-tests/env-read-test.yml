@@ -1,0 +1,7 @@
+id: env-read
+valid:
+  - "const config = loadConfig();"
+invalid:
+  - "const token = process.env.API_TOKEN;"
+  - "const base = process.env.BASE_URL ?? 'http://localhost';"
+  - "const host = process.env['HOST'] || 'example.com';"

@@ -1,0 +1,8 @@
+id: env-read
+language: TypeScript
+severity: info
+message: Reads an environment variable. Reads spread across files are a candidate for one config module.
+rule:
+  any:
+    - pattern: process.env.$NAME
+    - pattern: process.env[$NAME]

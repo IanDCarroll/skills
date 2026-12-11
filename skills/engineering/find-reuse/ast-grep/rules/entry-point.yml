@@ -1,0 +1,9 @@
+id: entry-point
+language: TypeScript
+severity: hint
+message: This file runs as a script. If other modules import it, its shared code belongs in a library module.
+rule:
+  any:
+    - pattern: process.argv
+      not: { inside: { pattern: process.argv, stopBy: neighbor } }
+    - pattern: require.main === module

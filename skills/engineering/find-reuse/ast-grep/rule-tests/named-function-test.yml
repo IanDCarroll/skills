@@ -1,0 +1,9 @@
+id: named-function
+valid:
+  - "const limit = 5;"
+  - "items.map((x) => x + 1);"
+invalid:
+  - "function fetchPage(url) { return get(url); }"
+  - "export async function fetchPage(url) { return get(url); }"
+  - "const fetchPage = async (url) => get(url);"
+  - "export const fetchPage = function (url) { return get(url); };"
