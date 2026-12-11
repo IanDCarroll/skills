@@ -8,6 +8,13 @@
   },
   "repository": "https://github.com/IanDCarroll/skills",
   "license": "MIT",
-  "keywords": ["skills", "discovery", "reuse", "engineering"],
-  "skills": []
+  "keywords": [
+    "skills",
+    "discovery",
+    "reuse",
+    "engineering"
+  ],
+  "skills": [
+    "./skills/tools/md2adf"
+  ]
 }
