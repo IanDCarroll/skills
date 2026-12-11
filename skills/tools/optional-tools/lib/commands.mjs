@@ -9,7 +9,7 @@ import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName } 
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
 import { classifyNetwork, isWebAddress, proxyFrom, registryEndpoint } from "./network.mjs";
-import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, toolBlocked } from "./diagnosis.mjs";
+import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
 import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
 import { EXIT } from "./exit-codes.mjs";
 
@@ -195,7 +195,12 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     say(step.checkTools());
     for (const tool of tools) {
       const packageDir = path.join(staging, "node_modules", ...tool.package.split("/"));
-      const script = path.join(packageDir, binScript(JSON.parse(sys.readText(path.join(packageDir, "package.json"))), tool.bin) ?? "");
+      const relative = binScript(JSON.parse(sys.readText(path.join(packageDir, "package.json"))), tool.bin);
+      if (relative === null) {
+        await cleanUp();
+        return fail(toolOutsidePackage({ tool }), c, say);
+      }
+      const script = path.join(packageDir, relative);
       const run = sys.runTool(path.join(staging, "node_modules", ".bin", tool.bin), script, staging);
       if (run.status !== 0 || run.signal || run.errorCode) {
         const file = path.join(c.target, "node_modules", ".bin", tool.bin);

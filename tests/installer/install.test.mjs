@@ -49,7 +49,7 @@ function fakeSystem(w, overrides = {}) {
       const pkg = path.join(cwd, "node_modules", "demo");
       fs.mkdirSync(path.join(cwd, "node_modules", ".bin"), { recursive: true });
       fs.mkdirSync(pkg, { recursive: true });
-      fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "demo", bin: { demo: "cli.js" } }));
+      fs.writeFileSync(path.join(pkg, "package.json"), JSON.stringify({ name: "demo", bin: { demo: overrides.packageBin ?? "cli.js" } }));
       fs.writeFileSync(path.join(cwd, "node_modules", ".bin", "demo"), "");
       return { status: 0, signal: null, stdout: "", stderr: "" };
     },
@@ -266,6 +266,16 @@ test("each tool is checked from the staging folder, not the folder the installer
   const r = await run(w, sys);
   assert.equal(r.exitCode, EXIT.ok);
   assert.deepEqual(calls.toolCwds, [path.join(w.root, ".staging-demo-skill-4242")]);
+});
+
+test("a tool whose command points outside its package is not run, and nothing is installed", async (t) => {
+  const w = world(t);
+  const { sys, calls } = fakeSystem(w, { packageBin: "../../../bin/sh" });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.failed);
+  assert.deepEqual(calls.toolCwds, []);
+  assert.equal(fs.existsSync(w.root), false);
+  assert.match(r.said, /demo 1\.0\.0 names no command "demo" inside its own folder, so it was not run\./);
 });
 
 test("a lockfile package npm could not check is refused before anything is downloaded", async (t) => {

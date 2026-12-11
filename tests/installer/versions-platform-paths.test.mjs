@@ -4,7 +4,7 @@ import path from "node:path";
 import { lowerBound, requiredNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
 import { appliesToPlatform, missingBuilds } from "../../skills/tools/optional-tools/lib/platform.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName } from "../../skills/tools/optional-tools/lib/paths.mjs";
-import { readTools } from "../../skills/tools/optional-tools/lib/tools.mjs";
+import { readTools, binScript } from "../../skills/tools/optional-tools/lib/tools.mjs";
 import { detectState } from "../../skills/tools/optional-tools/lib/detect-state.mjs";
 import { FIND_REUSE, readJson } from "./helpers.mjs";
 
@@ -84,6 +84,27 @@ test("find-reuse declares each tool with why and where it comes from, pinned in 
 test("a tool list with gaps names each gap", () => {
   const { problems } = readTools({ tools: [{ package: "nope", bin: "nope" }] }, { packages: {} });
   assert.deepEqual(problems, ['tools[0] has no "purpose"', 'tools[0] has no "source"', "nope is not in package-lock.json"]);
+});
+
+test("a tool name that could reach outside node_modules is refused", () => {
+  const lock = { packages: { "node_modules/../evil": { version: "1" }, "node_modules/ok": { version: "1" } } };
+  const tool = (pkg, bin) => ({ package: pkg, bin, purpose: "p", source: "s" });
+  const { problems } = readTools({ tools: [tool("../evil", "ok"), tool("ok", "../../bin/sh"), tool("ok", ".."), tool("@scope/ok", "ok")] },
+    { packages: { ...lock.packages, "node_modules/@scope/ok": { version: "1" } } });
+  assert.deepEqual(problems, [
+    'tools[0] package "../evil" is not an npm package name',
+    'tools[1] bin "../../bin/sh" is not a command name',
+    'tools[2] bin ".." is not a command name',
+  ]);
+});
+
+test("a package's command script must sit inside the package", () => {
+  assert.equal(binScript({ bin: { demo: "bin/cli.js" } }, "demo"), "bin/cli.js");
+  assert.equal(binScript({ bin: "./cli.js" }, "demo"), "./cli.js");
+  assert.equal(binScript({ bin: { demo: "../../other/cli.js" } }, "demo"), null);
+  assert.equal(binScript({ bin: { demo: "/usr/bin/env" } }, "demo"), null);
+  assert.equal(binScript({ bin: { demo: "C:\\Windows\\cmd.exe" } }, "demo"), null);
+  assert.equal(binScript({ bin: { demo: "bin\\..\\..\\x.js" } }, "demo"), null);
 });
 
 test("detect uses tools only when installed from the skill's current pins", () => {

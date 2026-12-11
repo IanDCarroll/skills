@@ -177,6 +177,15 @@ export function cannotWrite({ path, code, platform }) {
 
 const WINDOWS_POLICY = /group policy|Application Control|Device Guard|software restriction|blocked by your (organization|administrator)/i;
 
+export function toolOutsidePackage({ tool }) {
+  return { title: "A tool's command is not inside its package", exitCode: EXIT.failed, who: YOU,
+    fact: `${tool.package} ${tool.version} names no command "${tool.bin}" inside its own folder, so it was not run.`,
+    cause: "The package changed how it names its commands, or its package.json points at a file outside the package.",
+    steps: [`Report it on the skills repo, naming ${tool.package} ${tool.version}; the pin may need to change.`,
+      "Carry on without the tools; the skill's manual procedure still works."],
+    evidence: [] };
+}
+
 export function toolBlocked({ tool, file, result, platform }) {
   const output = `${result.stdout ?? ""}\n${result.stderr ?? ""}`;
   const killed = result.signal === "SIGKILL";
