@@ -1,10 +1,11 @@
 {
   "name": "find-reuse-tools",
   "private": true,
-  "description": "Pinned tools that find-reuse uses when the person agrees to install them.",
+  "description": "Pinned tools that find-reuse uses when the person agrees to install them. typescript lets dependency-cruiser read .ts files.",
   "dependencies": {
     "@ast-grep/cli": "0.51.3",
     "dependency-cruiser": "16.10.4",
-    "jscpd": "5.4.3"
+    "jscpd": "5.4.3",
+    "typescript": "5.9.3"
   }
 }
