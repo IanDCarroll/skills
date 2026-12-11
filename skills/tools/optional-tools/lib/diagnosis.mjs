@@ -148,7 +148,7 @@ export function nodeTooOld({ required, actual }) {
 
 export function npmMissing() {
   return { title: "npm was not found", exitCode: EXIT.prerequisite, who: YOU,
-    fact: "Node is installed, but npm was not found. The installer looks for npm's npm-cli.js in the folder this Node came with, then in each folder on PATH.",
+    fact: "Node is installed, but npm was not found. The installer looks for npm's npm-cli.js in the folder this Node came with, then in each full-path folder on PATH; it skips relative ones such as ./node_modules/.bin.",
     cause: "npm comes with Node from https://nodejs.org, but some package managers install it separately.",
     steps: ["Install npm, or reinstall Node from https://nodejs.org, then retry.", `If you cannot install software on this computer, ask ${ADMIN}.`],
     evidence: [] };

@@ -29,3 +29,18 @@ test("the npm that is running this installer comes first", () => {
 test("no npm anywhere is reported as missing", () => {
   assert.equal(locateNpm({ env: { Path: "C:\\x" }, platform: "win32", execPath: "C:\\n\\node.exe", exists: () => false }), null);
 });
+
+test("a relative PATH folder is skipped, so a repo being worked on cannot supply its own npm", () => {
+  const planted = ["node_modules/.bin/npm", "node_modules/lib/node_modules/npm/bin/npm-cli.js", "lib/node_modules/npm/bin/npm-cli.js"];
+  const exists = (file) => planted.includes(file) || file === "/usr/bin/npm";
+  const npm = locateNpm({ env: { PATH: "node_modules/.bin:.:/usr/bin" }, platform: "linux", execPath: "/opt/node/bin/node", exists });
+  assert.deepEqual(npm, { command: "/usr/bin/npm", prefix: [], shown: "/usr/bin/npm" });
+  const win = locateNpm({ env: { Path: "node_modules\\.bin;.;C:\\Windows" }, platform: "win32", execPath: "C:\\n\\node.exe",
+    exists: (file) => !/^[A-Za-z]:\\/.test(file) });
+  assert.equal(win, null);
+});
+
+test("a relative npm_execpath is skipped for the same reason", () => {
+  const npm = locateNpm({ env: { npm_execpath: "tools/npm-cli.js", PATH: "" }, platform: "linux", execPath: "/n", exists: (f) => f === "tools/npm-cli.js" });
+  assert.equal(npm, null);
+});

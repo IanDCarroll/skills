@@ -140,7 +140,7 @@ test("npm's own range in an engine error becomes the Node version to install", (
 
 test("missing npm says where it was looked for", () => {
   assert.equal(npmMissing().fact,
-    "Node is installed, but npm was not found. The installer looks for npm's npm-cli.js in the folder this Node came with, then in each folder on PATH.");
+    "Node is installed, but npm was not found. The installer looks for npm's npm-cli.js in the folder this Node came with, then in each full-path folder on PATH; it skips relative ones such as ./node_modules/.bin.");
 });
 
 test("an error npm gives no reason for shows its last lines and the log", () => {
