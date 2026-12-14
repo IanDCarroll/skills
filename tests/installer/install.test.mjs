@@ -603,6 +603,7 @@ test("a Node in a gap of the newest pins' range installs the older pins", async 
   assert.equal(r.exitCode, EXIT.ok);
   assert.equal(calls.npm.length, 1);
   assert.match(r.said, /Skipping the newest pins, which do not support Node 23\.11\.1: demo supports \^22\|\|>=24\./);
+  assert.match(r.said, /because the tools need Node 20\.0\.0 or newer/);
   assert.equal(calls.npm[0].lock, readLock(path.join(w.skillDir, "older-pins", "node20")));
 });
 

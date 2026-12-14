@@ -3,9 +3,9 @@
 import path from "node:path";
 import { readTools, binScript } from "./tools.mjs";
 import { uncheckedPackages, PINNED_REGISTRY } from "./lockfile.mjs";
-import { requiredNode, formatVersion } from "./versions.mjs";
+import { formatVersion } from "./versions.mjs";
 import { platformLabel } from "./platform.mjs";
-import { OLDER_PINS, olderPinNames, pinsLabel, misfits, misfitReason, notCarried } from "./pin-sets.mjs";
+import { OLDER_PINS, olderPinNames, lowestNode, pinsLabel, misfits, misfitReason, notCarried } from "./pin-sets.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot, parentFolders } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
@@ -198,7 +198,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   }
 
   // The newest pin set this Node and platform can use comes first; older ones follow, in case the registry lacks it.
-  say(step.checkNode(formatVersion(requiredNode(loaded.sets[0].lock, c.platformInfo) ?? [0, 0, 0])));
+  say(step.checkNode(formatVersion(lowestNode(loaded.sets, c.platformInfo))));
   const why = misfits(loaded.sets, { nodeVersion, platformInfo: c.platformInfo });
   const sets = loaded.sets.filter((_, i) => why[i] === null);
   if (!sets.length) {

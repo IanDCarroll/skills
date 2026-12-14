@@ -16,6 +16,11 @@ export function olderPinNames(packageJson) {
   return { names: problems.length ? [] : names, problems };
 }
 
+// The lowest Node any set can run on, which is what the tools need at the least.
+export function lowestNode(sets, platformInfo) {
+  return sets.map((set) => requiredNode(set.lock, platformInfo) ?? [0, 0, 0]).reduce((low, v) => (compareVersions(v, low) < 0 ? v : low));
+}
+
 export const pinsLabel = (set) => (set.name ? `the older pins (${set.name})` : "the newest pins");
 
 // Why each set cannot be used here, or null: { kind: "node", required } when Node is
