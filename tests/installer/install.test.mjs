@@ -10,7 +10,8 @@ import { EXIT } from "../../skills/tools/optional-tools/lib/exit-codes.mjs";
 const PLATFORM = { os: "linux", cpu: "x64", libc: "glibc" };
 
 // A skill with one tool, "demo", pinned in a lockfile.
-function world(t, { engines = ">=18", lockVersion = "1.0.0" } = {}) {
+// older: pin sets to fall back to, newest first, as { name, engines, lockVersion }.
+function world(t, { engines = ">=18", lockVersion = "1.0.0", older = [], olderPins = older.map((o) => o.name) } = {}) {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), "optional-tools-"));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
   const skillDir = path.join(base, "skills", "engineering", "demo-skill");
@@ -18,14 +19,25 @@ function world(t, { engines = ">=18", lockVersion = "1.0.0" } = {}) {
   fs.writeFileSync(path.join(skillDir, "package.json"), JSON.stringify({
     name: "demo-skill-tools", private: true, dependencies: { demo: lockVersion },
     tools: [{ package: "demo", bin: "demo", purpose: "does a demo", source: "https://example.com/demo" }],
+    ...(olderPins.length ? { olderPins } : {}),
   }));
-  fs.writeFileSync(path.join(skillDir, "package-lock.json"), JSON.stringify({
+  writeLock(skillDir, engines, lockVersion);
+  for (const set of older) {
+    const dir = path.join(skillDir, "older-pins", set.name);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "demo-skill-tools", private: true, dependencies: { demo: set.lockVersion } }));
+    writeLock(dir, set.engines, set.lockVersion);
+  }
+  const root = path.join(base, "tools");
+  return { base, skillDir, root };
+}
+
+function writeLock(dir, engines, lockVersion) {
+  fs.writeFileSync(path.join(dir, "package-lock.json"), JSON.stringify({
     lockfileVersion: 3, packages: { "": {}, "node_modules/demo": {
       version: lockVersion, engines: { node: engines },
       resolved: `https://registry.npmjs.org/demo/-/demo-${lockVersion}.tgz`, integrity: "sha512-AAAA" } },
   }));
-  const root = path.join(base, "tools");
-  return { base, skillDir, root };
 }
 
 // Real files, fake processes: npm "installs" by writing the package, and nothing touches the network.
@@ -41,8 +53,13 @@ function fakeSystem(w, overrides = {}) {
     folderInfo: () => ({ mode: 0o40700, uid: 501 }),
     uid: () => 501,
     async runNpm(npm, args, cwd) {
-      calls.npm.push({ args, cwd });
+      calls.npm.push({ args, cwd, lock: fs.readFileSync(path.join(cwd, "package-lock.json"), "utf8") });
       if (overrides.duringNpm) await overrides.duringNpm({ stop: (signal) => stopHandler(signal), cwd });
+      const scripted = overrides.npmResults?.[calls.npm.length - 1];
+      if (scripted) {
+        fs.mkdirSync(args.find((a) => a.startsWith("--logs-dir=")).slice("--logs-dir=".length), { recursive: true });
+        return scripted;
+      }
       if (overrides.npmResult) {
         const logsDir = args.find((a) => a.startsWith("--logs-dir=")).slice("--logs-dir=".length);
         fs.mkdirSync(logsDir, { recursive: true });
@@ -499,4 +516,82 @@ test("old tools that cannot be deleted after a successful move leave the install
   assert.equal(r.exitCode, EXIT.ok);
   assert.deepEqual(r.printed, [path.join(w.root, "demo-skill", "node_modules", ".bin")]);
   assert.match(r.said, /Could not delete the old tools at .*\.staging-previous-demo-skill-4242 \(EBUSY\); the next install or remove clears them\./);
+});
+
+const NOT_CARRIED = { status: 1, signal: null, stdout: "", stderr: "npm error code ETARGET\nnpm error notarget No matching version found for demo@2.0.0.\n" };
+const readLock = (dir) => fs.readFileSync(path.join(dir, "package-lock.json"), "utf8");
+
+test("a Node too old for the newest pins installs the older pins, and detect finds them", async (t) => {
+  const w = world(t, { engines: ">=22", lockVersion: "2.0.0", older: [{ name: "node20", engines: ">=20", lockVersion: "1.0.0" }] });
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys, { nodeVersion: "20.11.0" });
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.equal(calls.npm.length, 1);
+  assert.match(r.said, /Skipping the newest pins, which need Node 22\.0\.0 or newer; you have 20\.11\.0\./);
+  assert.match(r.said, /demo 1\.0\.0/);
+  assert.match(r.said, /older pins \(node20\)/);
+  const installed = path.join(w.root, "demo-skill");
+  assert.equal(fs.readFileSync(path.join(installed, "installed-lock.json"), "utf8"), readLock(path.join(w.skillDir, "older-pins", "node20")));
+  assert.equal(detect(r.c, sys, () => {}, () => {}).exitCode, EXIT.ok);
+});
+
+test("a registry without the newest pins falls back to the older pins", async (t) => {
+  const w = world(t, { engines: ">=20", lockVersion: "2.0.0", older: [{ name: "node20", engines: ">=20", lockVersion: "1.0.0" }] });
+  const { sys, calls } = fakeSystem(w, { npmResults: [NOT_CARRIED] });
+  const r = await run(w, sys, { nodeVersion: "22.1.0" });
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.equal(calls.npm.length, 2);
+  assert.match(r.said, /The registry does not have the newest pins, or will not serve them \(ETARGET\)\. Trying the older pins \(node20\)\./);
+  assert.equal(calls.npm[1].lock, readLock(path.join(w.skillDir, "older-pins", "node20")));
+  assert.deepEqual(fs.readdirSync(w.root), ["demo-skill"], "the first attempt left nothing behind");
+});
+
+test("a refused download falls back too, and the last refusal is the one reported", async (t) => {
+  const refused = { status: 1, signal: null, stdout: "", stderr: "npm error code E403\nnpm error 403 403 Forbidden - GET https://registry.npmjs.org/demo/-/demo-1.0.0.tgz\n" };
+  const w = world(t, { older: [{ name: "node20", engines: ">=18", lockVersion: "0.9.0" }] });
+  const { sys, calls } = fakeSystem(w, { npmResults: [refused, refused] });
+  const r = await run(w, sys);
+  assert.equal(r.exitCode, EXIT.blocked);
+  assert.equal(calls.npm.length, 2);
+  assert.match(r.said, /demo-1\.0\.0\.tgz was 403 Forbidden/);
+});
+
+test("a failure the older pins cannot fix does not fall back", async (t) => {
+  const w = world(t, { older: [{ name: "node20", engines: ">=18", lockVersion: "0.9.0" }] });
+  const { sys, calls } = fakeSystem(w, { npmResults: [{ status: 1, signal: null, stdout: "", stderr: "npm error code EINTEGRITY\nnpm error sha512 integrity checksum failed\n" }] });
+  const r = await run(w, sys);
+  assert.notEqual(r.exitCode, EXIT.ok);
+  assert.equal(calls.npm.length, 1);
+});
+
+test("when no pins suit the Node, the oldest pins' need is reported", async (t) => {
+  const w = world(t, { engines: ">=22", older: [{ name: "node20", engines: ">=20", lockVersion: "0.9.0" }] });
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys, { nodeVersion: "18.19.0" });
+  assert.equal(r.exitCode, EXIT.prerequisite);
+  assert.match(r.said, /the tools need 20\.0\.0 or newer/);
+  assert.equal(calls.npm.length, 0);
+});
+
+test("older pins that are missing or named as a path stop the install as a broken skill", async (t) => {
+  for (const olderPins of [["gone"], ["../escape"]]) {
+    const w = world(t, { olderPins });
+    const { sys, calls } = fakeSystem(w);
+    const r = await run(w, sys);
+    assert.equal(r.exitCode, EXIT.usage, olderPins[0]);
+    assert.match(r.said, /olderPins/);
+    assert.equal(calls.npm.length, 0);
+  }
+});
+
+test("tools installed from pins the skill no longer lists need updating", async (t) => {
+  const w = world(t, { engines: ">=22", lockVersion: "2.0.0", older: [{ name: "node20", engines: ">=20", lockVersion: "1.0.0" }] });
+  const { sys } = fakeSystem(w);
+  const r = await run(w, sys, { nodeVersion: "20.11.0" });
+  writeLock(path.join(w.skillDir, "older-pins", "node20"), ">=20", "1.0.1");
+  const said = [];
+  const c = skillContext({ skillDir: w.skillDir, sys, home: w.base, platformInfo: PLATFORM });
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.equal(detect(c, sys, (s) => said.push(s), () => {}).exitCode, 1);
+  assert.match(said.join("\n"), /older pins than this skill now uses/);
 });

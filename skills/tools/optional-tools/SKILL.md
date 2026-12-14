@@ -9,6 +9,8 @@ metadata:
 
 The procedure every skill with outside tools follows. The calling skill ships its tools pinned in a `package.json` and `package-lock.json` in its own folder; the `package.json` lists each tool under `tools` with what it is for and a link to its source.
 
+A skill can also ship older pins, for computers whose Node is too old for the newest tools or whose registry does not carry them yet. Each set sits in `older-pins/<name>/` with its own `package.json` and `package-lock.json`, and the skill's `package.json` lists the names, newest first, under `olderPins`. Every set is a reviewed lockfile with checksums; the installer never looks up a newer version for itself.
+
 Everything runs through one Node script, the same way on Linux, macOS and Windows. It needs Node 20 or newer and the npm that comes with it, and nothing else:
 
 ```bash
@@ -31,8 +33,9 @@ Skip the question if the person said yes already in this session, or ran `instal
 
 On a yes, run `install`. It:
 
-- checks Node, npm and that the tools have builds for this computer;
+- checks npm, and picks the newest pins whose Node and builds suit this computer, saying which it skipped and why;
 - downloads into a staging folder beside the tools folder with `npm ci`, install scripts off, every file checked against the lockfile's checksums;
+- if the registry does not have those pins, or will not serve them, tries the next older pins;
 - checks each tool starts, then moves the staging folder into place and prints the bin folder.
 
 If it fails or is stopped (Ctrl+C, a closed terminal), it removes what it made and keeps only npm's log, at the path it prints. Tools already installed stay as they were. Stopping it a second time exits at once, and the next install or remove clears what is left.

@@ -3,8 +3,9 @@
 import path from "node:path";
 import { readTools, binScript } from "./tools.mjs";
 import { uncheckedPackages, PINNED_REGISTRY } from "./lockfile.mjs";
-import { requiredNode, parseVersion, compareVersions, formatVersion } from "./versions.mjs";
-import { missingBuilds, platformLabel } from "./platform.mjs";
+import { requiredNode, formatVersion } from "./versions.mjs";
+import { platformLabel } from "./platform.mjs";
+import { OLDER_PINS, olderPinNames, pinsLabel, misfits, notCarried } from "./pin-sets.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot, parentFolders } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
@@ -23,7 +24,15 @@ export function skillContext({ skillDir, sys, home, platformInfo }) {
   const target = path.join(root, skill);
   const lockText = sys.readTextOrNull(path.join(skillDir, "package-lock.json"));
   const packageText = sys.readTextOrNull(path.join(skillDir, "package.json"));
-  return { skill, skillDir, root, target, lockText, packageText, bin: path.join(target, "node_modules", ".bin"), platformInfo };
+  const olderPins = olderPinNames(parsedOrNull(packageText)).names.map((name) => {
+    const dir = path.join(skillDir, OLDER_PINS, name);
+    return { name, dir, packageText: sys.readTextOrNull(path.join(dir, "package.json")), lockText: sys.readTextOrNull(path.join(dir, "package-lock.json")) };
+  });
+  return { skill, skillDir, root, target, lockText, packageText, olderPins, bin: path.join(target, "node_modules", ".bin"), platformInfo };
+}
+
+function parsedOrNull(text) {
+  try { return JSON.parse(text); } catch { return null; }
 }
 
 // Why another account could change the tools in c.root, or null.
@@ -38,39 +47,66 @@ function fail(d, c, say) {
   return { exitCode: d.exitCode };
 }
 
+// The skill's pin sets, newest first, each with its lockfile and the tools it pins; or null.
 function loadTools(c, say) {
   if (c.lockText === null || c.packageText === null) {
     const missing = [c.packageText === null && "package.json", c.lockText === null && "package-lock.json"].filter(Boolean);
     say(announce(`${c.skillDir} has no ${missing.join(" or ")}, so it has no tools to install. Check the path is a skill's folder.`));
     return null;
   }
-  const parsed = {};
-  for (const [name, text] of [["package.json", c.packageText], ["package-lock.json", c.lockText]]) {
-    try {
-      parsed[name] = JSON.parse(text);
-    } catch (error) {
-      say(announce(`${c.skill}'s ${name} is not valid JSON (${error.message}). Restore it from the skills repo.`));
-      return null;
-    }
+  let packageJson;
+  try {
+    packageJson = JSON.parse(c.packageText);
+  } catch (error) {
+    say(announce(`${c.skill}'s package.json is not valid JSON (${error.message}). Restore it from the skills repo.`));
+    return null;
   }
-  const lock = parsed["package-lock.json"];
+  const { problems } = olderPinNames(packageJson);
+  if (problems.length) {
+    say(announce(`${c.skill}'s package.json does not describe its older pins: ${problems.join("; ")}.`));
+    return null;
+  }
+  const missing = c.olderPins.find((set) => set.packageText === null || set.lockText === null);
+  if (missing) {
+    say(announce(`${c.skill}'s package.json lists "${missing.name}" in "olderPins", but ${OLDER_PINS}/${missing.name} has no package.json and package-lock.json. Restore them from the skills repo.`));
+    return null;
+  }
+  const sets = [];
+  for (const set of [{ name: null, dir: c.skillDir, lockText: c.lockText }, ...c.olderPins]) {
+    const loaded = loadSet(c, set, packageJson, say);
+    if (!loaded) return null;
+    sets.push(loaded);
+  }
+  return { sets, tools: sets[0].tools };
+}
+
+function loadSet(c, set, packageJson, say) {
+  const file = set.name ? `${OLDER_PINS}/${set.name}/package-lock.json` : "package-lock.json";
+  let lock;
+  try {
+    lock = JSON.parse(set.lockText);
+  } catch (error) {
+    say(announce(`${c.skill}'s ${file} is not valid JSON (${error.message}). Restore it from the skills repo.`));
+    return null;
+  }
   const unchecked = uncheckedPackages(lock);
   if (unchecked.length) {
-    say(announce(`${c.skill}'s package-lock.json pins packages npm cannot check: ${unchecked.join("; ")}. ` +
+    say(announce(`${c.skill}'s ${file} pins packages npm cannot check: ${unchecked.join("; ")}. ` +
       `Every package must come from ${PINNED_REGISTRY} with a sha512 checksum, so what is downloaded is what was reviewed. Restore the lockfile from the skills repo.`));
     return null;
   }
-  const { tools, problems } = readTools(parsed["package.json"], lock);
+  const { tools, problems } = readTools(packageJson, lock);
   if (problems.length) {
-    say(announce(`${c.skill}'s package.json does not describe its tools: ${problems.join("; ")}.`));
+    say(announce(`${c.skill}'s package.json does not describe the tools in ${file}: ${problems.join("; ")}.`));
     return null;
   }
-  return { lock, tools };
+  return { ...set, lock, tools };
 }
 
 export function detect(c, sys, say, print) {
   const state = detectState({
     skillLock: c.lockText,
+    olderLocks: c.olderPins.map((set) => set.lockText).filter((text) => text !== null),
     installedLock: sys.readTextOrNull(path.join(c.target, "installed-lock.json")),
     binFolderExists: sys.exists(c.bin),
   });
@@ -89,7 +125,8 @@ export function describe(c, sys, say, print) {
   const loaded = loadTools(c, say);
   if (!loaded) return { exitCode: EXIT.usage };
   const installed = sys.readTextOrNull(path.join(c.target, "installed-lock.json"));
-  if (installed !== null && installed !== c.lockText) print("These tools were installed before from older pins and need updating.");
+  const current = [c.lockText, ...c.olderPins.map((set) => set.lockText)];
+  if (installed !== null && !current.includes(installed)) print("These tools were installed before from older pins and need updating.");
   print(describeTools({ tools: loaded.tools, root: c.target }));
   return { exitCode: EXIT.ok };
 }
@@ -148,7 +185,6 @@ async function networkDiagnosis(failure, c, sys, npm, registryUrl, cwd, say) {
 export async function install(c, sys, say, print, { pid = process.pid, nodeVersion = process.versions.node } = {}) {
   const loaded = loadTools(c, say);
   if (!loaded) return { exitCode: EXIT.usage };
-  const { lock, tools } = loaded;
   const registryUrl = sys.env.IANDCARROLL_SKILLS_REGISTRY || PUBLIC_REGISTRY;
   const bare = withoutSignIn(registryUrl);
   if (bare) {
@@ -161,13 +197,23 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     return { exitCode: EXIT.usage };
   }
 
-  const required = requiredNode(lock, c.platformInfo) ?? [0, 0, 0];
-  say(step.checkNode(formatVersion(required)));
-  if (compareVersions(parseVersion(nodeVersion), required) < 0) return fail(nodeTooOld({ required, actual: nodeVersion }), c, say);
+  // The newest pin set this Node and platform can use comes first; older ones follow, in case the registry lacks it.
+  say(step.checkNode(formatVersion(requiredNode(loaded.sets[0].lock, c.platformInfo) ?? [0, 0, 0])));
+  const why = misfits(loaded.sets, { nodeVersion, platformInfo: c.platformInfo });
+  const sets = loaded.sets.filter((_, i) => why[i] === null);
+  if (!sets.length) {
+    const last = why.at(-1);
+    return fail(last.kind === "node"
+      ? nodeTooOld({ required: last.required, actual: nodeVersion })
+      : noBuild({ missing: last.missing, platformName: platformLabel(c.platformInfo) }), c, say);
+  }
+  for (let i = 0; why[i] !== null; i++) {
+    say(step.skipPins({ pins: pinsLabel(loaded.sets[i]), why: why[i].kind === "node"
+      ? `need Node ${formatVersion(why[i].required)} or newer; you have ${nodeVersion}`
+      : `have no build for ${platformLabel(c.platformInfo)}` }));
+  }
   const npm = sys.npm();
   if (!npm) return fail(npmMissing(), c, say);
-  const missing = missingBuilds(lock, c.platformInfo);
-  if (missing.length) return fail(noBuild({ missing, platformName: platformLabel(c.platformInfo) }), c, say);
 
   say(step.checkFolder(c.root));
   const staging = path.join(c.root, stagingName(c.skill, pid));
@@ -179,6 +225,11 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
     if (sys.exists(staging)) { await sys.remove(staging); removed.push(staging); }
     if (sys.exists(c.root) && sys.list(c.root).length === 0) { await sys.remove(c.root); removed.push(c.root); }
     if (removed.length) say(step.removed(removed));
+  };
+  const stage = (set) => {
+    sys.mkdir(staging);
+    sys.copy(path.join(set.dir, "package.json"), path.join(staging, "package.json"));
+    sys.copy(path.join(set.dir, "package-lock.json"), path.join(staging, "package-lock.json"));
   };
   const offStop = sys.onStop((signal) => {
     // A second stop is for when npm or the cleanup hangs: end now, and let the next run sweep up.
@@ -207,9 +258,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
       say(step.cleanStale(stale));
       for (const name of stale) await sys.remove(path.join(c.root, name));
     }
-    sys.mkdir(staging);
-    sys.copy(path.join(c.skillDir, "package.json"), path.join(staging, "package.json"));
-    sys.copy(path.join(c.skillDir, "package-lock.json"), path.join(staging, "package-lock.json"));
+    stage(sets[0]);
   } catch (error) {
     await sys.remove(staging).catch(() => {});
     offStop();
@@ -218,23 +267,39 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
 
   try {
     if (stopped) { await cleanUp(); return { exitCode: EXIT.interrupted }; }
-    say(step.download({ skill: c.skill, tools, registryHost: registryEndpoint(registryUrl).host }));
-    const logsDir = path.join(staging, ".npm-logs");
-    const result = await sys.runNpm(npm, ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--engine-strict",
-      `--registry=${registryUrl}`, `--logs-dir=${logsDir}`, "--loglevel=warn"], staging);
-    if (stopped) { await cleanUp(); return { exitCode: EXIT.interrupted }; }
-    if (result.status !== 0) {
+    let set;
+    for (let i = 0; i < sets.length; i++) {
+      set = sets[i];
+      if (i > 0) {
+        try {
+          await sys.remove(staging);
+          stage(set);
+        } catch (error) {
+          await cleanUp();
+          return fail(cannotWrite({ path: error.path ?? staging, code: error.code ?? String(error), platform: sys.platform }), c, say);
+        }
+      }
+      say(step.download({ skill: c.skill, tools: set.tools, registryHost: registryEndpoint(registryUrl).host }));
+      const logsDir = path.join(staging, ".npm-logs");
+      const result = await sys.runNpm(npm, ["ci", "--ignore-scripts", "--no-audit", "--no-fund", "--engine-strict",
+        `--registry=${registryUrl}`, `--logs-dir=${logsDir}`, "--loglevel=warn"], staging);
+      if (stopped) { await cleanUp(); return { exitCode: EXIT.interrupted }; }
+      if (result.status === 0) break;
       const log = sys.newestFile(logsDir);
       const kept = path.join(c.root, lastErrorLogName(c.skill));
       if (log) sys.copy(log, kept);
       const failure = { ...parseNpmFailure(result.errorCode ? `npm error code ${result.errorCode}\n${result.stderr}` : result.stderr, log ? sys.readText(log) : ""), logPath: log ? kept : null };
+      if (i + 1 < sets.length && notCarried(failure)) {
+        say(step.tryOlderPins({ pins: pinsLabel(set), code: failure.code ?? failure.status, next: pinsLabel(sets[i + 1]) }));
+        continue;
+      }
       const d = await networkDiagnosis(failure, c, sys, npm, registryUrl, staging, say);
       await cleanUp();
       return stopped ? { exitCode: EXIT.interrupted } : fail(d, c, say);
     }
 
     say(step.checkTools());
-    for (const tool of tools) {
+    for (const tool of set.tools) {
       const packageDir = path.join(staging, "node_modules", ...tool.package.split("/"));
       const relative = binScript(JSON.parse(sys.readText(path.join(packageDir, "package.json"))), tool.bin);
       if (relative === null) {
@@ -255,7 +320,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
 
     swapping = true;
     await sys.remove(path.join(staging, ".npm-logs"));
-    sys.copy(path.join(c.skillDir, "package-lock.json"), path.join(staging, "installed-lock.json"));
+    sys.copy(path.join(set.dir, "package-lock.json"), path.join(staging, "installed-lock.json"));
     // The old tools step aside rather than being deleted, so a failed move can put them back.
     const previous = path.join(c.root, previousName(c.skill, pid));
     const hadTools = sys.exists(c.target);
@@ -275,7 +340,7 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
       say(step.stoppedAfterSwap({ signal: stopped, skill: c.skill, bin: c.bin }));
       return { exitCode: EXIT.interrupted };
     }
-    say(step.done({ skill: c.skill, bin: c.bin }));
+    say(step.done({ skill: c.skill, bin: c.bin, pins: set.name ? pinsLabel(set) : null }));
     print(c.bin);
     return { exitCode: EXIT.ok };
   } catch (error) {
