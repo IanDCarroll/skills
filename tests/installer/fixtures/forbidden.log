@@ -1,0 +1,9 @@
+227 error code E403
+228 error 403 403 Forbidden - GET http://127.0.0.1:48403/watskeburt/-/watskeburt-4.2.3.tgz
+229 error 403 In most cases, you or one of your dependencies are requesting
+229 error 403 a package version that is forbidden by your security policy, or
+229 error 403 on a server you do not have access to.
+288 verbose cwd /home/someone/work/r11608
+292 verbose exit 1
+293 verbose code 1
+294 error A complete log of this run can be found in: /home/someone/work/r11608/c/_logs/2026-12-11T19_23_14_516Z-debug-0.log

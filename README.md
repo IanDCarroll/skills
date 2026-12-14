@@ -12,7 +12,7 @@ Every skill is written for any source of the same kind: an issue tracker, a CI/b
 
 ## Tools are optional
 
-A skill that can use an outside tool looks for it first, asks before fetching it, and works without it if the answer is no. Run `scripts/install-tools.sh` to say yes ahead of time.
+A skill that can use an outside tool looks for it first, asks before fetching it, and works without it if the answer is no. Run `node skills/tools/optional-tools/optional-tools.mjs install-all` to say yes ahead of time.
 
 ## Installing
 

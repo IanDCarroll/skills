@@ -1,0 +1,14 @@
+170 http fetch GET http://127.0.0.1:1/sisteransi/-/sisteransi-1.0.5.tgz attempt 1 failed with ECONNREFUSED
+171 http fetch GET http://127.0.0.1:1/supports-preserve-symlinks-flag/-/supports-preserve-symlinks-flag-1.0.0.tgz attempt 1 failed with ECONNREFUSED
+172 http fetch GET http://127.0.0.1:1/resolve/-/resolve-1.22.14.tgz attempt 1 failed with ECONNREFUSED
+173 http fetch GET http://127.0.0.1:1/require-from-string/-/require-from-string-2.0.2.tgz attempt 1 failed with ECONNREFUSED
+174 http fetch GET http://127.0.0.1:1/regexp-tree/-/regexp-tree-0.1.27.tgz attempt 1 failed with ECONNREFUSED
+175 http fetch GET http://127.0.0.1:1/safe-regex/-/safe-regex-2.1.1.tgz attempt 1 failed with ECONNREFUSED
+176 http fetch GET http://127.0.0.1:1/rechoir/-/rechoir-0.8.0.tgz attempt 1 failed with ECONNREFUSED
+177 verbose cwd /home/someone/work/a
+181 error Exit handler never called!
+182 error This is an error with npm itself. Please report this error at:
+183 error   <https://github.com/npm/cli/issues>
+184 verbose exit 1
+185 verbose code 1
+186 error A complete log of this run can be found in: /home/someone/work/cache-a/_logs/2026-12-11T19_23_03_175Z-debug-0.log

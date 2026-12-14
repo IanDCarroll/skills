@@ -1,5 +1,5 @@
 # engineering
 
-Day-to-day code work, useful in any repo.
+Skills for working in a codebase.
 
-No skills yet.
+- **[find-reuse](./find-reuse/SKILL.md)** (stub): Find code worth sharing or moving before a new feature is built.

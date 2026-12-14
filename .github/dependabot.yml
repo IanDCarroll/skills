@@ -1,0 +1,12 @@
+# Proposes updates to the pinned actions and to each skill's pinned tools.
+# scripts/check-workflows.py fails if a skill's lockfile is not listed here.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+  - package-ecosystem: "npm"
+    directory: "/skills/engineering/find-reuse"
+    schedule:
+      interval: "weekly"

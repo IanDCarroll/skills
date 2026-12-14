@@ -5,15 +5,71 @@ on:
     branches: [main]
   pull_request:
 
+# Read-only token: CI only reads the repo. Actions are pinned to a commit, with
+# the release in a comment; Dependabot proposes updates.
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run, so superseded runs do not
+# hold the few macOS runners a free account gets. Runs on main always finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Skill front matter
         run: python3 scripts/check-skills.py
+      - name: Workflow and Dependabot rules
+        run: python3 scripts/check-workflows.py
       - name: Tests
         run: python3 -m unittest discover -s tests -v
+
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        # 20 is past its end of life, but locked-down computers still run it, and
+        # it is where a skill's older pins get installed for real.
+        node: ["20", "22", "24", "26"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Installer tests
+        shell: bash
+        run: node --test tests/installer/*.test.mjs
+      - name: Real install of every skill's tools
+        shell: bash
+        env:
+          IANDCARROLL_SKILLS_TOOLS: ${{ runner.temp }}/tools
+        run: |
+          node skills/tools/optional-tools/optional-tools.mjs install-all
+          node skills/tools/optional-tools/optional-tools.mjs detect skills/engineering/find-reuse
+      # The lockfile checksums prove the files are the ones pinned; this proves
+      # the registry signed them and checks any publisher attestations.
+      - name: Registry signatures of the installed tools
+        shell: bash
+        env:
+          TOOLS: ${{ runner.temp }}/tools
+        run: |
+          if command -v cygpath >/dev/null; then TOOLS="$(cygpath -u "$TOOLS")"; fi
+          for dir in "$TOOLS"/*/; do (cd "$dir" && npm audit signatures --registry=https://registry.npmjs.org/); done
+      - name: Remove every skill's tools
+        shell: bash
+        env:
+          IANDCARROLL_SKILLS_TOOLS: ${{ runner.temp }}/tools
+        run: node skills/tools/optional-tools/optional-tools.mjs remove-all

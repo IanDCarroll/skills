@@ -1,0 +1,14 @@
+169 http fetch GET https://registry.invalid/supports-color/-/supports-color-7.2.0.tgz attempt 1 failed with ENOTFOUND
+170 http fetch GET https://registry.invalid/strip-bom/-/strip-bom-3.0.0.tgz attempt 1 failed with ENOTFOUND
+171 http fetch GET https://registry.invalid/sisteransi/-/sisteransi-1.0.5.tgz attempt 1 failed with ENOTFOUND
+172 http fetch GET https://registry.invalid/semver/-/semver-7.8.6.tgz attempt 1 failed with ENOTFOUND
+173 http fetch GET https://registry.invalid/safe-regex/-/safe-regex-2.1.1.tgz attempt 1 failed with ENOTFOUND
+174 http fetch GET https://registry.invalid/resolve/-/resolve-1.22.14.tgz attempt 1 failed with ENOTFOUND
+175 http fetch GET https://registry.invalid/require-from-string/-/require-from-string-2.0.2.tgz attempt 1 failed with ENOTFOUND
+176 verbose cwd /home/someone/work/b
+180 error Exit handler never called!
+181 error This is an error with npm itself. Please report this error at:
+182 error   <https://github.com/npm/cli/issues>
+183 verbose exit 1
+184 verbose code 1
+185 error A complete log of this run can be found in: /home/someone/work/cache-b/_logs/2026-12-11T19_22_58_930Z-debug-0.log

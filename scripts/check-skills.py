@@ -45,14 +45,28 @@ def problems(path):
     return found
 
 
+def skill_files(root):
+    return [p for p in sorted(pathlib.Path(root, "skills").rglob("SKILL.md")) if "node_modules" not in p.parts]
+
+
+def duplicate_names(root):
+    """A skill's tools folder is named after it, so names must be unique across buckets."""
+    folders = {}
+    for path in skill_files(root):
+        folders.setdefault(path.parent.name, []).append(path.parent.relative_to(root).as_posix())
+    return [f"{name} is the name of more than one skill: {', '.join(places)}"
+            for name, places in sorted(folders.items()) if len(places) > 1]
+
+
 def main(root):
     failed = False
-    for path in sorted(pathlib.Path(root, "skills").rglob("SKILL.md")):
-        if "node_modules" in path.parts:
-            continue
+    for path in skill_files(root):
         for problem in problems(path):
             print(f"{path.relative_to(root)}: {problem}")
             failed = True
+    for problem in duplicate_names(root):
+        print(problem)
+        failed = True
     return 1 if failed else 0
 
 
