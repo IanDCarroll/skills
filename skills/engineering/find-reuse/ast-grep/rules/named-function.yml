@@ -1,0 +1,12 @@
+id: named-function
+language: TypeScript
+severity: hint
+message: Named function $NAME. Group by name across files to find helpers defined more than once.
+rule:
+  any:
+    - kind: function_declaration
+      has: { field: name, pattern: $NAME }
+    - kind: variable_declarator
+      all:
+        - has: { field: name, pattern: $NAME, kind: identifier }
+        - has: { field: value, any: [ { kind: arrow_function }, { kind: function_expression } ] }

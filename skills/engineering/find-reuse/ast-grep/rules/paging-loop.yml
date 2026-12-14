@@ -1,0 +1,12 @@
+id: paging-loop
+language: TypeScript
+severity: info
+message: A loop that walks pages of results. Paging logic is often written more than once.
+rule:
+  any: [ { kind: for_statement }, { kind: while_statement }, { kind: do_statement } ]
+  has:
+    stopBy: end
+    kind: assignment_expression
+    has:
+      field: left
+      regex: "(?i)(page|cursor|next|offset|after|token|url)"

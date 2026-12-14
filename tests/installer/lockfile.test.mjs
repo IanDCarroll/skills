@@ -41,12 +41,17 @@ test("a lockfile older than version 2 has no per-package checksums to check", ()
   assert.deepEqual(uncheckedPackages({ lockfileVersion: 1, dependencies: {} }), ["lockfileVersion 1 is too old; it needs 2 or newer"]);
 });
 
-test("every skill's lockfile in this repo pins each package to a checksum", () => {
+test("every skill's lockfiles in this repo, older pins included, pin each package to a checksum", () => {
   const skills = path.join(ROOT, "skills");
   for (const bucket of fs.readdirSync(skills)) {
     for (const skill of fs.readdirSync(path.join(skills, bucket))) {
-      const file = path.join(skills, bucket, skill, "package-lock.json");
-      if (fs.existsSync(file)) assert.deepEqual(uncheckedPackages(readJson(file)), [], file);
+      const dir = path.join(skills, bucket, skill);
+      const older = path.join(dir, "older-pins");
+      const sets = [dir, ...(fs.existsSync(older) ? fs.readdirSync(older).map((name) => path.join(older, name)) : [])];
+      for (const set of sets) {
+        const file = path.join(set, "package-lock.json");
+        if (fs.existsSync(file)) assert.deepEqual(uncheckedPackages(readJson(file)), [], file);
+      }
     }
   }
 });

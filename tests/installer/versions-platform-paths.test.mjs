@@ -10,6 +10,7 @@ import { FIND_REUSE, readJson } from "./helpers.mjs";
 
 const MAC = { os: "darwin", cpu: "arm64", libc: null };
 const lock = readJson(path.join(FIND_REUSE, "package-lock.json"));
+const olderLock = readJson(path.join(FIND_REUSE, "older-pins", "node20", "package-lock.json"));
 
 test("a range's floor is its lowest branch, and open-ended ranges have none", () => {
   assert.deepEqual(lowerBound(">= 20.0.0"), [20, 0, 0]);
@@ -48,8 +49,10 @@ test("the packages that do not support a Node version are named with their range
   assert.deepEqual(unsupportedNode(fake, MAC, "24.0.0"), []);
 });
 
-test("find-reuse's tools need Node 20, because ast-grep does", () => {
-  assert.deepEqual(requiredNode(lock, MAC), [20, 0, 0]);
+test("find-reuse's newest tools need Node 22.13 on a long-term line, and its older pins Node 20", () => {
+  assert.deepEqual(requiredNode(lock, MAC), [22, 13, 0]);
+  assert.deepEqual(unsupportedNode(lock, MAC, "23.11.1").map((u) => u.package), ["dependency-cruiser", "watskeburt"]);
+  assert.deepEqual(requiredNode(olderLock, MAC), [20, 0, 0]);
 });
 
 test("a package limited to other platforms does not raise the Node floor", () => {
@@ -106,6 +109,10 @@ test("find-reuse declares each tool with why and where it comes from, pinned in 
   const { tools, problems } = readTools(readJson(path.join(FIND_REUSE, "package.json")), lock);
   assert.deepEqual(problems, []);
   assert.deepEqual(tools.map((t) => `${t.package}@${t.version}`),
+    ["jscpd@5.4.3", "dependency-cruiser@18.9.1", "typescript@6.0.3", "@ast-grep/cli@0.51.3"]);
+  const older = readTools(readJson(path.join(FIND_REUSE, "older-pins", "node20", "package.json")), olderLock);
+  assert.deepEqual(older.problems, []);
+  assert.deepEqual(older.tools.map((t) => `${t.package}@${t.version}`),
     ["jscpd@5.4.3", "dependency-cruiser@16.10.4", "typescript@5.9.3", "@ast-grep/cli@0.51.3"]);
 });
 

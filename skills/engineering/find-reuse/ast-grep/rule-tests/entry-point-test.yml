@@ -1,0 +1,7 @@
+id: entry-point
+valid:
+  - "export function parse(args) { return args; }"
+invalid:
+  - "main(process.argv.slice(2));"
+  - "if (import.meta.url === `file://${process.argv[1]}`) main();"
+  - "if (require.main === module) main();"

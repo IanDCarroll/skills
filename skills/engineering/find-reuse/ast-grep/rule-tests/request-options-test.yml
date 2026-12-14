@@ -1,0 +1,6 @@
+id: request-options
+valid:
+  - "const point = { x: 1, y: 2 };"
+invalid:
+  - "const opts = { method: 'POST', headers: h, body: JSON.stringify(data) };"
+  - "await fetch(url, { headers: h });"
