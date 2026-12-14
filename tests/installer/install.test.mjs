@@ -595,3 +595,22 @@ test("tools installed from pins the skill no longer lists need updating", async 
   assert.equal(detect(c, sys, (s) => said.push(s), () => {}).exitCode, 1);
   assert.match(said.join("\n"), /older pins than this skill now uses/);
 });
+
+test("a Node in a gap of the newest pins' range installs the older pins", async (t) => {
+  const w = world(t, { engines: "^22||>=24", lockVersion: "2.0.0", older: [{ name: "node20", engines: ">=20", lockVersion: "1.0.0" }] });
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys, { nodeVersion: "23.11.1" });
+  assert.equal(r.exitCode, EXIT.ok);
+  assert.equal(calls.npm.length, 1);
+  assert.match(r.said, /Skipping the newest pins, which do not support Node 23\.11\.1: demo supports \^22\|\|>=24\./);
+  assert.equal(calls.npm[0].lock, readLock(path.join(w.skillDir, "older-pins", "node20")));
+});
+
+test("a Node in a gap with no older pins names the range it needs", async (t) => {
+  const w = world(t, { engines: "^22||>=24" });
+  const { sys, calls } = fakeSystem(w);
+  const r = await run(w, sys, { nodeVersion: "23.11.1" });
+  assert.equal(r.exitCode, EXIT.prerequisite);
+  assert.match(r.said, /This computer has Node 23\.11\.1, and demo supports Node \^22\|\|>=24\./);
+  assert.equal(calls.npm.length, 0);
+});

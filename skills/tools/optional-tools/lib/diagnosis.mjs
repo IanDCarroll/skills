@@ -166,6 +166,16 @@ export function nodeTooOld({ required, actual }) {
     evidence: [] };
 }
 
+// Node is new enough, but falls in a gap a package's range leaves, such as 23 in ^22||>=24.
+export function nodeUnsupported({ unsupported, actual }) {
+  return { title: "These tools do not support this Node version", exitCode: EXIT.prerequisite, who: YOU,
+    fact: `This computer has Node ${actual}, and ${unsupported.map((u) => `${u.package} supports Node ${u.range}`).join(", ")}.`,
+    cause: "Some tools support only certain Node release lines, often the long-term ones.",
+    steps: ["Install a Node version in that range, such as the current long-term release from https://nodejs.org or your usual package manager, then retry.",
+      `If you cannot install software on this computer, ask ${ADMIN}.`],
+    evidence: [] };
+}
+
 export function npmMissing() {
   return { title: "npm was not found", exitCode: EXIT.prerequisite, who: YOU,
     fact: "Node is installed, but npm was not found. The installer looks for npm's npm-cli.js in the folder this Node came with, then in each full-path folder on PATH; it skips relative ones such as ./node_modules/.bin.",

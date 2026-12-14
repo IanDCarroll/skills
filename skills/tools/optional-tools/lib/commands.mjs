@@ -5,12 +5,12 @@ import { readTools, binScript } from "./tools.mjs";
 import { uncheckedPackages, PINNED_REGISTRY } from "./lockfile.mjs";
 import { requiredNode, formatVersion } from "./versions.mjs";
 import { platformLabel } from "./platform.mjs";
-import { OLDER_PINS, olderPinNames, pinsLabel, misfits, notCarried } from "./pin-sets.mjs";
+import { OLDER_PINS, olderPinNames, pinsLabel, misfits, misfitReason, notCarried } from "./pin-sets.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, lastErrorLogName, sharedRoot, parentFolders } from "./paths.mjs";
 import { detectState } from "./detect-state.mjs";
 import { parseNpmFailure } from "./npm-failure.mjs";
 import { classifyNetwork, isSecureRegistry, proxyFrom, registryEndpoint, sameRegistry, withoutSignIn } from "./network.mjs";
-import { diagnoseNpm, nodeTooOld, npmMissing, noBuild, cannotWrite, sharedFolder, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
+import { diagnoseNpm, nodeTooOld, nodeUnsupported, npmMissing, noBuild, cannotWrite, sharedFolder, toolBlocked, toolOutsidePackage } from "./diagnosis.mjs";
 import { step, formatDiagnosis, describeTools, announce } from "./messages.mjs";
 import { EXIT } from "./exit-codes.mjs";
 
@@ -203,14 +203,13 @@ export async function install(c, sys, say, print, { pid = process.pid, nodeVersi
   const sets = loaded.sets.filter((_, i) => why[i] === null);
   if (!sets.length) {
     const last = why.at(-1);
-    return fail(last.kind === "node"
-      ? nodeTooOld({ required: last.required, actual: nodeVersion })
-      : noBuild({ missing: last.missing, platformName: platformLabel(c.platformInfo) }), c, say);
+    const report = { node: () => nodeTooOld({ required: last.required, actual: nodeVersion }),
+      nodeGap: () => nodeUnsupported({ unsupported: last.unsupported, actual: nodeVersion }),
+      build: () => noBuild({ missing: last.missing, platformName: platformLabel(c.platformInfo) }) };
+    return fail(report[last.kind](), c, say);
   }
   for (let i = 0; why[i] !== null; i++) {
-    say(step.skipPins({ pins: pinsLabel(loaded.sets[i]), why: why[i].kind === "node"
-      ? `need Node ${formatVersion(why[i].required)} or newer; you have ${nodeVersion}`
-      : `have no build for ${platformLabel(c.platformInfo)}` }));
+    say(step.skipPins({ pins: pinsLabel(loaded.sets[i]), why: misfitReason(why[i], { nodeVersion, platformName: platformLabel(c.platformInfo) }) }));
   }
   const npm = sys.npm();
   if (!npm) return fail(npmMissing(), c, say);

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
-import { lowerBound, requiredNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
+import { lowerBound, requiredNode, satisfies, unsupportedNode } from "../../skills/tools/optional-tools/lib/versions.mjs";
 import { appliesToPlatform, missingBuilds } from "../../skills/tools/optional-tools/lib/platform.mjs";
 import { toolsRoot, staleStaging, stagingName, previousName, sharedRoot, parentFolders } from "../../skills/tools/optional-tools/lib/paths.mjs";
 import { readTools, binScript } from "../../skills/tools/optional-tools/lib/tools.mjs";
@@ -21,6 +21,31 @@ test("a range's floor is its lowest branch, and open-ended ranges have none", ()
   assert.equal(lowerBound("*"), null);
   assert.equal(lowerBound("<3"), null);
   assert.equal(lowerBound(">=18 || *"), null);
+});
+
+test("a version is in a range only if one branch allows it, gaps included", () => {
+  const cases = [
+    ["^22||^24||>=26", { "22.1.0": true, "23.11.1": false, "24.0.0": true, "25.9.0": false, "26.15.0": true, "20.11.0": false }],
+    [">= 20.0.0", { "20.0.0": true, "19.9.9": false }],
+    ["^18.17||>=20", { "18.16.0": false, "18.17.0": true, "19.0.0": false, "20.1.0": true }],
+    ["18 - 22", { "17.9.0": false, "18.0.0": true, "22.9.9": true, "23.0.0": false }],
+    ["~20.1", { "20.1.5": true, "20.2.0": false }],
+    [">=1.2 <2", { "1.9.0": true, "2.0.0": false }],
+    ["<=22", { "22.5.0": true, "23.0.0": false }],
+    [">22", { "22.5.0": false, "23.0.0": true }],
+    ["20", { "20.4.0": true, "21.0.0": false }],
+    ["*", { "0.1.0": true }],
+  ];
+  for (const [range, versions] of cases) {
+    for (const [version, expected] of Object.entries(versions)) assert.equal(satisfies(version, range), expected, `${version} in ${range}`);
+  }
+});
+
+test("the packages that do not support a Node version are named with their ranges", () => {
+  const fake = { packages: { "": {}, "node_modules/a": { engines: { node: ">=18" } }, "node_modules/b": { engines: { node: "^22||>=24" } },
+    "node_modules/c": { os: ["win32"], engines: { node: ">=30" } } } };
+  assert.deepEqual(unsupportedNode(fake, MAC, "23.11.1"), [{ package: "b", range: "^22||>=24" }]);
+  assert.deepEqual(unsupportedNode(fake, MAC, "24.0.0"), []);
 });
 
 test("find-reuse's tools need Node 20, because ast-grep does", () => {
