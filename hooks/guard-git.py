@@ -113,7 +113,8 @@ def changes_main(git, read=read_git):
 
 def branches_changed(git, current_branch):
     refspecs = positional_arguments(git.arguments)[1:] if git.subcommand == "push" else []
-    return refspecs or [current_branch]
+    destinations = [refspec.split(":")[-1].removeprefix("refs/heads/") for refspec in refspecs] or [current_branch]
+    return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
 
 RULES = [skips_hooks, force_pushes, changes_main]

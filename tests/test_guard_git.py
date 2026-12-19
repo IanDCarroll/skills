@@ -228,6 +228,28 @@ class GuardMain(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_a_push_of_head_to_main_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git push origin HEAD:main")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_of_main_to_another_branch_is_allowed(self):
+        result = run_guard_in(make_repository(self), "git push origin main:feature")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_push_to_the_full_name_of_main_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git push origin feature:refs/heads/main")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_of_head_from_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git push origin HEAD")
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
