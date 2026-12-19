@@ -16,6 +16,8 @@ on:
       - scripts/install-scanner.sh
       - scripts/vet-locked-libraries.sh
       - .github/workflows/vet-locked-libraries.yml
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
