@@ -154,6 +154,16 @@ class GuardHooksPath(GuardTestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_unsetting_where_hooks_point_is_blocked(self):
+        result = self.run_guard("git config --unset core.hooksPath")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_unsetting_where_hooks_point_by_the_unset_subcommand_is_blocked(self):
+        result = self.run_guard("git config unset core.hooksPath")
+
+        self.assertEqual(result.returncode, 2)
+
     def test_reading_where_hooks_point_is_allowed(self):
         result = self.run_guard("git config --get core.hooksPath")
 

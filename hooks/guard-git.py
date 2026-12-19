@@ -76,7 +76,7 @@ def ends_with_flag_that_takes_value(argument, flags_with_values):
 
 def points_hooks_away(git, read=read_git):
     for key, value in settings_changed(git):
-        if key == "core.hookspath" and not is_repository_hooks_folder(value, git.directory, read):
+        if key == "core.hookspath" and (value is None or not is_repository_hooks_folder(value, git.directory, read)):
             return SKIPS_HOOKS_MESSAGE
     return None
 
@@ -93,9 +93,12 @@ def config_written(arguments):
     if any(argument in CONFIG_READ_OPTIONS for argument in arguments):
         return
     positional = positional_arguments(arguments, CONFIG_FLAGS_WITH_VALUES, CONFIG_LONG_OPTIONS_WITH_VALUES)
-    if positional[:1] == ["set"]:
+    unsets = any(argument in ("--unset", "--unset-all") for argument in arguments) or positional[:1] == ["unset"]
+    if positional[:1] in (["set"], ["unset"]):
         positional = positional[1:]
-    if len(positional) >= 2:
+    if unsets and positional:
+        yield positional[0].lower(), None
+    elif len(positional) >= 2:
         yield positional[0].lower(), positional[1]
 
 
