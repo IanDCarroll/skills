@@ -102,6 +102,8 @@ def positional_arguments(arguments):
 
 
 def changes_main(git, read=read_git):
+    if read(git.directory, "config", "--type=bool", "claude.trunkBased") == "true":
+        return None
     if git.subcommand == "commit" and read(git.directory, "branch", "--show-current") == "main":
         return MAIN_BRANCH_MESSAGE
     return None

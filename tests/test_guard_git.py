@@ -182,6 +182,14 @@ class GuardMain(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_commit_on_main_in_a_trunk_based_clone_is_allowed(self):
+        repository = make_repository(self, branch="main")
+        git(repository, "config", "claude.trunkBased", "true")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
