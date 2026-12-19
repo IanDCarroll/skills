@@ -22,6 +22,23 @@ Read the sources in this order. Where two disagree, the higher one wins; a lower
 
 Done when, before the first branch, commit or change request of the session, you can name the source behind each of: branch name, commit message shape, change request state and base branch.
 
+## Trunk-based or branching
+
+Settle this once per session, before the first commit.
+
+1. **Main branch**: `git symbolic-ref --short refs/remotes/origin/HEAD` without its `origin/` prefix, or `main` when that prints nothing.
+2. **The opt-in**: `git config --type=bool claude.trunkBased`.
+   - `true`: the repo is trunk-based. Commit to the main branch without asking.
+   - `false`: the repo branches. Branch and open a draft change request without asking.
+   - nothing (unset): read the history, below.
+3. **The history**, when the opt-in is unset: `git log --first-parent --format='%h %p %s%n%b' -30 <main branch>`. A commit with two parents, or a squash commit whose subject or body names a change request by number, is a **merged change request**. The code host's CLI, listing merged change requests, settles a doubtful case.
+   - Any merged change request: the repo branches. Branch and open a draft change request without asking.
+   - Only direct commits: ask the user once whether the repo is trunk-based. On yes, ask them to run `git config claude.trunkBased true` themselves, then commit to the main branch. On no, branch, and mention that `git config claude.trunkBased false` saves the answer for later sessions.
+
+The opt-in is the user's alone to set: the plugin's git hook blocks the agent from writing it, and blocks changes to the main branch while it is unset.
+
+Done when you can say which of the two the repo is, and the evidence: the opt-in's value, or the history.
+
 ## Terms
 
 Say **change request** for the general idea. When naming the code host's feature, use the host's own term: **merge request** on a host that calls it that, **pull request** on a host that calls it that. The host's CLI or web pages show which.
