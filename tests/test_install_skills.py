@@ -147,7 +147,7 @@ class ScannerRepo:
         return subprocess.run(
             ["bash", str(self.root / "hooks" / "put-scanner-on-path.sh")],
             cwd=self.root,
-            env={**os.environ, **environment},
+            env={**{name: value for name, value in os.environ.items() if name != "CLAUDE_ENV_FILE"}, **environment},
             input="{}",
             capture_output=True,
             text=True,
@@ -181,6 +181,23 @@ class ScannerPathHook(unittest.TestCase):
             repo.session_start({"CLAUDE_ENV_FILE": str(repo.env_file)})
 
             self.assertEqual(repo.env_file.read_text(), f'export ANOTHER_HOOK=1\nexport PATH="{repo.bin}:$PATH"\n')
+
+
+    def test_session_start_without_a_claude_env_file_exits_0(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=True)
+
+            result = repo.session_start({})
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_session_start_without_a_claude_env_file_says_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=True)
+
+            result = repo.session_start({})
+
+        self.assertEqual(result.stdout + result.stderr, "")
 
 
 if __name__ == "__main__":
