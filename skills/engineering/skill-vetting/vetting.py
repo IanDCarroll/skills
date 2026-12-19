@@ -35,6 +35,12 @@ def split_findings(report):
     return dependency, skill
 
 
+def beyond_baseline(findings, baseline):
+    """Matched by rule and surface, never by file and line, so another library's findings can be compared."""
+    known = {(match["rule"], match["surface"]) for match in baseline["findings"]}
+    return [issue for issue in findings if (issue["id"], issue["surface"]) not in known]
+
+
 def finding_lines(report):
     return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in report["issues"]]
 

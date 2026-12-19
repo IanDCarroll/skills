@@ -98,6 +98,26 @@ class DependencyFindings(unittest.TestCase):
         self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
+def baseline(*matches, reviewed=True):
+    return {"reviewed": reviewed, "libraries": [], "findings": [{"rule": rule, "surface": surface} for rule, surface in matches]}
+
+
+class BeyondBaseline(unittest.TestCase):
+    def test_a_finding_matching_a_baseline_rule_and_surface_is_within_it_whatever_its_file(self):
+        findings = [issue("RP1", "MEDIUM", "other/README.md", 40, "ignore", "docs")]
+
+        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")))
+
+        self.assertEqual(beyond, [])
+
+    def test_a_baseline_rule_on_another_surface_is_beyond_it(self):
+        findings = [issue("RP1", "MEDIUM", "hooks/run.sh", 2, "ignore", "code")]
+
+        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")))
+
+        self.assertEqual(len(beyond), 1)
+
+
 class RecordingScanner:
     """Stands in for SkillSpector: records what each scan saw and returns a set report."""
 
