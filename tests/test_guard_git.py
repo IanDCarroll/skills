@@ -174,5 +174,14 @@ class GuardForcePush(GuardTestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class GuardMain(unittest.TestCase):
+    def test_a_commit_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

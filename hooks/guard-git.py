@@ -8,6 +8,7 @@ leaving the call to the normal permission flow."""
 import dataclasses
 import json
 import shlex
+import subprocess
 import sys
 
 GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
@@ -16,12 +17,19 @@ PUSH_FLAGS_WITH_VALUES = "o"
 PUSH_LONG_OPTIONS_WITH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
 SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
 FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
+MAIN_BRANCH_MESSAGE = "Blocked: commits and pushes to main need the clone to opt in."
 
 
 @dataclasses.dataclass
 class GitCommand:
     subcommand: str
     arguments: list
+    directory: str
+
+
+def read_git(directory, *arguments):
+    result = subprocess.run(["git", "-C", directory, *arguments], capture_output=True, text=True)
+    return result.stdout.strip()
 
 
 def skips_hooks(git):
@@ -93,23 +101,29 @@ def positional_arguments(arguments):
     return positional
 
 
-RULES = [skips_hooks, force_pushes]
+def changes_main(git, read=read_git):
+    if git.subcommand == "commit" and read(git.directory, "branch", "--show-current") == "main":
+        return MAIN_BRANCH_MESSAGE
+    return None
 
 
-def git_commands(command_line):
+RULES = [skips_hooks, force_pushes, changes_main]
+
+
+def git_commands(command_line, directory):
     lexer = shlex.shlex(command_line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     segment = []
     for token in lexer:
         if set(token) <= set(";&|()"):
-            yield from git_command_in(segment)
+            yield from git_command_in(segment, directory)
             segment = []
         else:
             segment.append(token)
-    yield from git_command_in(segment)
+    yield from git_command_in(segment, directory)
 
 
-def git_command_in(tokens):
+def git_command_in(tokens, directory):
     positions = [index for index, token in enumerate(tokens) if token == "git" or token.endswith("/git")]
     if not positions:
         return
@@ -119,12 +133,12 @@ def git_command_in(tokens):
         if option in GLOBAL_OPTIONS_WITH_VALUES and rest:
             rest.pop(0)
     if rest:
-        yield GitCommand(subcommand=rest[0], arguments=rest[1:])
+        yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory)
 
 
 def main():
     payload = json.load(sys.stdin)
-    for git in git_commands(payload["tool_input"]["command"]):
+    for git in git_commands(payload["tool_input"]["command"], payload["cwd"]):
         for rule in RULES:
             message = rule(git)
             if message:
