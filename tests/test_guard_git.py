@@ -1,4 +1,5 @@
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -8,9 +9,27 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUARD = ROOT / "hooks" / "guard-git.py"
 
 
+def payload(command):
+    return json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(ROOT)})
+
+
 def run_guard(command):
-    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(ROOT)}
-    return subprocess.run([sys.executable, str(GUARD)], input=json.dumps(payload), capture_output=True, text=True)
+    return subprocess.run([sys.executable, str(GUARD)], input=payload(command), capture_output=True, text=True)
+
+
+def run_declared_bash_hook(command):
+    declared = json.loads((ROOT / "hooks" / "hooks.json").read_text())
+    entry = next(entry for entry in declared["hooks"]["PreToolUse"] if entry["matcher"] == "Bash")
+    hook_command = entry["hooks"][0]["command"]
+    environment = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT)}
+    return subprocess.run(hook_command, shell=True, env=environment, input=payload(command), capture_output=True, text=True)
+
+
+class PluginDeclaration(unittest.TestCase):
+    def test_the_plugin_runs_the_guard_before_each_bash_command(self):
+        result = run_declared_bash_hook("git push --no-verify")
+
+        self.assertEqual(result.returncode, 2)
 
 
 class GuardGit(unittest.TestCase):
