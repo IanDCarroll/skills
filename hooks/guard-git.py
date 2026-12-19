@@ -14,6 +14,8 @@ GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespa
 COMMIT_FLAGS_WITH_VALUES = "mFcCt"
 PUSH_FLAGS_WITH_VALUES = "o"
 PUSH_LONG_OPTIONS_WITH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
+SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
+FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
 
 
 @dataclasses.dataclass
@@ -24,9 +26,9 @@ class GitCommand:
 
 def skips_hooks(git):
     if any(is_no_verify(argument) for argument in git.arguments):
-        return "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
+        return SKIPS_HOOKS_MESSAGE
     if git.subcommand == "commit" and "n" in short_flags(git.arguments, COMMIT_FLAGS_WITH_VALUES):
-        return "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
+        return SKIPS_HOOKS_MESSAGE
     return None
 
 
@@ -43,9 +45,8 @@ def short_flags(arguments, flags_with_values):
         elif argument == "--":
             break
         elif argument.startswith("-") and not argument.startswith("--"):
-            cluster = flags_before_value(argument[1:], flags_with_values)
-            flags += cluster
-            takes_value = cluster == argument[1:] and cluster[-1:] in flags_with_values
+            flags += flags_before_value(argument[1:], flags_with_values)
+            takes_value = ends_with_flag_that_takes_value(argument, flags_with_values)
     return flags
 
 
@@ -56,20 +57,23 @@ def flags_before_value(cluster, flags_with_values):
     return cluster
 
 
+def ends_with_flag_that_takes_value(argument, flags_with_values):
+    return flags_before_value(argument[1:], flags_with_values) == argument[1:] and argument[-1] in flags_with_values
+
+
 def force_pushes(git):
     if git.subcommand != "push":
         return None
     if any(is_force(argument) for argument in git.arguments) or "f" in short_flags(git.arguments, PUSH_FLAGS_WITH_VALUES):
-        return "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
+        return FORCE_PUSH_MESSAGE
     if any(refspec.startswith("+") for refspec in positional_arguments(git.arguments)):
-        return "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
+        return FORCE_PUSH_MESSAGE
     return None
 
 
 def is_force(argument):
     name = argument.split("=")[0]
     return len(name) >= len("--force") and "--force-with-lease".startswith(name)
-
 
 
 def positional_arguments(arguments):
@@ -83,8 +87,7 @@ def positional_arguments(arguments):
         elif argument.startswith("--"):
             takes_value = argument in PUSH_LONG_OPTIONS_WITH_VALUES
         elif argument.startswith("-"):
-            cluster = flags_before_value(argument[1:], PUSH_FLAGS_WITH_VALUES)
-            takes_value = cluster == argument[1:] and cluster[-1:] in PUSH_FLAGS_WITH_VALUES
+            takes_value = ends_with_flag_that_takes_value(argument, PUSH_FLAGS_WITH_VALUES)
         else:
             positional.append(argument)
     return positional
