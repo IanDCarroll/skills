@@ -179,6 +179,16 @@ class Vet(unittest.TestCase):
         self.assertEqual([call["second_opinion"] for call in self.scanner.calls], [False, True])
 
 
+class VetAFolder(unittest.TestCase):
+    def test_a_library_in_a_folder_is_scanned_alone(self):
+        upstream, release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "repo\n", "library/SKILL.md": "library\n"})
+        scanner = RecordingScanner()
+
+        vetting.vet(provenance_tests.StubHost(upstream, "example/plugins"), scanner, "example/plugins", release, provenance_tests.temporary_directory(self), folder="library")
+
+        self.assertEqual(scanner.calls[0]["skill"], "library\n")
+
+
 class VetCommand(unittest.TestCase):
     def setUp(self):
         self.upstream, self.release, _ = make_moved_upstream(self)

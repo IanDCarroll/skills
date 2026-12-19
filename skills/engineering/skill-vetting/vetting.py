@@ -51,7 +51,7 @@ class Scan:
     report: dict
 
 
-def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commit=None, declared_fork=False, second_opinion=False):
+def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commit=None, declared_fork=False, second_opinion=False, folder=None):
     """The installed commit is the marketplace's when a marketplace picks it, so that is the one scanned."""
     moving = [name for name in (commit, marketplace_commit) if name and not FULL_COMMIT.fullmatch(name)]
     if moving:
@@ -61,7 +61,7 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
         return results, []
     scanned = workdir / "scan"
     scanned.mkdir()
-    tree = provenance.tree_at(host, repo, marketplace_commit or commit, scanned)
+    tree = provenance.tree_at(host, repo, marketplace_commit or commit, scanned) / (folder or "")
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
