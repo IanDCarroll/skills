@@ -11,10 +11,18 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py`, beside this file, which needs Python 3 and two outside tools:
+The provenance checks are `provenance.py` and the scan is `vetting.py`, both beside this file. They need Python 3 and three outside tools:
 
-- `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry and to compare an installed copy.
+- `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
+- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` runs `skillspector` from the `PATH`, or else the user-level install below.
+
+SkillSpector is pinned in `requirements.txt` beside this file: SkillSpector itself at the release commit its own provenance check approved, and every dependency at an exact version. It needs Python 3.12 or 3.13. Install it into a user-level virtual environment, never into the repo being worked on:
+
+```bash
+python3.13 -m venv ~/.local/share/skill-vetting/venv
+~/.local/share/skill-vetting/venv/bin/pip install -r <this skill's folder>/requirements.txt
+```
 
 Follow detect, ask, fall back from `AGENTS.md`: use the tools if they are installed; if one is missing, ask once before fetching it; if the answer is no or the fetch fails, say only "Tools not used to analyze; proceeding with manual alone." and run each step below by hand, with the code host's web pages and a fresh clone.
 
@@ -63,4 +71,32 @@ It lists each file only upstream, only installed, or different, and exits 1 on a
 
 ## Vetting
 
-Vetting scans the commit in the `APPROVED` line. Its steps are still to come.
+Vetting covers skills only: the library's `SKILL.md` files, scripts, hooks and settings. Packages are a separate check with their own tools: npm and PyPI dependencies, and the packages an MCP server's launch command fetches (`npx`, `uvx`, `docker`). Say so in the report, and name each package and each `.mcp.json` server command the library carries, for that check.
+
+### 7. Scan the approved commit
+
+```bash
+python3 <this skill's folder>/vetting.py OWNER/NAME COMMIT --maintainer MAINTAINER [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]
+```
+
+It takes the same arguments as the provenance check and runs that check first. When provenance fails, it ends `STOPPED` and scans nothing. Both commits must be full commit hashes: a branch or tag can move between the check and the install.
+
+The scan sees exactly the commit that gets installed, checked out from a fresh clone into a plain folder. That is `COMMIT`, or the marketplace's commit when `--marketplace-commit` is given, since the marketplace installs its own choice.
+
+The scan is static (`--no-llm`): no file contents leave the machine. SkillSpector still sends the names and versions of declared dependencies to OSV.dev to look up known vulnerabilities.
+
+It prints each finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: finding count, recommendation, score, highest severity, coverage and whether the model stage ran. Its last line is one of:
+
+- `VETTED OWNER/NAME COMMIT`, exit 0: SkillSpector recommends `SAFE`, coverage is complete and it exited 0.
+- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's review of every finding.
+- `STOPPED: ...`, exit 1: provenance failed or SkillSpector could not finish the scan.
+
+A well-kept library is usually `HELD`: most findings land on prose in Markdown. Judge each finding by what the flagged line does, and lean on scripts, hooks and settings, which run code.
+
+Done when every finding is reported to the user with its file and severity, and the run ends `VETTED`, `HELD` or `STOPPED`.
+
+### 8. Ask for a second opinion
+
+`--second-opinion` adds a second scan with SkillSpector's model stage, through the local `claude` login (its `claude_cli` provider). It sends the library's files to the model provider, so ask the user first, every time, and pass it only on a yes. Its findings are reported under their own heading, after the static scan's.
+
+Done when the user has answered, and on a yes, the second scan's findings are reported too.
