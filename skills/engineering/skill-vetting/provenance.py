@@ -1,6 +1,6 @@
 """Checks that a skills library comes from its maintainer, before it is vetted.
 
-check REPO COMMIT [--maintainer OWNER] [--marketplace-commit COMMIT] runs steps 2 to 5.
+check REPO COMMIT [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] runs steps 2 to 5.
 compare REPO COMMIT INSTALLED runs step 6, after an install."""
 import argparse
 import json
@@ -18,14 +18,16 @@ class Result:
     message: str
 
 
-def check_repo(answer, repo, maintainer):
+def check_repo(answer, repo, maintainer, declared_fork=False):
     if answer["full_name"] != repo:
         return Result("repo", False, f"the code host answers '{answer['full_name']}' for '{repo}', a renamed or moved repo")
-    if answer["fork"]:
-        return Result("repo", False, f"'{repo}' is a fork")
+    if answer["fork"] and not declared_fork:
+        return Result("repo", False, f"'{repo}' is a fork of '{answer['parent']['full_name']}'")
     owner = answer["owner"]["login"]
     if owner != maintainer:
         return Result("repo", False, f"owner '{owner}' is not the maintainer '{maintainer}'")
+    if answer["fork"]:
+        return Result("repo", True, f"'{repo}' is a declared fork of '{answer['parent']['full_name']}', owned by the maintainer '{maintainer}'")
     return Result("repo", True, f"'{repo}' is not a fork and is owned by the maintainer '{maintainer}'")
 
 
@@ -70,9 +72,9 @@ def check_commit(host, repo, clone, commit, default_branch):
     return [ancestry, record_signature(host.commit(repo, commit))]
 
 
-def run_checks(host, repo, commit, workdir, maintainer=None, marketplace_commit=None):
+def run_checks(host, repo, commit, workdir, maintainer=None, marketplace_commit=None, declared_fork=False):
     answer = host.repo(repo)
-    results = [check_repo(answer, repo, maintainer or repo.split("/")[0])]
+    results = [check_repo(answer, repo, maintainer or repo.split("/")[0], declared_fork)]
     if not results[-1].passed:
         return results
     clone = fresh_clone(host.clone_url(repo), workdir / "clone")
@@ -134,6 +136,7 @@ def parse(argv):
     check.add_argument("commit")
     check.add_argument("--maintainer", help="the owner found in step 1; defaults to the repo's owner")
     check.add_argument("--marketplace-commit", help="the commit a marketplace picked")
+    check.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library, so its fork flag passes")
     compare = commands.add_parser("compare", help="step 6: the upstream tree at the commit against an installed copy")
     compare.add_argument("repo", help="owner/name")
     compare.add_argument("commit")
@@ -148,7 +151,7 @@ def main(argv, host):
             result = compare_installed(host, arguments.repo, arguments.commit, arguments.installed, pathlib.Path(workdir))
             report(result)
             return 0 if result.passed else 1
-        results = run_checks(host, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit)
+        results = run_checks(host, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork)
     for result in results:
         report(result)
     if not results[-1].passed:

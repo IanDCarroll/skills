@@ -47,7 +47,10 @@ def make_upstream(test):
 
 
 def repo_answer(full_name, fork=False):
-    return {"full_name": full_name, "owner": {"login": full_name.split("/")[0]}, "fork": fork, "default_branch": "main"}
+    answer = {"full_name": full_name, "owner": {"login": full_name.split("/")[0]}, "fork": fork, "default_branch": "main"}
+    if fork:
+        answer["parent"] = {"full_name": "upstream/skills"}
+    return answer
 
 
 class RepoCheck(unittest.TestCase):
@@ -64,6 +67,27 @@ class RepoCheck(unittest.TestCase):
         result = provenance.check_repo(answer, "example/skills", "example")
 
         self.assertIn("fork", result.message)
+
+    def test_a_declared_fork_passes(self):
+        answer = repo_answer("example/skills", fork=True)
+
+        result = provenance.check_repo(answer, "example/skills", "example", declared_fork=True)
+
+        self.assertTrue(result.passed)
+
+    def test_a_declared_fork_s_result_names_its_parent(self):
+        answer = repo_answer("example/skills", fork=True)
+
+        result = provenance.check_repo(answer, "example/skills", "example", declared_fork=True)
+
+        self.assertIn("upstream/skills", result.message)
+
+    def test_a_declared_fork_owned_by_a_near_miss_name_fails(self):
+        answer = repo_answer("examp1e/skills", fork=True)
+
+        result = provenance.check_repo(answer, "examp1e/skills", "example", declared_fork=True)
+
+        self.assertFalse(result.passed)
 
     def test_an_owner_name_close_to_the_maintainer_fails(self):
         answer = repo_answer("examp1e/skills")
@@ -298,6 +322,20 @@ class CheckCommand(unittest.TestCase):
         _, output = run_command(host, "check", "example/skills", self.commits["latest"], "--marketplace-commit", self.commits["hotfix"])
 
         self.assertEqual(output.count("PASS"), 5)
+
+    def test_a_fork_passes_when_declared(self):
+        host = StubHost(self.upstream, "example/skills", fork=True)
+
+        status, _ = run_command(host, "check", "example/skills", self.commits["latest"], "--declared-fork")
+
+        self.assertEqual(status, 0)
+
+    def test_a_fork_fails_when_not_declared(self):
+        host = StubHost(self.upstream, "example/skills", fork=True)
+
+        status, _ = run_command(host, "check", "example/skills", self.commits["latest"])
+
+        self.assertEqual(status, 1)
 
     def test_a_failing_library_exits_non_zero(self):
         host = StubHost(self.upstream, "examp1e/skills")

@@ -31,7 +31,7 @@ Done when you can quote the maintainer's page, the repo it links to and the main
 ### 2 to 5. Run the checks
 
 ```bash
-python3 <this skill's folder>/provenance.py check OWNER/NAME COMMIT --maintainer MAINTAINER [--marketplace-commit COMMIT]
+python3 <this skill's folder>/provenance.py check OWNER/NAME COMMIT --maintainer MAINTAINER [--marketplace-commit COMMIT] [--declared-fork]
 ```
 
 `COMMIT` is the full commit the user means to install. Pass `--marketplace-commit` when a marketplace picks the commit, so that commit gets its own ancestry and signature checks. The script runs, in order:
@@ -43,7 +43,7 @@ python3 <this skill's folder>/provenance.py check OWNER/NAME COMMIT --maintainer
 
 It prints one `PASS` or `FAIL` line per check and stops at the first failure. Its last line is `APPROVED OWNER/NAME COMMIT` with exit 0, or `STOPPED` with exit 1.
 
-A repackager's own repo passes step 2 with its owner as the maintainer. A repo the code host marks as a fork fails step 2 even when the user chose it on purpose: report that, and let the user decide.
+A repackager's own repo passes step 2 with its owner as the maintainer. A repo the code host marks as a fork fails step 2 unless the user chose that fork as the library: then pass `--declared-fork`, and step 2 checks the fork's owner as the maintainer and names the parent repo in its result.
 
 Done when every check's line is reported to the user, and the run ends `APPROVED` or `STOPPED`.
 
