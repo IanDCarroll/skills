@@ -75,6 +75,8 @@ It lists each file only upstream, only installed, or different, and exits 1 on a
 
 Vetting covers skills only: the library's `SKILL.md` files, scripts, hooks and settings. Packages are a separate check with their own tools: npm and PyPI dependencies, and the packages an MCP server's launch command fetches (`npx`, `uvx`, `docker`). Say so in the report, and name each package and each `.mcp.json` server command the library carries, for that check.
 
+SkillSpector's dependency rules are reported under their own heading for that package check and never count toward the verdict: SC1 (unpinned dependencies), SC4 (known vulnerable dependencies), SC5 (abandoned packages), SC6 (look-alike package names) and SC10 (package-manager configuration that redirects where packages come from). Every other rule is a skill finding.
+
 ### 7. Scan the approved commit
 
 ```bash
@@ -87,13 +89,31 @@ The scan sees exactly the commit that gets installed, checked out from a fresh c
 
 The scan is static (`--no-llm`): no file contents leave the machine. SkillSpector still sends the names and versions of declared dependencies to OSV.dev to look up known vulnerabilities.
 
-It prints each finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: finding count, recommendation, score, highest severity, coverage and whether the model stage ran. Its last line is one of:
+It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. The dependency findings follow under their own heading. Its last line is one of:
 
-- `VETTED OWNER/NAME COMMIT`, exit 0: SkillSpector recommends `SAFE`, coverage is complete and it exited 0.
-- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's review of every finding.
+- `VETTED OWNER/NAME COMMIT`, exit 0: no skill finding is beyond the reference baseline, coverage is complete and the baseline is reviewed.
+- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's review of every finding. The reasons name the count of skill findings beyond the baseline, partial coverage, or an unreviewed baseline.
 - `STOPPED: ...`, exit 1: provenance failed or SkillSpector could not finish the scan.
 
-A well-kept library is usually `HELD`: most findings land on prose in Markdown. Judge each finding by what the flagged line does, and lean on scripts, hooks and settings, which run code.
+SkillSpector's own recommendation is reported but does not decide the verdict, because it counts the dependency findings too.
+
+Judge each finding by what the flagged line does, and lean on scripts, hooks and settings, which run code.
+
+### The reference baseline
+
+A well-kept library still has findings: most land on prose in Markdown. So the verdict compares the library with libraries the user trusts. `reference-baseline.json` beside this file lists every skill finding the reference libraries carry, as a pair of SkillSpector's rule and the **surface** it landed on (`instructions`, `docs`, `comments`, `code`, `tests` or `config`, SkillSpector's own label), with the commits it was built from.
+
+A finding is within the baseline when its rule and surface match a pair in it. File and line never count, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
+
+The references pass only once the user has reviewed their findings. Until then the file says `"reviewed": false`, and every run against it ends `HELD` and says the baseline is unreviewed. Only the user sets it to `true`.
+
+To rebuild it, for example when a reference library releases:
+
+```bash
+python3 <this skill's folder>/baseline.py OWNER/NAME@COMMIT[:FOLDER] [...]
+```
+
+Each reference runs the provenance checks with its repo's owner as the maintainer, and is scanned only when they pass. `:FOLDER` scans one folder of a repo that holds several libraries. Any failure writes nothing. A rebuilt baseline is always unreviewed, so walk the user through its findings again.
 
 Done when every finding is reported to the user with its file and severity, and the run ends `VETTED`, `HELD` or `STOPPED`.
 
