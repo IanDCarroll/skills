@@ -22,6 +22,12 @@ Any repo can install Matt Pocock's skills at project scope the way this repo doe
 
    The path after the repo name selects a bucket, so only `engineering` and `productivity` install, never the in-progress, misc or deprecated ones. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
 
+   SkillSpector's skills install the same way, from its one ready folder at the commit this repo's lock records for `NVIDIA/SkillSpector`:
+
+   ```bash
+   DO_NOT_TRACK=1 "$SKILLS" add "NVIDIA/SkillSpector/skills#$COMMIT" --skill '*' --agent claude-code universal --yes
+   ```
+
 3. Ignore both folders whole, and commit only the lock:
 
    ```bash
