@@ -1,4 +1,4 @@
-"""Reads a file SkillSpector skipped at its parse limit, by cutting it at each reported span start and scanning the pieces fresh.
+"""Reads a file SkillSpector skipped at its parse limit or on obfuscated instruction text, by cutting it at each reported span start or in halves and scanning the pieces fresh.
 
 read_in_pieces.py FILE --tree TREE [--as-text]"""
 import argparse
@@ -142,7 +142,11 @@ def main(argv, scanner):
         print(f"new finding: {finding.severity} {arguments.file}:{finding.line} {finding.rule}: {finding.evidence}")
     for line in reading.unread_lines:
         print(f"unread {arguments.file}:{line.number}: {line.text}")
-    print(f"READ {arguments.file}: {len(reading.new_findings)} new findings, {len(reading.unread_lines)} unread lines")
+    for half in reading.halves:
+        print(f"read in halves {arguments.file}:{half.first}-{half.last}")
+    for lead in reading.obfuscated_leads:
+        print(f"read by eye {arguments.file}:{lead.first}-{lead.last}: still obfuscated_instruction_text at {LEAD_LINES} lines or fewer")
+    print(f"READ {arguments.file}: {len(reading.new_findings)} new findings, {len(reading.unread_lines)} unread lines, {len(reading.obfuscated_leads)} pieces to read by eye")
     return 0
 
 

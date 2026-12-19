@@ -214,6 +214,20 @@ class Command(unittest.TestCase):
 
         self.assertIn("skills/a/SKILL.md:2: <<x", output)
 
+    def test_each_half_is_printed_with_its_lines(self):
+        (self.tree / "skills" / "a" / "SKILL.md").write_text(code(10))
+
+        output = self.run_command(scanner=lookahead_parser)
+
+        self.assertIn("skills/a/SKILL.md:6-10", output)
+
+    def test_a_lead_is_printed_with_its_lines_for_a_person_to_read(self):
+        (self.tree / "skills" / "a" / "SKILL.md").write_text(code(4, first="HIDDEN"))
+
+        output = self.run_command(scanner=lookahead_parser)
+
+        self.assertIn("read by eye skills/a/SKILL.md:1-4", output)
+
     def test_pieces_read_as_text_are_scanned_as_text(self):
         names = set()
 
