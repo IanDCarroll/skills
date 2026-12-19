@@ -56,6 +56,16 @@ class InstallSkills(unittest.TestCase):
 
         self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/productivity/grill-me#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
 
+    def test_a_commit_adds_only_the_skills_its_plugin_json_publishes(self):
+        result = install_skills(MATT_POCOCK, COMMIT)
+
+        self.assertEqual(result.stdout.count("skills add"), 2)
+
+    def test_plugin_json_is_read_at_that_commit(self):
+        result = install_skills(MATT_POCOCK, COMMIT)
+
+        self.assertIn(f"https://raw.githubusercontent.com/mattpocock/skills/{COMMIT}/.claude-plugin/plugin.json", result.stderr)
+
     def test_skillspector_adds_its_skills_folder_at_that_commit_for_claude_code_and_universal(self):
         result = install_skills(SKILLSPECTOR, COMMIT)
 
