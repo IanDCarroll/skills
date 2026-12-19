@@ -7,7 +7,6 @@ import json
 import os
 import pathlib
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,8 +14,9 @@ from dataclasses import dataclass, field, replace
 
 import provenance
 
-USER_LEVEL_INSTALL = pathlib.Path.home() / ".local" / "bin" / "skillspector"
-RECORDS = pathlib.Path(__file__).resolve().parent / "triage-records.json"
+HERE = pathlib.Path(__file__).resolve().parent
+SCANNER = HERE / ".venv" / "bin" / "skillspector"
+RECORDS = HERE / "triage-records.json"
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
@@ -24,11 +24,11 @@ DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
 NAMED_SKILL = re.compile(r"skills?/(?P<name>[^/\s]+)/SKILL\.md", re.IGNORECASE)
 
 
-def scan_command(executable, tree, second_opinion, environment):
+def scan_command(tree, second_opinion, environment):
     environment = {name: value for name, value in environment.items() if name not in LEFT_OUT}
     if second_opinion:
-        return [executable, "scan", "--format", "json", "--", str(tree)], environment | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
-    return [executable, "scan", "--format", "json", "--no-llm", "--", str(tree)], environment
+        return [str(SCANNER), "scan", "--format", "json", "--", str(tree)], environment | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
+    return [str(SCANNER), "scan", "--format", "json", "--no-llm", "--", str(tree)], environment
 
 
 def split_findings(report):
@@ -142,11 +142,8 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
 class SkillSpectorCli:
     """SkillSpector, run on a local tree; exit 2 means it could not finish the scan."""
 
-    def __init__(self, executable):
-        self.executable = executable
-
     def __call__(self, tree, second_opinion):
-        arguments, environment = scan_command(self.executable, tree, second_opinion, os.environ)
+        arguments, environment = scan_command(tree, second_opinion, os.environ)
         finished = subprocess.run(arguments, env=environment, capture_output=True, text=True)
         if finished.returncode == 2:
             print(finished.stderr, file=sys.stderr)
@@ -250,4 +247,4 @@ def main(argv, host, scanner):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL))))
+    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli()))

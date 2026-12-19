@@ -5,7 +5,6 @@ import argparse
 import json
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -89,14 +88,11 @@ def piece_scan(report):
 class SkillSpectorPieces:
     """SkillSpector, run statically on one piece alone in a fresh temporary folder; exit 2 means it could not finish the scan."""
 
-    def __init__(self, executable):
-        self.executable = executable
-
     def __call__(self, name, text):
         with tempfile.TemporaryDirectory() as folder:
             with (pathlib.Path(folder) / name).open("w", encoding="utf-8", newline="") as piece:
                 piece.write(text)
-            arguments, environment = vetting.scan_command(self.executable, folder, False, os.environ)
+            arguments, environment = vetting.scan_command(folder, False, os.environ)
             finished = subprocess.run(arguments, env=environment, capture_output=True, text=True)
         if finished.returncode == 2:
             raise RuntimeError(f"SkillSpector could not finish scanning a piece of {name}:\n{finished.stderr}")
@@ -119,4 +115,4 @@ def main(argv, scanner):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], SkillSpectorPieces(shutil.which("skillspector") or str(vetting.USER_LEVEL_INSTALL))))
+    sys.exit(main(sys.argv[1:], SkillSpectorPieces()))

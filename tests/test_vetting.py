@@ -19,30 +19,35 @@ spec.loader.exec_module(provenance_tests)
 
 
 class ScanCommand(unittest.TestCase):
+    def test_a_scan_runs_the_skill_s_own_scanner_environment(self):
+        arguments, _ = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={})
+
+        self.assertEqual(arguments[0], str(SKILL / ".venv" / "bin" / "skillspector"))
+
     def test_a_scan_is_static_by_default(self):
-        arguments, _ = vetting.scan_command("skillspector", pathlib.Path("tree"), second_opinion=False, environment={})
+        arguments, _ = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={})
 
         self.assertIn("--no-llm", arguments)
 
     def test_a_second_opinion_runs_the_model_stage(self):
-        arguments, _ = vetting.scan_command("skillspector", pathlib.Path("tree"), second_opinion=True, environment={})
+        arguments, _ = vetting.scan_command(pathlib.Path("tree"), second_opinion=True, environment={})
 
         self.assertNotIn("--no-llm", arguments)
 
     def test_a_second_opinion_uses_the_local_claude_login(self):
-        _, environment = vetting.scan_command("skillspector", pathlib.Path("tree"), second_opinion=True, environment={})
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=True, environment={})
 
         self.assertEqual(environment["SKILLSPECTOR_PROVIDER"], "claude_cli")
 
     def test_a_static_scan_names_no_model_provider(self):
-        _, environment = vetting.scan_command("skillspector", pathlib.Path("tree"), second_opinion=False, environment={"SKILLSPECTOR_PROVIDER": "nv_build"})
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={"SKILLSPECTOR_PROVIDER": "nv_build"})
 
         self.assertNotIn("SKILLSPECTOR_PROVIDER", environment)
 
     def test_a_scan_sends_no_tracing(self):
         inherited = {"LANGCHAIN_TRACING_V2": "true", "LANGSMITH_TRACING": "true"}
 
-        _, environment = vetting.scan_command("skillspector", pathlib.Path("tree"), second_opinion=False, environment=inherited)
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment=inherited)
 
         self.assertEqual([name for name in inherited if name in environment], [])
 
