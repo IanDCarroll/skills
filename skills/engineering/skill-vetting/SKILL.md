@@ -1,0 +1,66 @@
+---
+name: skill-vetting
+description: Checks a third-party skills library before it is installed or upgraded, first who it comes from, then what it does. Use when adding, upgrading or re-pinning a skills library, or when a marketplace offers one.
+metadata:
+  status: draft
+---
+
+# skill-vetting
+
+A skills library runs with the agent's permissions, so it is checked before it is installed or upgraded. The check has two stages: **provenance** (who the library comes from) and **vetting** (what it does). Vetting scans exactly the commit provenance approved, and runs only when provenance passes.
+
+## Tools
+
+The provenance checks are `provenance.py`, beside this file, which needs Python 3 and two outside tools:
+
+- `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry and to compare an installed copy.
+- `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
+
+Follow detect, ask, fall back from `AGENTS.md`: use the tools if they are installed; if one is missing, ask once before fetching it; if the answer is no or the fetch fails, say only "Tools not used to analyze; proceeding with manual alone." and run each step below by hand, with the code host's web pages and a fresh clone.
+
+## Provenance
+
+### 1. Name the maintainer's home
+
+Start from the maintainer's own site or profile, and follow the link it gives to the library's repo. A search result, a directory listing or a marketplace entry only names a candidate; the maintainer's own page confirms it. Record the repo as `owner/name` and the maintainer as the owner that page names.
+
+When a fork or repackager is the one being installed, it is the library under check, and its owner is the maintainer.
+
+Done when you can quote the maintainer's page, the repo it links to and the maintainer's exact name.
+
+### 2 to 5. Run the checks
+
+```bash
+python3 <this skill's folder>/provenance.py check OWNER/NAME COMMIT --maintainer MAINTAINER [--marketplace-commit COMMIT]
+```
+
+`COMMIT` is the full commit the user means to install. Pass `--marketplace-commit` when a marketplace picks the commit, so that commit gets its own ancestry and signature checks. The script runs, in order:
+
+2. **repo**: the code host's answer for the repo is the same `owner/name`, not a fork, and owned by exactly the maintainer from step 1. A name that is close but not identical fails.
+3. **ancestry**: in a fresh clone, the commit is on a release tag or the default branch. A commit the code host serves but that sits on no branch or tag is an **imposter**: the code host serves a fork's commits under the parent repo's address.
+4. **signature**: recorded, never required: verified or not, and whether by the committer's key or the code host's web-flow key (a web-editor commit).
+5. **marketplace**: steps 3 and 4 again on the marketplace's commit.
+
+It prints one `PASS` or `FAIL` line per check and stops at the first failure. Its last line is `APPROVED OWNER/NAME COMMIT` with exit 0, or `STOPPED` with exit 1.
+
+A repackager's own repo passes step 2 with its owner as the maintainer. A repo the code host marks as a fork fails step 2 even when the user chose it on purpose: report that, and let the user decide.
+
+Done when every check's line is reported to the user, and the run ends `APPROVED` or `STOPPED`.
+
+### On failure
+
+A `STOPPED` run ends the skill here: report the failing check, and leave vetting and the install undone.
+
+### 6. Compare the installed copy
+
+After the user installs the approved commit, compare the upstream tree at that commit with the installed folder:
+
+```bash
+python3 <this skill's folder>/provenance.py compare OWNER/NAME COMMIT INSTALLED_FOLDER
+```
+
+It lists each file only upstream, only installed, or different, and exits 1 on any difference. Done when the result is reported, with every difference named.
+
+## Vetting
+
+Vetting scans the commit in the `APPROVED` line. Its steps are still to come.
