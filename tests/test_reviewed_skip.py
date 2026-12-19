@@ -43,7 +43,7 @@ class RecordCommand(unittest.TestCase):
         self.assertEqual(recorded[0]["folder"], "library")
 
     def test_recording_a_reviewed_skip_keeps_the_reviewed_findings(self):
-        reviewed_findings = [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "finding": "git reset --hard", "verdict": "false_positive", "reason": "a list of commands the hook blocks"}]
+        reviewed_findings = [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "line": "blocked='git reset --hard'", "verdict": "false_positive", "reason": "a list of commands the hook blocks"}]
         self.records.write_text(json.dumps({"libraries": [], "categories": [], "reviewed_findings": reviewed_findings, "reviewed_skips": []}))
 
         self.record()

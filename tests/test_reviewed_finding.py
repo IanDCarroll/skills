@@ -21,11 +21,14 @@ class RecordCommand(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.records = pathlib.Path(directory.name) / "triage-records.json"
         self.records.write_text(json.dumps({"libraries": [], "categories": [], "reviewed_findings": [], "reviewed_skips": []}))
+        self.tree = pathlib.Path(directory.name) / "tree"
+        (self.tree / "hooks").mkdir(parents=True)
+        (self.tree / "hooks" / "block.sh").write_text("#!/bin/sh\n  blocked='git reset --hard'  \n")
 
     def record(self, *options):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = reviewed_finding.main(["example/skills", "TM1", "hooks/block.sh", "git reset --hard", "--verdict", "false_positive", "--reason", "a list of commands the hook blocks", "--records", str(self.records), *options])
+            status = reviewed_finding.main(["example/skills", "TM1", "hooks/block.sh", "2", "--tree", str(self.tree), "--verdict", "false_positive", "--reason", "a list of commands the hook blocks", "--records", str(self.records), *options])
         return status, output.getvalue()
 
     def test_a_reviewed_finding_is_recorded(self):
@@ -33,7 +36,7 @@ class RecordCommand(unittest.TestCase):
 
         recorded = json.loads(self.records.read_text())["reviewed_findings"]
 
-        self.assertEqual(recorded, [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "finding": "git reset --hard", "verdict": "false_positive", "reason": "a list of commands the hook blocks"}])
+        self.assertEqual(recorded, [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "line": "blocked='git reset --hard'", "verdict": "false_positive", "reason": "a list of commands the hook blocks"}])
 
     def test_a_reviewed_finding_names_the_folder_its_library_lives_in(self):
         self.record("--folder", "library")
@@ -54,7 +57,6 @@ class RecordCommand(unittest.TestCase):
         _, output = self.record()
 
         self.assertIn("RECORDED example/skills TM1", output.splitlines()[-1])
-
 
     def test_a_finding_judged_real_may_be_recorded_as_accepted(self):
         self.record("--verdict", "accepted")

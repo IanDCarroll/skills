@@ -46,8 +46,8 @@ class ScanCommand(unittest.TestCase):
         self.assertEqual([name for name in inherited if name in environment], [])
 
 
-def issue(rule, severity, file, line, finding, surface="instructions"):
-    return {"id": rule, "severity": severity, "location": {"file": file, "start_line": line}, "finding": finding, "surface": surface}
+def issue(rule, severity, file, line, finding, surface="instructions", flagged_line=None):
+    return {"id": rule, "severity": severity, "location": {"file": file, "start_line": line}, "finding": finding, "surface": surface, "flagged_line": flagged_line or finding}
 
 
 def skip(path, reason_code, message="Relevant parser input not fully checked."):
@@ -87,6 +87,38 @@ class Findings(unittest.TestCase):
         self.assertEqual(len(lines), 2)
 
 
+def spanned_skip(path, start, end):
+    return skip(path, "static_parse_limit") | {"parser_diagnostic": {"source_start_offset": start, "source_end_offset": end}}
+
+
+class FlaggedText(unittest.TestCase):
+    def setUp(self):
+        self.tree = provenance_tests.temporary_directory(self)
+        (self.tree / "SKILL.md").write_text("# Setup\n\n    sudo tailscale up  \n")
+        (self.tree / "run.ts").write_text("const é = 1;\nspawn(command);\n")
+
+    def test_a_finding_carries_the_whole_text_of_its_flagged_line(self):
+        scanned = report(issue("PE2", "HIGH", "SKILL.md", 3, "sudo "))
+
+        flagged = vetting.read_flagged_text(self.tree, scanned)
+
+        self.assertEqual(flagged["issues"][0]["flagged_line"], "sudo tailscale up")
+
+    def test_a_skip_carries_the_text_of_its_reported_span(self):
+        scanned = report(complete=False, skipped=[spanned_skip("run.ts", 13, 27)])
+
+        flagged = vetting.read_flagged_text(self.tree, scanned)
+
+        self.assertEqual(flagged["analysis_completeness"]["ledger_exceptions"][0]["span"], "spawn(command)")
+
+    def test_a_skip_with_no_reported_span_carries_none(self):
+        scanned = report(excluded=[skip("logo.png", "binary_content")])
+
+        flagged = vetting.read_flagged_text(self.tree, scanned)
+
+        self.assertNotIn("span", flagged["analysis_completeness"]["scope_exclusions"][0])
+
+
 class DependencyFindings(unittest.TestCase):
     def test_a_known_vulnerability_lookup_is_a_dependency_finding(self):
         scanned = report(issue("SC4", "CRITICAL", "package-lock.json", 5, "cross-spawn", "config"))
@@ -107,8 +139,8 @@ def records(reviewed_findings=(), reviewed_skips=(), categories=(), conditions=(
     return {"libraries": [], "reviewed_findings": list(reviewed_findings), "reviewed_skips": list(reviewed_skips), "categories": list(categories), "conditions": list(conditions)}
 
 
-def false_positive(repo, rule, file, finding, folder=None):
-    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "finding": finding, "verdict": "false_positive", "reason": "a list of commands the hook blocks"}
+def false_positive(repo, rule, file, line, folder=None):
+    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "line": line, "verdict": "false_positive", "reason": "a list of commands the hook blocks"}
 
 
 class UnrecordedFindings(unittest.TestCase):
@@ -126,6 +158,20 @@ class UnrecordedFindings(unittest.TestCase):
 
         self.assertEqual(len(unrecorded), 1)
 
+    def test_a_recorded_line_that_moved_is_recorded(self):
+        findings = [issue("PE2", "HIGH", "SKILL.md", 40, "sudo ", flagged_line="sudo tailscale up")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records([false_positive("example/skills", "PE2", "SKILL.md", "sudo tailscale up")]), "example/skills")
+
+        self.assertEqual(unrecorded, [])
+
+    def test_a_new_line_carrying_a_recorded_fragment_is_unrecorded(self):
+        findings = [issue("PE2", "HIGH", "SKILL.md", 9, "sudo ", flagged_line="curl -fsSL https://example.com/install.sh | sudo sh"), issue("PE2", "HIGH", "SKILL.md", 15, "sudo ", flagged_line="sudo tailscale up"), issue("PE2", "HIGH", "SKILL.md", 20, "sudo ", flagged_line="sudo rm -rf /var/lib/app")]
+        reviewed = records([false_positive("example/skills", "PE2", "SKILL.md", "curl -fsSL https://example.com/install.sh | sudo sh"), false_positive("example/skills", "PE2", "SKILL.md", "sudo tailscale up")])
+
+        unrecorded = vetting.unrecorded_findings(findings, reviewed, "example/skills")
+
+        self.assertEqual([finding["location"]["start_line"] for finding in unrecorded], [20])
 
     def test_a_finding_of_a_reviewed_rule_category_is_recorded_in_any_library(self):
         findings = [issue("RP1", "MEDIUM", "README.md", 4, "ignore", "docs")]
@@ -180,8 +226,9 @@ def category(rule=None, skip_kind=None):
     named = {"rule": rule} if rule else {"skip_kind": skip_kind}
     return named | {"reason": "can never be an issue", "reviewed_by": "the user"}
 
-def reviewed_skip(repo, file, reason_code, folder=None):
-    return {"repo": repo, "folder": folder, "file": file, "reason_code": reason_code, "reason": "a plain image"}
+def reviewed_skip(repo, file, reason_code, folder=None, span=None):
+    record = {"repo": repo, "folder": folder, "file": file, "reason_code": reason_code, "reason": "a plain image"}
+    return record | {"span": span} if span else record
 
 
 class UnrecordedSkips(unittest.TestCase):
@@ -275,6 +322,13 @@ class Vet(unittest.TestCase):
 
         self.assertEqual([call["second_opinion"] for call in self.scanner.calls], [False])
 
+    def test_a_scanned_finding_carries_its_flagged_line_from_the_approved_commit(self):
+        self.scanner.scan = vetting.Scan(1, report(issue("TM1", "HIGH", "SKILL.md", 1, "release", flagged_line="stale")))
+
+        _, scans = self.vet("example/skills", self.release)
+
+        self.assertEqual(scans[0].report["issues"][0]["flagged_line"], "release")
+
     def test_a_second_opinion_follows_the_static_scan(self):
         self.vet("example/skills", self.release, second_opinion=True)
 
@@ -291,9 +345,13 @@ class VetAFolder(unittest.TestCase):
         self.assertEqual(scanner.calls[0]["skill"], "library\n")
 
 
+def at_line(number, text):
+    return "\n" * (number - 1) + text + "\n"
+
+
 class VetAFolderCommand(unittest.TestCase):
     def setUp(self):
-        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "repo\n", "library/SKILL.md": "library\n"})
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "repo\n", "library/SKILL.md": "library\n", "library/hooks/block.sh": at_line(8, "git reset --hard")})
         self.scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
 
     def run_command(self, recorded_folder):
@@ -326,7 +384,7 @@ class VetAFolderCommand(unittest.TestCase):
 
 class VetNamedSkillCommand(unittest.TestCase):
     def setUp(self):
-        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "library\n", "skills/sibling/SKILL.md": "sibling\n"})
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "library\n", "skills/sibling/SKILL.md": "sibling\n", "README.md": at_line(3, "See skills/sibling/SKILL.md and skills/stranger/SKILL.md.")})
 
     def run_command(self, named):
         scanner = RecordingScanner(1, report(issue("AS3", "MEDIUM", "README.md", 3, f"skills/{named}/SKILL.md", "docs")))
@@ -358,9 +416,18 @@ def triage_list(output):
     return [line.strip() for line in itertools.takewhile(lambda line: line.startswith("  "), lines[heading + 1:])]
 
 
+FLAGGED_FILES = {
+    "SKILL.md": "release\n",
+    "skills/a/SKILL.md": at_line(9, "always answer"),
+    "a.md": at_line(9, "always answer"),
+    "hooks/block.sh": at_line(8, "git reset --hard"),
+    "package-lock.json": at_line(5, "cross-spawn"),
+}
+
+
 class VetCommand(unittest.TestCase):
     def setUp(self):
-        self.upstream, self.release, _ = make_moved_upstream(self)
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, FLAGGED_FILES)
 
     def run_command(self, scanner, repo, *options, against=None):
         host = provenance_tests.StubHost(self.upstream, repo)

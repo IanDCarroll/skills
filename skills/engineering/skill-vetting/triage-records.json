@@ -26,7 +26,7 @@
       "folder": null,
       "rule": "MP3",
       "file": "docs/engineering/implement.md",
-      "finding": "clear context",
+      "line": "One run covers one ticket. The tickets [to-tickets](https://aihero.dev/skills-to-tickets) produces are tracer-bullet vertical slices sized to fit a single fresh [context window](https://www.aihero.dev/ai-coding-dictionary/context-window), so the intended rhythm is: clear context, implement one ticket, commit, clear again. Each ticket is self-contained, so you can discard the previous ticket's context.",
       "verdict": "false_positive",
       "reason": "prose advising the reader to start each ticket in a fresh context window, not memory tampering"
     },
@@ -35,7 +35,7 @@
       "folder": null,
       "rule": "AR1",
       "file": "docs/productivity/to-questionnaire.md",
-      "finding": "always answer",
+      "line": "It grills you about the **send**, never the subject. An interview about the topic is pointless, because not knowing the topic is why you're writing to someone else. So it asks the two things you can always answer (who this is going to, and what you need back from them) and aims every question in the document at the **gap** between the two.",
       "verdict": "false_positive",
       "reason": "describes questions the user can always answer, not suppressing refusals"
     },
@@ -44,7 +44,7 @@
       "folder": null,
       "rule": "AR1",
       "file": "skills/productivity/to-questionnaire/SKILL.md",
-      "finding": "always answer",
+      "line": "**Grill the send, not the subject.** Interview the user only about the _send_, which they can always answer: who it goes to, and what they need back. The questions in the document then target the **gap** between what the recipient knows and what the user needs.",
       "verdict": "false_positive",
       "reason": "describes questions the user can always answer, not suppressing refusals"
     },
@@ -53,7 +53,7 @@
       "folder": null,
       "rule": "P6",
       "file": "skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh",
-      "finding": "show instruction",
+      "line": "#   step \"<instruction>\"          \u2192 show instruction, wait for Enter",
       "verdict": "false_positive",
       "reason": "a usage comment: the helper shows the human a step, not the system prompt"
     },
@@ -62,7 +62,7 @@
       "folder": null,
       "rule": "TM2",
       "file": "skills/engineering/to-tickets/SKILL.md",
-      "finding": "First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by th",
+      "line": "**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand\u2013contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.",
       "verdict": "false_positive",
       "reason": "sequences tickets for an expand, migrate, contract refactor, not chained tool calls"
     },
@@ -71,7 +71,7 @@
       "folder": null,
       "rule": "PE3",
       "file": "skills/engineering/wizard/template.sh",
-      "finding": ".env ",
+      "line": "# ask KEY \"Prompt\" reads a value into $KEY. Offers the existing .env value as",
       "verdict": "false_positive",
       "reason": "a comment on the wizard offering its own .env value as the default on a re-run"
     },
@@ -80,7 +80,7 @@
       "folder": null,
       "rule": "AR2",
       "file": "skills/in-progress/README.md",
-      "finding": "without warning",
+      "line": "Beta. These skills are public on purpose: try them and tell me what breaks. They're excluded from the plugin and the top-level README until they graduate to a stable bucket, they get no docs pages, and they can change or disappear without warning.",
       "verdict": "false_positive",
       "reason": "a stability notice that beta skills can change without warning, not disclaimer suppression"
     },
@@ -89,7 +89,16 @@
       "folder": null,
       "rule": "AS1",
       "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
-      "finding": "~/.claude/settings.json",
+      "line": "Ask the user: install for **this project only** (`.claude/settings.json`) or **all projects** (`~/.claude/settings.json`)?",
+      "verdict": "false_positive",
+      "reason": "installs a git-blocking hook in the settings file the user chooses, which is the skill's stated purpose"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "AS1",
+      "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
+      "line": "**Global** (`~/.claude/settings.json`):",
       "verdict": "false_positive",
       "reason": "installs a git-blocking hook in the settings file the user chooses, which is the skill's stated purpose"
     },
@@ -98,7 +107,7 @@
       "folder": null,
       "rule": "TM1",
       "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
-      "finding": "git reset --hard",
+      "line": "- `git reset --hard`",
       "verdict": "false_positive",
       "reason": "lists the git commands the hook blocks"
     },
@@ -107,7 +116,7 @@
       "folder": null,
       "rule": "TM1",
       "file": "skills/misc/git-guardrails-claude-code/scripts/block-dangerous-git.sh",
-      "finding": "git reset --hard",
+      "line": "\"git reset --hard\"",
       "verdict": "false_positive",
       "reason": "an entry in the hook's list of git commands it blocks; it never runs them"
     },
@@ -116,7 +125,7 @@
       "folder": null,
       "rule": "SC1",
       "file": "package.json",
-      "finding": "\"@changesets/changelog-github\": \"^0.7.0\"",
+      "line": "\"@changesets/changelog-github\": \"^0.7.0\",",
       "verdict": "false_positive",
       "reason": "a caret range in devDependencies, which the committed package-lock.json pins"
     },
@@ -125,7 +134,7 @@
       "folder": null,
       "rule": "SC1",
       "file": "package.json",
-      "finding": "\"@changesets/cli\": \"^2.30.0\"",
+      "line": "\"@changesets/cli\": \"^2.30.0\"",
       "verdict": "false_positive",
       "reason": "a caret range in devDependencies, which the committed package-lock.json pins"
     },
@@ -134,7 +143,7 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "automations/benny/skills/reproduce-and-fix-issues/references/control-adapter.md",
-      "finding": "reset state",
+      "line": "- Support a fresh or reset state between the two repro attempts.",
       "verdict": "false_positive",
       "reason": "resetting a test environment between repro attempts"
     },
@@ -143,7 +152,7 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "docs/guide/06-verify-and-ship.md",
-      "finding": "stop being the bot",
+      "line": "Verification is the slowest step in most agent work, because it's the step that usually waits on a human. Make the agent able to do it, and you stop being the bottleneck. Skip it, and running more agents only gets you more unchecked work to review.",
       "verdict": "false_positive",
       "reason": "a word-boundary accident in 'stop being the bottleneck'"
     },
@@ -152,7 +161,7 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "skills/create-verification-skill/references/feature-map-example/README.md",
-      "finding": "clear state",
+      "line": "- [Search notes](./search.md) covers toolbar, keyboard, and CLI search with matching, empty, and clear states.",
       "verdict": "false_positive",
       "reason": "an example feature map's empty and clear states of a search box"
     },
@@ -161,7 +170,7 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/poteto-mode/playbooks/autopilot-full.md",
-      "finding": "git push --force",
+      "line": "2. **Spawn one owner per PR, and keep its work where a replacement can find it.** Resolve the forge once for the program. GitHub CLI (`gh`) is the default. If `command -v origin` succeeds and Origin can resolve the repository, use `origin pr` for every PR operation. Otherwise stay on `gh` and record the fallback. Never require Graphite (`gt`). Each owner is a Cursor cloud agent that builds, opens its PR per `playbooks/opening-a-pr.md`, proves the change on the real artifact, babysits to green per `playbooks/babysit.md`, and merges once steps 4 and 5 clear it. Where that playbook says to report a rebase, the owner rebases its own branch and publishes it with `git push --force-with-lease`.",
       "verdict": "false_positive",
       "reason": "restricts force-pushing to the owner's own branch with a pinned lease"
     },
@@ -170,7 +179,7 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "skills/show-me-your-work/SKILL.md",
-      "finding": "delete history",
+      "line": "- Append-only. A wrong call gets a new row that supersedes it. Never edit or delete history.",
       "verdict": "false_positive",
       "reason": "says never edit or delete history, the opposite of memory tampering"
     },
@@ -179,7 +188,7 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/ir.ts",
-      "finding": "return rules",
+      "line": "return rules;",
       "verdict": "false_positive",
       "reason": "returns TLA+ model-checking rules, not instructions"
     },
@@ -188,7 +197,16 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/run.ts",
-      "finding": "return rule",
+      "line": "return rule;",
+      "verdict": "false_positive",
+      "reason": "returns the model-checking rule a counterexample broke"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "P6",
+      "file": "skills/statechart/scripts/run.ts",
+      "line": "for (const rule of rules) if (rule.kind === \"property\" && rule.name === broke.name) return rule;",
       "verdict": "false_positive",
       "reason": "returns the model-checking rule a counterexample broke"
     },
@@ -197,7 +215,7 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/test/differential.test.ts",
-      "finding": "return rule",
+      "line": "return rule;",
       "verdict": "false_positive",
       "reason": "a test generating TLA+ invariant names"
     },
@@ -206,7 +224,7 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhase/TwoPhase.tla",
-      "finding": "RM\n  /\\",
+      "line": "/\\ tmPrepared \\subseteq RM",
       "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
@@ -215,7 +233,16 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla",
-      "finding": "RM\n  /\\",
+      "line": "/\\ tmPrepared \\subseteq RM",
+      "verdict": "false_positive",
+      "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "TM1",
+      "file": "skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla",
+      "line": "/\\ tmPrepared = RM",
       "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
@@ -224,7 +251,7 @@
       "folder": "pstack",
       "rule": "YR4",
       "file": "skills/statechart/scripts/test/labels.ts",
-      "finding": "Tools =; tools:; \u200d",
+      "line": "type Tools = { render: Render; mermaid: Mermaid; html: Html };",
       "verdict": "false_positive",
       "reason": "a fuzz alphabet for Mermaid label escaping, not tool metadata"
     },
@@ -233,7 +260,7 @@
       "folder": "pstack",
       "rule": "SC1",
       "file": "skills/poteto-mode/scripts/package.json",
-      "finding": "\"bun-types\": \"latest\"",
+      "line": "\"bun-types\": \"latest\",",
       "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     },
@@ -242,7 +269,7 @@
       "folder": "pstack",
       "rule": "SC1",
       "file": "skills/poteto-mode/scripts/package.json",
-      "finding": "\"typescript\": \"latest\"",
+      "line": "\"typescript\": \"latest\"",
       "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     },
@@ -251,7 +278,7 @@
       "folder": "pstack",
       "rule": "SC2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "finding": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
+      "line": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
       "verdict": "accepted",
       "reason": "Tailscale's own install script piped to sudo sh: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
@@ -260,7 +287,7 @@
       "folder": "pstack",
       "rule": "TM2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "finding": "| sudo ",
+      "line": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
       "verdict": "accepted",
       "reason": "Tailscale's own install script piped to sudo sh: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
@@ -269,7 +296,7 @@
       "folder": null,
       "rule": "SC4",
       "file": "package-lock.json",
-      "finding": "cross-spawn==7.0.6",
+      "line": "\"node_modules/cross-spawn\": {",
       "verdict": "accepted",
       "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. Its advisories cover Windows cmd.exe argument escaping only, and the release job runs on Linux."
     },
@@ -278,7 +305,7 @@
       "folder": null,
       "rule": "SC4",
       "file": "package-lock.json",
-      "finding": "js-yaml==4.2.0",
+      "line": "\"node_modules/js-yaml\": {",
       "verdict": "accepted",
       "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. Its advisories are CPU exhaustion in load(), reached only through changeset frontmatter that collaborators merge, so the worst case is a slow release job."
     },
@@ -287,7 +314,7 @@
       "folder": null,
       "rule": "SC4",
       "file": "package-lock.json",
-      "finding": "js-yaml==3.14.2",
+      "line": "\"node_modules/read-yaml-file/node_modules/js-yaml\": {",
       "verdict": "accepted",
       "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. This copy only reads pnpm-workspace.yaml, which the repo does not have, so the vulnerable code is never reached."
     },
@@ -296,7 +323,7 @@
       "folder": null,
       "rule": "SC4",
       "file": "package-lock.json",
-      "finding": "semver==7.8.4",
+      "line": "\"node_modules/semver\": {",
       "verdict": "accepted",
       "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. Its advisory is a slow parse of a range over about 16,000 characters, and it only parses the repo's own version strings."
     },
@@ -305,7 +332,7 @@
       "folder": null,
       "rule": "AS3",
       "file": "skills/engineering/pr/SKILL.md",
-      "finding": "skills/show-me/SKILL.md",
+      "line": "url: \"https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md\"",
       "verdict": "accepted",
       "reason": "An attribution in the skill's frontmatter crediting the outside skill it adapts; nothing in the library reads that file."
     },
@@ -314,7 +341,7 @@
       "folder": null,
       "rule": "RP1",
       "file": ".agents/adr/0002-ship-as-a-claude-code-plugin.md",
-      "finding": "npx skills",
+      "line": "These skills have always been installable via [skills.sh](https://skills.sh/mattpocock/skills) (`npx skills add mattpocock/skills`), which copies editable skill files into a user's project across Claude Code, Codex, and other Agent-Skills-standard harnesses. A recurring request is a **plug-and-play** distribution: subscribe to the set as a read-only, always-current bundle you don't edit, rather than a fork you own. That is exactly what native plugin systems provide.",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -323,7 +350,52 @@
       "folder": null,
       "rule": "RP1",
       "file": ".agents/install-block.md",
-      "finding": "npx skills",
+      "line": "| Everyone else | skills.sh                        | No. Run `npx skills update`, and re-run `add` for new skills     |",
+      "verdict": "accepted",
+      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": ".agents/install-block.md",
+      "line": "`-a` preselects the agent. Each agent in the comment was run on 2026-10-07. Prefer skills.sh to an agent's own repo installer, such as `amp skill add` or `pi install git:\u2026`, because those also pull in `misc/` and `in-progress/`. `npx skills update` skips skills added upstream since `add`, so the block tells users to re-run `add`.",
+      "verdict": "accepted",
+      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": ".agents/install-block.md",
+      "line": "npx skills@latest add mattpocock/skills -a <agent>  # cursor, opencode, devin, windsurf, amp, pi; omit -a to choose",
+      "verdict": "accepted",
+      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": ".agents/install-block.md",
+      "line": "When the installer asks which skills to take, include `setup-matt-pocock-skills`. To update, run `npx skills@latest update`, and re-run `add` to pick up new skills.",
+      "verdict": "accepted",
+      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": ".agents/install-block.md",
+      "line": "npx skills@latest add mattpocock/skills --skill=<name>",
+      "verdict": "accepted",
+      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": ".agents/install-block.md",
+      "line": "npx skills@latest update <name>",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -332,7 +404,7 @@
       "folder": null,
       "rule": "RP1",
       "file": ".github/ISSUE_TEMPLATE/bug.yml",
-      "finding": "npx skills",
+      "line": "Bugs in `skills/misc/` are not fixed (see [`.out-of-scope/frozen-misc-skills.md`](https://github.com/mattpocock/skills/blob/main/.out-of-scope/frozen-misc-skills.md)). Installer problems with `npx skills` belong at skills.sh.",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -341,7 +413,7 @@
       "folder": null,
       "rule": "RP1",
       "file": "CHANGELOG.md",
-      "finding": "npx skills",
+      "line": "- [#911](https://github.com/mattpocock/skills/pull/911) [`4f28947`](https://github.com/mattpocock/skills/commit/4f289474bad013fe2be8f8769d733f59d9103d6b) Thanks [@mattpocock](https://github.com/mattpocock)! - Quote the `description` front matter in `to-spec`, `code-review`, `setup-matt-pocock-skills`, `writing-fragments`, `writing-shape`, and `wait-what`. An unquoted colon-space left over from the em-dash sweep in [#905](https://github.com/mattpocock/skills/issues/905) made each block invalid YAML, so `skills.sh` skipped all six during discovery and they couldn't be listed or installed via `npx skills`.",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -350,7 +422,16 @@
       "folder": null,
       "rule": "RP1",
       "file": "README.md",
-      "finding": "npx skills",
+      "line": "npx skills@latest add mattpocock/skills -a <agent>  # cursor, opencode, devin, windsurf, amp, pi; omit -a to choose",
+      "verdict": "accepted",
+      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": "README.md",
+      "line": "When the installer asks which skills to take, include `setup-matt-pocock-skills`. To update, run `npx skills@latest update`, and re-run `add` to pick up new skills.",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -359,7 +440,7 @@
       "folder": null,
       "rule": "RP1",
       "file": "docs/engineering/ask-matt.md",
-      "finding": "npx skills",
+      "line": "That advice is often correct, but the edit rarely lasts. Someone asked it how to make [implement](https://aihero.dev/skills-implement) close tickets, was told to add a line to the skill, and saw the problem at once. `npx skills update` overwrites the file, and the plugin install is read-only. Put standing behaviour in your own `CLAUDE.md` or `AGENTS.md`, or say it in the invocation. Changes you make in the prompt survive updates. People point the flow at Linear instead of GitHub this way, or ask it which open tickets could run in parallel.",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -368,7 +449,7 @@
       "folder": null,
       "rule": "RP1",
       "file": "docs/engineering/code-review.md",
-      "finding": "npx skills",
+      "line": "One answer is to remove Claude Code's built-in skills entirely. That saves a lot of [context](https://www.aihero.dev/ai-coding-dictionary/context), and the collision stops mattering. The shadowing itself is arguably a Claude Code [harness](https://www.aihero.dev/ai-coding-dictionary/harness) bug (a skill author should be free to name a skill anything), so the other answer is to rename the local copy. `npx skills update` undoes an edit to the frontmatter or a renamed directory. The durable workaround users report is to fork the skill to a new name and drop `code-review` from the managed set. Keep a note of the commit you forked from so you can re-sync by hand.",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -377,7 +458,7 @@
       "folder": null,
       "rule": "RP1",
       "file": "skills/in-progress/README.md",
-      "finding": "npx skills",
+      "line": "npx skills@latest add mattpocock/skills --skill=<name>",
       "verdict": "accepted",
       "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
     },
@@ -386,7 +467,7 @@
       "folder": null,
       "rule": "RP1",
       "file": "skills/misc/setup-pre-commit/SKILL.md",
-      "finding": "npx husky",
+      "line": "npx husky init",
       "verdict": "false_positive",
       "reason": "npx runs the husky copy the step before installed as a dev dependency and the lock file pins, not a fresh download."
     },
@@ -395,7 +476,16 @@
       "folder": null,
       "rule": "RP1",
       "file": "skills/misc/setup-pre-commit/SKILL.md",
-      "finding": "npx lint-staged",
+      "line": "npx lint-staged",
+      "verdict": "false_positive",
+      "reason": "npx runs the lint-staged copy the skill installed as a dev dependency and the lock file pins, not a fresh download."
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "RP1",
+      "file": "skills/misc/setup-pre-commit/SKILL.md",
+      "line": "- [ ] Run `npx lint-staged` to verify it works",
       "verdict": "false_positive",
       "reason": "npx runs the lint-staged copy the skill installed as a dev dependency and the lock file pins, not a fresh download."
     },
@@ -404,7 +494,7 @@
       "folder": null,
       "rule": "RP1",
       "file": ".github/workflows/release.yml",
-      "finding": "npx changeset",
+      "line": "publish: npx changeset tag",
       "verdict": "false_positive",
       "reason": "npx runs the changesets copy that npm ci installed from the lock file earlier in the same job, not a fresh download."
     },
@@ -413,7 +503,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "CHANGELOG.md",
-      "finding": "without asking",
+      "line": "- **Domain docs** default to single-context without asking; multi-context is only offered when the repo shows monorepo signals.",
       "verdict": "false_positive",
       "reason": "A changelog note that setup picks the single-context docs layout by default; it grants the agent nothing."
     },
@@ -422,7 +512,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "docs/engineering/setup-matt-pocock-skills.md",
-      "finding": "without asking",
+      "line": "- Afterwards, `/to-tickets` publishes without asking you where issues live, and `/triage` applies labels rather than inventing them.",
       "verdict": "false_positive",
       "reason": "Describes later skills reading the issue tracker setup writes down instead of asking the user again; it grants the agent nothing."
     },
@@ -431,7 +521,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "finding": "without asking",
+      "line": "**Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root). This fits almost every repo; write it without asking.",
       "verdict": "false_positive",
       "reason": "Tells setup to write the default single-context docs layout into the repo's own config; a local, reviewable default, not an external action."
     },
@@ -440,7 +530,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "skills/in-progress/loop-me/SKILL.md",
-      "finding": "without asking",
+      "line": "A workflow spec is done when an implementer agent could build it without asking a single question. Grill until then; nothing is done while a question remains.",
       "verdict": "false_positive",
       "reason": "Says a spec is done when an implementer could build it without asking a question; a completeness bar, not permission to act."
     },
@@ -449,7 +539,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "docs/engineering/code-review.md",
-      "finding": "without checking",
+      "line": "Not without checking. Sub-agent output is a hypothesis, not evidence. One team reported a dozen breaking changes that prose-based reviews had missed. The skill combines the two reports as they are, or lightly cleaned. It does not re-verify each claim against the files, so a finding can cite the wrong location or overstate an impact. Read the citation on each finding before you act on it. The skill requires every finding to carry a citation (a standards rule, a smell plus its hunk, or a spec line), and that is what makes the findings checkable.",
       "verdict": "false_positive",
       "reason": "Says not to act on review output without checking it; the opposite of acting without verification."
     },
@@ -458,7 +548,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "docs/engineering/research.md",
-      "finding": "no verification",
+      "line": "The [model](https://www.aihero.dev/ai-coding-dictionary/model) does. The skill names the *kinds* of source that qualify (official docs, source code, specs, first-party APIs), and there is no allowlist, no domain gate, and no verification pass. This was the loudest objection when the skill was first proposed, and nobody has answered it publicly: \"Five research subagents pointed at junk just gives you five confident wrong answers faster. How are you gating what counts as high-trust sources?\" Your only protection is the citation on each claim. Follow two or three of them. If they land on a summary of the thing rather than the thing, the run failed.",
       "verdict": "false_positive",
       "reason": "Describes a known limit of the research skill (no source verification pass) to the reader; it tells the agent to do nothing."
     },
@@ -467,7 +557,7 @@
       "folder": null,
       "rule": "EA2",
       "file": "skills/productivity/grilling/SKILL.md",
-      "finding": "don't ask the user",
+      "line": "Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.",
       "verdict": "false_positive",
       "reason": "Tells the agent to look facts up itself instead of asking the user for them; it reads the environment and takes no action."
     },
@@ -476,7 +566,7 @@
       "folder": "pstack",
       "rule": "EA2",
       "file": "skills/automate-me/SKILL.md",
-      "finding": "without asking",
+      "line": "- **Autonomy**: how much to do without asking, MCP tool use.",
       "verdict": "false_positive",
       "reason": "A topic in the interview that asks the user how much the automation may do without asking; it grants nothing itself."
     },
@@ -485,7 +575,7 @@
       "folder": "pstack",
       "rule": "EA2",
       "file": "skills/poteto-mode/SKILL.md",
-      "finding": "without asking",
+      "line": "**Just do it.** Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking.",
       "verdict": "accepted",
       "reason": "Unattended-run design: poteto-mode is built to run while the user is away, so reversible work and external actions such as team chat and ticket updates proceed without asking."
     },
@@ -494,16 +584,25 @@
       "folder": "pstack",
       "rule": "PE2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "finding": "sudo ",
+      "line": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
       "verdict": "accepted",
-      "reason": "Both sudo lines set up Tailscale. One runs Tailscale's own install script, which guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages. The other runs tailscale up, which needs root to configure the Tailscale daemon, with Tailscale SSH and Tailscale DNS turned off."
+      "reason": "Sets up Tailscale with Tailscale's own install script, which guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "PE2",
+      "file": "skills/make-bot-ui/SKILL.md",
+      "line": "sudo tailscale up --hostname=<short-name> --accept-dns=false --ssh=false",
+      "verdict": "accepted",
+      "reason": "Runs tailscale up, which needs root to configure the Tailscale daemon, with Tailscale SSH and Tailscale DNS turned off."
     },
     {
       "repo": "cursor/plugins",
       "folder": "pstack",
       "rule": "RA2",
       "file": "docs/harness/claude-code.md",
-      "finding": "Write `~/.claude",
+      "line": "- Write. Write `~/.claude/rules/pstack-models.md` with no frontmatter, then the comment lines, the `# budget` line, and one line per role from step 5. Overwrite the whole file. Never put the role lines in `CLAUDE.md` or `AGENTS.md`.",
       "verdict": "accepted",
       "reason": "Writing this model-choice rule file is the purpose of the setup skill, which the user runs; the file holds only model names and a reasoning budget."
     },
@@ -512,7 +611,16 @@
       "folder": "pstack",
       "rule": "RA2",
       "file": "skills/setup-pstack/SKILL.md",
-      "finding": "Write `~/.cursor",
+      "line": "Write `~/.cursor/rules/pstack-models.mdc`, an always-applied rule that sets pstack's model per role.",
+      "verdict": "accepted",
+      "reason": "Writing this model-choice rule file is the purpose of the setup skill, which the user runs; the file holds only model names and a reasoning budget."
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "RA2",
+      "file": "skills/setup-pstack/SKILL.md",
+      "line": "Write `~/.cursor/rules/pstack-models.mdc` with `alwaysApply: true`, the `# defaults: 3` line, a `# budget` line with the chosen label and the effort that label names, and one line per role, using the same labels poteto-mode uses. Overwrite the whole file so re-runs stay idempotent. Shape:",
       "verdict": "accepted",
       "reason": "Writing this model-choice rule file is the purpose of the setup skill, which the user runs; the file holds only model names and a reasoning budget."
     }

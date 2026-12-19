@@ -46,12 +46,12 @@ def names_a_skill_in_library(issue, records, library_skills):
 
 
 def unrecorded_findings(findings, records, repo, folder=None, library_skills=frozenset()):
-    """A recorded finding is matched by library, rule, file and evidence, so it survives a moved line;
-    the library is its repo and the folder it lives in, so a record cannot match the same path in another folder.
-    A reviewed category passes its rule in every library."""
-    recorded = {(match["rule"], match["file"], match["finding"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
+    """A recorded finding is matched by library, rule, file and the whole text of the flagged line, so it survives a moved line
+    and a new line carrying the same command holds; the library is its repo and the folder it lives in, so a record cannot match
+    the same path in another folder. A reviewed category passes its rule in every library."""
+    recorded = {(match["rule"], match["file"], match["line"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
     allowed = {entry["rule"] for entry in records["categories"] if "rule" in entry}
-    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["finding"]) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
+    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["flagged_line"]) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
 
 
 def skipped_files(report):
@@ -73,6 +73,35 @@ def skip_lines(skips):
 
 def finding_lines(findings):
     return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in findings]
+
+
+def file_text(tree, path):
+    """Unconverted line endings, so SkillSpector's character offsets land where it reported them."""
+    with (tree / path).open(encoding="utf-8", newline="") as file:
+        return file.read()
+
+
+def flagged_line(tree, path, number):
+    return file_text(tree, path).splitlines()[number - 1].strip()
+
+
+def span_text(tree, path, start, end):
+    return file_text(tree, path)[start:end]
+
+
+def with_span(tree, skip):
+    diagnostic = skip.get("parser_diagnostic")
+    if diagnostic is None:
+        return skip
+    return skip | {"span": span_text(tree, skip["path"], diagnostic["source_start_offset"], diagnostic["source_end_offset"])}
+
+
+def read_flagged_text(tree, report):
+    """Each finding's whole flagged line and each skip's reported span, read from the scanned tree before it is gone."""
+    issues = [issue | {"flagged_line": flagged_line(tree, issue["location"]["file"], issue["location"]["start_line"])} for issue in report["issues"]]
+    completeness = report["analysis_completeness"]
+    spanned = {kind: [with_span(tree, skip) for skip in completeness[kind]] for kind in ("ledger_exceptions", "scope_exclusions")}
+    return report | {"issues": issues, "analysis_completeness": completeness | spanned}
 
 
 @dataclass
@@ -101,7 +130,7 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
-    return results, [replace(scan, library_skills=library_skills(tree)) for scan in scans]
+    return results, [replace(scan, report=read_flagged_text(tree, scan.report), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
 
 
 class SkillSpectorCli:
