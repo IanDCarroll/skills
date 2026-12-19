@@ -11,8 +11,10 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 DESTS=("$HOME/.claude/skills" "$HOME/.agents/skills")
 
+skipped=0
 skip() {
   echo "skipped $1: this script didn't make it, so it is left alone" >&2
+  skipped=1
 }
 
 # Collect the repo's skills once, then link them into every destination.
@@ -60,3 +62,5 @@ for DEST in "${DESTS[@]}"; do
     echo "linked $name -> $src ($DEST)"
   done
 done
+
+exit "$skipped"

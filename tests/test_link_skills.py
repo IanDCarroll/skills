@@ -77,6 +77,20 @@ class LinkSkills(unittest.TestCase):
 
         self.assertIn(f"skipped {foreign}", result.stderr)
 
+    def test_a_foreign_file_in_the_way_fails_the_run(self):
+        foreign = self.home / ".agents/skills/git-workflow"
+        foreign.parent.mkdir(parents=True)
+        foreign.write_text("mine")
+
+        result = link_skills(self.home)
+
+        self.assertEqual(result.returncode, 1)
+
+    def test_a_clear_run_succeeds(self):
+        result = link_skills(self.home)
+
+        self.assertEqual(result.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
