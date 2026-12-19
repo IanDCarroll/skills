@@ -102,11 +102,19 @@ def positional_arguments(arguments):
 
 
 def changes_main(git, read=read_git):
+    if git.subcommand not in ("commit", "push"):
+        return None
     if read(git.directory, "config", "--type=bool", "claude.trunkBased") == "true":
         return None
-    if git.subcommand == "commit" and read(git.directory, "branch", "--show-current") == "main":
+    if "main" in branches_changed(git, read(git.directory, "branch", "--show-current")):
         return MAIN_BRANCH_MESSAGE.format(branch="main")
     return None
+
+
+def branches_changed(git, current_branch):
+    if git.subcommand == "push" and positional_arguments(git.arguments)[1:]:
+        return []
+    return [current_branch]
 
 
 RULES = [skips_hooks, force_pushes, changes_main]
