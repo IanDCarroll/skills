@@ -140,6 +140,21 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_push_option_value_that_starts_with_a_plus_is_allowed(self):
+        result = run_guard("git push -o +ci origin feature")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_long_push_option_value_that_starts_with_a_plus_is_allowed(self):
+        result = run_guard("git push --push-option +ci origin feature")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_plus_refspec_after_the_double_dash_is_blocked(self):
+        result = run_guard("git push -- origin +feature")
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

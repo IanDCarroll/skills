@@ -13,6 +13,7 @@ import sys
 GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 COMMIT_FLAGS_WITH_VALUES = "mFcCt"
 PUSH_FLAGS_WITH_VALUES = "o"
+PUSH_LONG_OPTIONS_WITH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
 
 
 @dataclasses.dataclass
@@ -72,7 +73,21 @@ def is_force(argument):
 
 
 def positional_arguments(arguments):
-    return [argument for argument in arguments if not argument.startswith("-")]
+    positional = []
+    takes_value = False
+    for index, argument in enumerate(arguments):
+        if takes_value:
+            takes_value = False
+        elif argument == "--":
+            return positional + arguments[index + 1:]
+        elif argument.startswith("--"):
+            takes_value = argument in PUSH_LONG_OPTIONS_WITH_VALUES
+        elif argument.startswith("-"):
+            cluster = flags_before_value(argument[1:], PUSH_FLAGS_WITH_VALUES)
+            takes_value = cluster == argument[1:] and cluster[-1:] in PUSH_FLAGS_WITH_VALUES
+        else:
+            positional.append(argument)
+    return positional
 
 
 RULES = [skips_hooks, force_pushes]
