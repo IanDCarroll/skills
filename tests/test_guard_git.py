@@ -137,6 +137,28 @@ class GuardHooksPath(GuardTestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_setting_hooks_to_point_away_is_blocked(self):
+        result = self.run_guard("git config core.hooksPath /dev/null")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_setting_hooks_to_point_at_the_repository_hooks_folder_is_allowed(self):
+        repository = make_repository_with_hooks_folder(self)
+
+        result = run_guard_in(repository, "git config core.hooksPath .githooks")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_setting_hooks_to_point_away_at_a_named_scope_is_blocked(self):
+        result = self.run_guard("git config --file .git/config core.hooksPath /dev/null")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_reading_where_hooks_point_is_allowed(self):
+        result = self.run_guard("git config --get core.hooksPath")
+
+        self.assertEqual(result.returncode, 0)
+
 
 class GuardForcePush(GuardTestCase):
     def test_an_ordinary_push_is_allowed(self):

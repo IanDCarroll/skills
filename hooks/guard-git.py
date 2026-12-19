@@ -16,6 +16,9 @@ GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespa
 COMMIT_FLAGS_WITH_VALUES = "mFcCt"
 PUSH_FLAGS_WITH_VALUES = "o"
 PUSH_LONG_OPTIONS_WITH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
+CONFIG_FLAGS_WITH_VALUES = "f"
+CONFIG_LONG_OPTIONS_WITH_VALUES = {"--file", "--blob", "--type", "--default", "--comment", "--value"}
+CONFIG_READ_OPTIONS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--get-color", "--get-colorbool", "--list", "-l", "--edit", "-e", "--rename-section", "--remove-section"}
 SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
 FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
 MAIN_BRANCH_MESSAGE = "Blocked: {branch} takes no direct commits or pushes in this clone. Work on a branch, or, if the repo is trunk-based, ask the user to opt in with `git config claude.trunkBased true`."
@@ -72,11 +75,28 @@ def ends_with_flag_that_takes_value(argument, flags_with_values):
 
 
 def points_hooks_away(git, read=read_git):
-    for setting in git.configuration:
-        key, _, value = setting.partition("=")
-        if key.lower() == "core.hookspath" and not is_repository_hooks_folder(value, git.directory, read):
+    for key, value in settings_changed(git):
+        if key == "core.hookspath" and not is_repository_hooks_folder(value, git.directory, read):
             return SKIPS_HOOKS_MESSAGE
     return None
+
+
+def settings_changed(git):
+    for setting in git.configuration:
+        key, _, value = setting.partition("=")
+        yield key.lower(), value
+    if git.subcommand == "config":
+        yield from config_written(git.arguments)
+
+
+def config_written(arguments):
+    if any(argument in CONFIG_READ_OPTIONS for argument in arguments):
+        return
+    positional = positional_arguments(arguments, CONFIG_FLAGS_WITH_VALUES, CONFIG_LONG_OPTIONS_WITH_VALUES)
+    if positional[:1] == ["set"]:
+        positional = positional[1:]
+    if len(positional) >= 2:
+        yield positional[0].lower(), positional[1]
 
 
 def is_repository_hooks_folder(path, directory, read):
@@ -90,7 +110,7 @@ def force_pushes(git):
         return None
     if any(is_force(argument) for argument in git.arguments) or "f" in short_flags(git.arguments, PUSH_FLAGS_WITH_VALUES):
         return FORCE_PUSH_MESSAGE
-    if any(refspec.startswith("+") for refspec in positional_arguments(git.arguments)):
+    if any(refspec.startswith("+") for refspec in positional_arguments(git.arguments, PUSH_FLAGS_WITH_VALUES, PUSH_LONG_OPTIONS_WITH_VALUES)):
         return FORCE_PUSH_MESSAGE
     return None
 
@@ -100,7 +120,7 @@ def is_force(argument):
     return len(name) >= len("--force") and "--force-with-lease".startswith(name)
 
 
-def positional_arguments(arguments):
+def positional_arguments(arguments, flags_with_values, long_options_with_values):
     positional = []
     takes_value = False
     for index, argument in enumerate(arguments):
@@ -109,9 +129,9 @@ def positional_arguments(arguments):
         elif argument == "--":
             return positional + arguments[index + 1:]
         elif argument.startswith("--"):
-            takes_value = argument in PUSH_LONG_OPTIONS_WITH_VALUES
+            takes_value = argument in long_options_with_values
         elif argument.startswith("-"):
-            takes_value = ends_with_flag_that_takes_value(argument, PUSH_FLAGS_WITH_VALUES)
+            takes_value = ends_with_flag_that_takes_value(argument, flags_with_values)
         else:
             positional.append(argument)
     return positional
@@ -134,7 +154,7 @@ def default_branch(directory, read):
 
 
 def branches_changed(git, current_branch):
-    refspecs = positional_arguments(git.arguments)[1:] if git.subcommand == "push" else []
+    refspecs = positional_arguments(git.arguments, PUSH_FLAGS_WITH_VALUES, PUSH_LONG_OPTIONS_WITH_VALUES)[1:] if git.subcommand == "push" else []
     destinations = [refspec.split(":")[-1].removeprefix("refs/heads/") for refspec in refspecs] or [current_branch]
     return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
