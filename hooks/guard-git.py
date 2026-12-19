@@ -1,0 +1,73 @@
+"""Blocks git commands that break the git-workflow skill's mechanical rules.
+
+A Claude Code PreToolUse hook on the Bash tool. It reads the hook's JSON
+payload on stdin, finds each git command in tool_input.command, and checks it
+against every rule in RULES. The first rule that objects blocks the call: its
+message goes to stderr and the script exits 2. Otherwise it exits 0 silently,
+leaving the call to the normal permission flow."""
+import dataclasses
+import json
+import shlex
+import sys
+
+GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
+
+
+@dataclasses.dataclass
+class GitCommand:
+    subcommand: str
+    arguments: list
+
+
+def skips_hooks(git):
+    if any(is_no_verify(argument) for argument in git.arguments):
+        return "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
+    return None
+
+
+def is_no_verify(argument):
+    return len(argument) >= len("--no-veri") and "--no-verify".startswith(argument)
+
+
+RULES = [skips_hooks]
+
+
+def git_commands(command_line):
+    lexer = shlex.shlex(command_line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    segment = []
+    for token in lexer:
+        if set(token) <= set(";&|()"):
+            yield from git_command_in(segment)
+            segment = []
+        else:
+            segment.append(token)
+    yield from git_command_in(segment)
+
+
+def git_command_in(tokens):
+    positions = [index for index, token in enumerate(tokens) if token == "git" or token.endswith("/git")]
+    if not positions:
+        return
+    rest = tokens[positions[0] + 1:]
+    while rest and rest[0].startswith("-"):
+        option = rest.pop(0)
+        if option in GLOBAL_OPTIONS_WITH_VALUES and rest:
+            rest.pop(0)
+    if rest:
+        yield GitCommand(subcommand=rest[0], arguments=rest[1:])
+
+
+def main():
+    payload = json.load(sys.stdin)
+    for git in git_commands(payload["tool_input"]["command"]):
+        for rule in RULES:
+            message = rule(git)
+            if message:
+                print(message, file=sys.stderr)
+                return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

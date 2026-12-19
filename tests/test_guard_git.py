@@ -1,0 +1,29 @@
+import json
+import pathlib
+import subprocess
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GUARD = ROOT / "hooks" / "guard-git.py"
+
+
+def run_guard(command):
+    payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(ROOT)}
+    return subprocess.run([sys.executable, str(GUARD)], input=json.dumps(payload), capture_output=True, text=True)
+
+
+class GuardGit(unittest.TestCase):
+    def test_an_ordinary_commit_is_allowed(self):
+        result = run_guard('git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_commit_that_skips_hooks_is_blocked(self):
+        result = run_guard('git commit --no-verify -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
