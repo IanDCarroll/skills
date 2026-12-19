@@ -6,6 +6,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "install-skills.sh"
+SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
+SKILL_VETTING = ROOT / "skills" / "engineering" / "skill-vetting"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
 SKILLSPECTOR = "NVIDIA/SkillSpector"
@@ -16,19 +18,27 @@ echo "{name} DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
 """
 
 
-def install_skills(*arguments):
+def run_with_stubs(script, names, *arguments):
     with tempfile.TemporaryDirectory() as stubs:
-        for name in ("npm", "npx"):
+        for name in names:
             stub = pathlib.Path(stubs) / name
             stub.write_text(STUB.format(name=name))
             stub.chmod(0o755)
         return subprocess.run(
-            ["bash", str(SCRIPT), *arguments],
+            ["bash", str(script), *arguments],
             cwd=stubs,
             env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
             capture_output=True,
             text=True,
         )
+
+
+def install_skills(*arguments):
+    return run_with_stubs(SCRIPT, ("npm", "npx"), *arguments)
+
+
+def install_scanner():
+    return run_with_stubs(SCANNER_SCRIPT, ("uv",))
 
 
 class InstallSkills(unittest.TestCase):
@@ -101,6 +111,18 @@ class InstallSkills(unittest.TestCase):
         result = install_skills(MATT_POCOCK, "v1.3.2")
 
         self.assertEqual(result.stdout, "")
+
+
+class InstallScanner(unittest.TestCase):
+    def test_the_scanner_environment_is_made_fresh_with_a_python_uv_manages(self):
+        result = install_scanner()
+
+        self.assertEqual(result.stdout.splitlines()[0], f"uv venv --clear --managed-python --python 3.13 {SKILL_VETTING}/.venv")
+
+    def test_the_scanner_environment_holds_exactly_the_locked_requirements(self):
+        result = install_scanner()
+
+        self.assertIn(f"uv pip sync --strict --python {SKILL_VETTING}/.venv/bin/python {SKILL_VETTING}/requirements.txt", result.stdout)
 
 
 if __name__ == "__main__":
