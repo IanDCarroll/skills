@@ -25,11 +25,11 @@ Done when every lead has a verdict, real or false positive (safe or not, for a s
 Show the user each false positive and each safe skipped file with its reason. On their yes, record it so it stops holding that library. A real lead the user decides to live with is recorded the same way, as `accepted`, with the reason; the rest go on to step 3.
 
 ```bash
-python3 <this skill's folder>/reviewed_finding.py OWNER/NAME RULE FILE 'FINDING' --verdict false_positive|accepted --reason 'WHY' [--folder FOLDER]
-python3 <this skill's folder>/reviewed_skip.py OWNER/NAME FILE REASON_CODE --reason 'WHY' [--folder FOLDER]
+python3 <this skill's folder>/reviewed_finding.py OWNER/NAME RULE FILE LINE --tree TREE --verdict false_positive|accepted --reason 'WHY' [--folder FOLDER]
+python3 <this skill's folder>/reviewed_skip.py OWNER/NAME FILE REASON_CODE --reason 'WHY' [--span START END --tree TREE] [--folder FOLDER]
 ```
 
-`FILE`, `FINDING` and `REASON_CODE` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING` for a finding, `FILE: REASON_CODE, message` for a skipped file). A finding's record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo.
+`FILE`, `LINE`, `REASON_CODE`, `START` and `END` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING` for a finding, `FILE: REASON_CODE, message (characters START to END)` for a skipped file; pass `--span` only when the scan printed the characters). `TREE` is the library's folder in the clone at the scanned commit: the record reads the text from it. A record passes the exact line or span that was reviewed, and new instances are held. A finding's record keeps the whole text of the flagged line, never its number, so the line still passes when it moves, but another line carrying the same command in that file holds, and so does the reviewed line once its text changes. A skip's record keeps the text of the span the parser reported, so new text in the skipped file holds again. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo.
 
 Record one finding or file at a time, never a whole rule or skip kind. When many leads share one cause, propose a category entry to the user instead, with its reason; only the user adds it to `categories` in `triage-records.json`, and only for a category that can never be an issue. A finding a reviewed entry in `conditions` passes, such as a path to a skill inside the scanned library, needs no record of its own; the run counts it.
 
