@@ -26,6 +26,12 @@ scripts/install-scanner.sh
 
 It makes `.venv` beside this file afresh with `uv venv --managed-python --python 3.13`, which keeps uv from picking up another Python 3.13 already on the machine, then installs exactly `requirements.txt` with `uv pip sync --strict`. Check it with `<this skill's folder>/.venv/bin/skillspector --version`.
 
+The installed `skill-inspector` skill runs `skillspector` from the `PATH`. In Claude Code, this library's SessionStart hook `hooks/put-scanner-on-path.sh` puts this environment on the session's `PATH`. Elsewhere, from the library's root:
+
+```bash
+eval "$(scripts/scanner-path.sh)"
+```
+
 It installs from git, never from PyPI: the `skillspector` name on PyPI has carried malicious releases ([MAL-2026-6561](https://osv.dev/vulnerability/MAL-2026-6561)).
 
 Follow detect, ask, fall back from `AGENTS.md`: use the tools if they are installed; if one is missing, ask once before fetching it; if the answer is no or the fetch fails, say only "Tools not used to analyze; proceeding with manual alone." and run each step below by hand, with the code host's web pages and a fresh clone.
