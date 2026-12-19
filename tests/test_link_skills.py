@@ -59,6 +59,15 @@ class LinkSkills(unittest.TestCase):
 
         self.assertEqual((foreign / "SKILL.md").read_text(), "mine")
 
+    def test_a_foreign_link_in_the_way_is_left_alone(self):
+        foreign = self.home / ".claude/skills/git-workflow"
+        foreign.parent.mkdir(parents=True)
+        foreign.symlink_to(self.home / "elsewhere")
+
+        link_skills(self.home)
+
+        self.assertEqual(os.readlink(foreign), str(self.home / "elsewhere"))
+
 
 if __name__ == "__main__":
     unittest.main()

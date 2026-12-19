@@ -42,7 +42,12 @@ for DEST in "${DESTS[@]}"; do
     src="${srcs[$i]}"
     target="$DEST/$name"
 
-    if [ -e "$target" ] && [ ! -L "$target" ]; then
+    if [ -L "$target" ]; then
+      case "$(readlink "$target")" in
+        "$REPO/skills/"*) ;;
+        *) continue ;;
+      esac
+    elif [ -e "$target" ]; then
       continue
     fi
 
