@@ -170,6 +170,33 @@ class GuardHooksPath(GuardTestCase):
         self.assertEqual(result.returncode, 0)
 
 
+class GuardHooksEnvironment(GuardTestCase):
+    def test_a_commit_with_husky_turned_off_is_blocked(self):
+        result = self.run_guard('HUSKY=0 git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_that_skips_named_pre_commit_hooks_is_blocked(self):
+        result = self.run_guard('SKIP=flake8,mypy git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_that_lets_pre_commit_run_without_its_config_is_blocked(self):
+        result = self.run_guard('PRE_COMMIT_ALLOW_NO_CONFIG=1 git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_through_env_with_husky_turned_off_is_blocked(self):
+        result = self.run_guard('env HUSKY=0 git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_with_an_unrelated_environment_assignment_is_allowed(self):
+        result = self.run_guard('GIT_AUTHOR_NAME=Someone git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
+
+
 class GuardForcePush(GuardTestCase):
     def test_an_ordinary_push_is_allowed(self):
         result = self.run_guard("git push origin feature")

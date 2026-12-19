@@ -30,6 +30,7 @@ class GitCommand:
     arguments: list
     directory: str
     configuration: list
+    environment: dict
 
 
 def read_git(directory, *arguments):
@@ -108,6 +109,16 @@ def is_repository_hooks_folder(path, directory, read):
     return folder.startswith(top_level + os.sep) and os.path.isdir(folder)
 
 
+def turns_hooks_off_by_environment(git):
+    if any(turns_hooks_off(name, value) for name, value in git.environment.items()):
+        return SKIPS_HOOKS_MESSAGE
+    return None
+
+
+def turns_hooks_off(name, value):
+    return (name == "HUSKY" and value == "0") or (name in ("SKIP", "PRE_COMMIT_ALLOW_NO_CONFIG") and value != "")
+
+
 def force_pushes(git):
     if git.subcommand != "push":
         return None
@@ -162,7 +173,7 @@ def branches_changed(git, current_branch):
     return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
 
-RULES = [skips_hooks, points_hooks_away, force_pushes, changes_main]
+RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_pushes, changes_main]
 
 
 def git_commands(command_line, directory):
@@ -182,6 +193,7 @@ def git_command_in(tokens, directory):
     positions = [index for index, token in enumerate(tokens) if token == "git" or token.endswith("/git")]
     if not positions:
         return
+    environment = dict(token.split("=", 1) for token in tokens[:positions[0]] if is_assignment(token))
     rest = tokens[positions[0] + 1:]
     configuration = []
     while rest and rest[0].startswith("-"):
@@ -193,7 +205,12 @@ def git_command_in(tokens, directory):
             if option == "-c":
                 configuration.append(value)
     if rest:
-        yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration)
+        yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration, environment=environment)
+
+
+def is_assignment(token):
+    name, equals, _ = token.partition("=")
+    return bool(equals) and name.isidentifier()
 
 
 def main():
