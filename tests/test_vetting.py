@@ -45,8 +45,8 @@ class ScanCommand(unittest.TestCase):
         self.assertEqual([name for name in inherited if name in environment], [])
 
 
-def issue(rule, severity, file, line, finding):
-    return {"id": rule, "severity": severity, "location": {"file": file, "start_line": line}, "finding": finding}
+def issue(rule, severity, file, line, finding, surface="instructions"):
+    return {"id": rule, "severity": severity, "location": {"file": file, "start_line": line}, "finding": finding, "surface": surface}
 
 
 def report(*issues, recommendation="SAFE", complete=True, model_requested=False):
@@ -80,6 +80,22 @@ class Findings(unittest.TestCase):
         lines = vetting.finding_lines(scanned)
 
         self.assertEqual(len(lines), 2)
+
+
+class DependencyFindings(unittest.TestCase):
+    def test_a_known_vulnerability_lookup_is_a_dependency_finding(self):
+        scanned = report(issue("SC4", "CRITICAL", "package-lock.json", 5, "cross-spawn", "config"))
+
+        dependency, _ = vetting.split_findings(scanned)
+
+        self.assertEqual([finding["id"] for finding in dependency], ["SC4"])
+
+    def test_remote_code_execution_is_a_skill_finding(self):
+        scanned = report(issue("SC2", "HIGH", "SKILL.md", 3, "curl | sh"))
+
+        _, skill = vetting.split_findings(scanned)
+
+        self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
 class RecordingScanner:

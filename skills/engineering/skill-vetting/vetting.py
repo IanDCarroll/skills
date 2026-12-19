@@ -18,6 +18,7 @@ USER_LEVEL_INSTALL = pathlib.Path.home() / ".local" / "share" / "skill-vetting" 
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
+DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
 
 
 def scan_command(executable, tree, second_opinion, environment):
@@ -25,6 +26,13 @@ def scan_command(executable, tree, second_opinion, environment):
     if second_opinion:
         return [executable, "scan", "--format", "json", "--", str(tree)], environment | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
     return [executable, "scan", "--format", "json", "--no-llm", "--", str(tree)], environment
+
+
+def split_findings(report):
+    """Unpinned, vulnerable, abandoned, look-alike and redirected packages belong to the separate package check."""
+    dependency = [issue for issue in report["issues"] if issue["id"] in DEPENDENCY_RULES]
+    skill = [issue for issue in report["issues"] if issue["id"] not in DEPENDENCY_RULES]
+    return dependency, skill
 
 
 def finding_lines(report):
