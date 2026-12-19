@@ -1,6 +1,9 @@
+import contextlib
 import importlib.util
+import io
 import pathlib
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -117,3 +120,35 @@ class SkillSpectorReport(unittest.TestCase):
         scan = read_in_pieces.piece_scan(report)
 
         self.assertEqual(scan.findings, [read_in_pieces.Finding("TM1", 7, "HIGH", "rm -rf")])
+
+
+class Command(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.tree = pathlib.Path(directory.name)
+        (self.tree / "skills" / "a").mkdir(parents=True)
+        (self.tree / "skills" / "a" / "SKILL.md").write_text("intro\n<<x\ndanger\n")
+
+    def run_command(self, *options, scanner=bounded_parser):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            read_in_pieces.main(["skills/a/SKILL.md", "--tree", str(self.tree), *options], scanner)
+        return output.getvalue()
+
+    def test_a_new_finding_is_printed_at_its_line_in_the_whole_file(self):
+        output = self.run_command()
+
+        self.assertIn("skills/a/SKILL.md:3 TM1", output)
+
+    def test_an_unread_line_is_printed_with_its_text(self):
+        output = self.run_command()
+
+        self.assertIn("skills/a/SKILL.md:2: <<x", output)
+
+    def test_pieces_read_as_text_are_scanned_as_text(self):
+        names = set()
+
+        self.run_command("--as-text", scanner=lambda name, text: names.add(name) or bounded_parser(name, text))
+
+        self.assertEqual(names, {"SKILL.md.txt"})

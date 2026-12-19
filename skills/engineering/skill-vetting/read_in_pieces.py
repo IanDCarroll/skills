@@ -1,7 +1,14 @@
 """Reads a file SkillSpector skipped at its parse limit, by cutting it at each reported span start and scanning the pieces fresh.
 
 read_in_pieces.py FILE --tree TREE [--as-text]"""
+import argparse
+import json
+import os
 import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
 from typing import NamedTuple
 
 import vetting
@@ -77,3 +84,39 @@ def piece_scan(report):
     limits = [skip["parser_diagnostic"]["source_start_offset"] for skip in vetting.skipped_files(report) if skip["reason_code"] == "static_parse_limit"]
     findings = [Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]) for issue in report["issues"]]
     return PieceScan(limits, findings)
+
+
+class SkillSpectorPieces:
+    """SkillSpector, run statically on one piece alone in a fresh temporary folder; exit 2 means it could not finish the scan."""
+
+    def __init__(self, executable):
+        self.executable = executable
+
+    def __call__(self, name, text):
+        with tempfile.TemporaryDirectory() as folder:
+            with (pathlib.Path(folder) / name).open("w", encoding="utf-8", newline="") as piece:
+                piece.write(text)
+            arguments, environment = vetting.scan_command(self.executable, folder, False, os.environ)
+            finished = subprocess.run(arguments, env=environment, capture_output=True, text=True)
+        if finished.returncode == 2:
+            raise RuntimeError(f"SkillSpector could not finish scanning a piece of {name}:\n{finished.stderr}")
+        return piece_scan(json.loads(finished.stdout))
+
+
+def main(argv, scanner):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("file", help="the skipped file, as the scan reports it")
+    parser.add_argument("--tree", required=True, type=pathlib.Path, help="the library's folder in a clone at the scanned commit")
+    parser.add_argument("--as-text", action="store_true", help="scan the pieces as .txt, for JavaScript or TypeScript")
+    arguments = parser.parse_args(argv)
+    reading = read(piece_name(arguments.file, arguments.as_text), vetting.file_text(arguments.tree, arguments.file), scanner)
+    for finding in reading.new_findings:
+        print(f"new finding: {finding.severity} {arguments.file}:{finding.line} {finding.rule}: {finding.evidence}")
+    for line in reading.unread_lines:
+        print(f"unread {arguments.file}:{line.number}: {line.text}")
+    print(f"READ {arguments.file}: {len(reading.new_findings)} new findings, {len(reading.unread_lines)} unread lines")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], SkillSpectorPieces(shutil.which("skillspector") or str(vetting.USER_LEVEL_INSTALL))))
