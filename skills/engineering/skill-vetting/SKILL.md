@@ -15,16 +15,16 @@ The provenance checks are `provenance.py` and the scan is `vetting.py`. Triage r
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
-- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` runs `skillspector` from the `PATH`, or else `~/.local/bin/skillspector`.
-- uv ([source](https://github.com/astral-sh/uv)): installs SkillSpector with a Python 3.13 that uv manages, so no system Python is needed.
+- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` and `read_in_pieces.py` run it from this skill's own environment, `.venv/bin/skillspector` beside this file.
+- uv ([source](https://github.com/astral-sh/uv)): builds that environment with a Python 3.13 that uv manages, so no system Python is needed.
 
-SkillSpector is pinned in `requirements.txt` beside this file: SkillSpector itself at the release commit its own provenance check approved, and every dependency at an exact version. It needs Python 3.12 or 3.13. Install it with SkillSpector's documented uv route, as a user-level tool, never into the repo being worked on:
+SkillSpector is locked in `requirements.txt` beside this file: SkillSpector itself at the release commit its own provenance check approved, and every dependency at an exact version. It needs Python 3.12 or 3.13. Vetting runs in the skills library that holds this skill, so the environment lives there, gitignored, never in a user-level tool folder or the repo being vetted. From that library's root:
 
 ```bash
-uv tool install --managed-python --python 3.13 --constraints <this skill's folder>/requirements.txt 'skillspector @ git+https://github.com/NVIDIA/SkillSpector.git@507556b02a3025923859f9e6bc3b539d46ef8c4e'
+scripts/install-scanner.sh
 ```
 
-`--managed-python` keeps uv from picking up another Python 3.13 already on the machine, and `--constraints` holds every dependency to its pin. Check it with `skillspector --version`.
+It makes `.venv` beside this file afresh with `uv venv --managed-python --python 3.13`, which keeps uv from picking up another Python 3.13 already on the machine, then installs exactly `requirements.txt` with `uv pip sync --strict`. Check it with `<this skill's folder>/.venv/bin/skillspector --version`.
 
 It installs from git, never from PyPI: the `skillspector` name on PyPI has carried malicious releases ([MAL-2026-6561](https://osv.dev/vulnerability/MAL-2026-6561)).
 
@@ -136,6 +136,6 @@ A library the user maintains is not installed from a release, so its provenance 
 - **Repo**: push the branch, then run `provenance.py check OWNER/NAME COMMIT --maintainer OWNER`. The repo check passes with the user as the maintainer. The ancestry check fails for a commit on a branch other than the default branch, and that is expected here.
 - **Local against remote**: export the pushed commit with `git archive COMMIT | tar -x -C EXPORT`, then `provenance.py compare OWNER/NAME COMMIT EXPORT` reports no difference.
 - **The libraries it vetted**: rerun `vetting.py` for each entry in `libraries` in `triage-records.json`, at its commit and folder. Each ends `VETTED`.
-- **Its own text**: delete `triage-records.json` from the export, since it holds the other libraries' flagged lines and the step above covers them, then run `skillspector scan EXPORT --no-llm --format json`. Judge each finding and skipped file as [`TRIAGE.md`](TRIAGE.md) step 1 describes, and leave the dependency findings to the package check.
+- **Its own text**: delete `triage-records.json` from the export, since it holds the other libraries' flagged lines and the step above covers them, then run `<this skill's folder>/.venv/bin/skillspector scan EXPORT --no-llm --format json`. Judge each finding and skipped file as [`TRIAGE.md`](TRIAGE.md) step 1 describes, and leave the dependency findings to the package check.
 
 Done when the compare matches, every listed library ends `VETTED`, and every finding in the library's own text has a verdict.
