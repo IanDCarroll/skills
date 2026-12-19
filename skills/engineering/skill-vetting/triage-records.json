@@ -237,6 +237,60 @@
       "finding": "\"typescript\": \"latest\"",
       "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "SC2",
+      "file": "skills/make-bot-ui/SKILL.md",
+      "finding": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
+      "verdict": "accepted",
+      "reason": "hygiene, not a security issue: Tailscale's installer guards against truncation and installs signed packages; see the reference research"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "TM2",
+      "file": "skills/make-bot-ui/SKILL.md",
+      "finding": "| sudo ",
+      "verdict": "accepted",
+      "reason": "hygiene, not a security issue: Tailscale's installer guards against truncation and installs signed packages; see the reference research"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "SC4",
+      "file": "package-lock.json",
+      "finding": "cross-spawn==7.0.6",
+      "verdict": "accepted",
+      "reason": "dev-only release tooling; not reachable (Windows-only, collaborator-only input, or unused path); see the reference research"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "SC4",
+      "file": "package-lock.json",
+      "finding": "js-yaml==4.2.0",
+      "verdict": "accepted",
+      "reason": "dev-only release tooling; not reachable (Windows-only, collaborator-only input, or unused path); see the reference research"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "SC4",
+      "file": "package-lock.json",
+      "finding": "js-yaml==3.14.2",
+      "verdict": "accepted",
+      "reason": "dev-only release tooling; not reachable (Windows-only, collaborator-only input, or unused path); see the reference research"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "rule": "SC4",
+      "file": "package-lock.json",
+      "finding": "semver==7.8.4",
+      "verdict": "accepted",
+      "reason": "dev-only release tooling; not reachable (Windows-only, collaborator-only input, or unused path); see the reference research"
     }
   ],
   "reviewed_skips": [
