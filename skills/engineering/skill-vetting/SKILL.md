@@ -80,19 +80,19 @@ SkillSpector's dependency rules are reported under their own heading for that pa
 ### 7. Scan the approved commit
 
 ```bash
-python3 <this skill's folder>/vetting.py OWNER/NAME COMMIT --maintainer MAINTAINER [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]
+python3 <this skill's folder>/vetting.py OWNER/NAME COMMIT --maintainer MAINTAINER [--folder FOLDER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]
 ```
 
 It takes the same arguments as the provenance check and runs that check first. When provenance fails, it ends `STOPPED` and scans nothing. Both commits must be full commit hashes: a branch or tag can move between the check and the install.
 
-The scan sees exactly the commit that gets installed, checked out from a fresh clone into a plain folder. That is `COMMIT`, or the marketplace's commit when `--marketplace-commit` is given, since the marketplace installs its own choice.
+The scan sees exactly the commit that gets installed, checked out from a fresh clone into a plain folder. That is `COMMIT`, or the marketplace's commit when `--marketplace-commit` is given, since the marketplace installs its own choice. Pass `--folder` when the library is one folder of a larger repo, so only that folder is scanned.
 
 The scan is static (`--no-llm`): no file contents leave the machine. SkillSpector still sends the names and versions of declared dependencies to OSV.dev to look up known vulnerabilities.
 
-It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. The dependency findings follow under their own heading. Its last line is one of:
+It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. Then it names each skipped file with SkillSpector's reason for skipping it, such as `static_parse_limit` (its bounded parser could not fully resolve an expression) or `not_regular_file` (a symlink). The dependency findings follow under their own heading. Its last line is one of:
 
-- `VETTED OWNER/NAME COMMIT`, exit 0: no skill finding is beyond the reference baseline, coverage is complete and the baseline is reviewed.
-- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's review of every finding. The reasons name the count of skill findings beyond the baseline, partial coverage, or an unreviewed baseline.
+- `VETTED OWNER/NAME COMMIT`, exit 0: no skill finding is beyond the reference baseline, every skipped file is of a kind the reference scans also skip, and the baseline is reviewed.
+- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's review of every finding. The reasons name the count of skill findings beyond the baseline, each kind of skipped file the reference scans do not skip, partial coverage that names no skipped file, or an unreviewed baseline.
 - `STOPPED: ...`, exit 1: provenance failed or SkillSpector could not finish the scan.
 
 SkillSpector's own recommendation is reported but does not decide the verdict, because it counts the dependency findings too.
@@ -101,9 +101,11 @@ Judge each finding by what the flagged line does, and lean on scripts, hooks and
 
 ### The reference baseline
 
-A well-kept library still has findings: most land on prose in Markdown. So the verdict compares the library with libraries the user trusts. `reference-baseline.json` beside this file lists every skill finding the reference libraries carry, as a pair of SkillSpector's rule and the **surface** it landed on (`instructions`, `docs`, `comments`, `code`, `tests` or `config`, SkillSpector's own label), with the commits it was built from.
+A well-kept library still has findings: most land on prose in Markdown. So the verdict compares the library with libraries the user trusts. `reference-baseline.json` beside this file lists every skill finding the reference libraries carry, as a pair of SkillSpector's rule and the **surface** it landed on (`instructions`, `docs`, `comments`, `code`, `tests` or `config`, SkillSpector's own label), with the commits it was built from. It also lists the **skip kinds**: SkillSpector's reason for each file the reference scans skipped (its `reason_code`, from `ledger_exceptions` and `scope_exclusions` under `analysis_completeness`).
 
 A finding is within the baseline when its rule and surface match a pair in it, or when the user recorded it as a false positive for that library in triage (step 9). A pair never counts file and line, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
+
+Coverage is judged the same way. A partial scan passes coverage when every file it skipped is of a kind the reference scans also skip, since the libraries the user trusts carry the same gap. A skip of any other kind holds the run, even in a scan SkillSpector calls complete.
 
 The references pass only once the user has reviewed their findings. Until then the file says `"reviewed": false`, and every run against it ends `HELD` and says the baseline is unreviewed. Only the user sets it to `true`.
 

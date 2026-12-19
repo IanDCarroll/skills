@@ -23,10 +23,10 @@ Done when every lead has a verdict, real or false positive, with the file and li
 Show the user each false positive with its reason. On their yes, record it so it stops holding that library:
 
 ```bash
-python3 <this skill's folder>/false_positive.py OWNER/NAME RULE FILE 'FINDING' --reason 'WHY'
+python3 <this skill's folder>/false_positive.py OWNER/NAME RULE FILE 'FINDING' --reason 'WHY' [--folder FOLDER]
 ```
 
-`FILE` and `FINDING` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING`). The record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. A rebuilt baseline keeps the records.
+`FILE` and `FINDING` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING`). The record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo. A rebuilt baseline keeps the records.
 
 Done when every false positive the user agreed to is recorded.
 
