@@ -50,7 +50,7 @@ def unrecorded_findings(findings, records, repo, folder=None, library_skills=fro
     and a new line carrying the same command holds; the library is its repo and the folder it lives in, so a record cannot match
     the same path in another folder. A reviewed category passes its rule in every library."""
     recorded = {(match["rule"], match["file"], match["line"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
-    allowed = {entry["rule"] for entry in records["categories"] if "rule" in entry}
+    allowed = {entry["rule"] for entry in records["categories"]}
     return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["flagged_line"]) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
 
 
@@ -62,10 +62,9 @@ def skipped_files(report):
 
 def unrecorded_skips(skips, records, repo, folder=None):
     """A recorded skip is matched by library, file, SkillSpector's reason and, when the parser reported one, the text of its span,
-    so new text in a skipped file holds; a reviewed category passes its kind in every library."""
+    so new text in a skipped file holds; no category passes a whole kind of skip."""
     recorded = {(match["file"], match["reason_code"], match.get("span")) for match in records["reviewed_skips"] if (match["repo"], match["folder"]) == (repo, folder)}
-    allowed = {entry["skip_kind"] for entry in records["categories"] if "skip_kind" in entry}
-    return [skip for skip in skips if skip["reason_code"] not in allowed and (skip["path"], skip["reason_code"], skip.get("span")) not in recorded]
+    return [skip for skip in skips if (skip["path"], skip["reason_code"], skip.get("span")) not in recorded]
 
 
 def span_offsets(skip):

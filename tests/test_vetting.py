@@ -234,9 +234,8 @@ class NamedSkillInLibrary(unittest.TestCase):
         self.assertEqual(len(unrecorded), 1)
 
 
-def category(rule=None, skip_kind=None):
-    named = {"rule": rule} if rule else {"skip_kind": skip_kind}
-    return named | {"reason": "can never be an issue", "reviewed_by": "the user"}
+def category(rule):
+    return {"rule": rule, "reason": "can never be an issue", "reviewed_by": "the user"}
 
 def reviewed_skip(repo, file, reason_code, folder=None, span=None):
     record = {"repo": repo, "folder": folder, "file": file, "reason_code": reason_code, "reason": "a plain image"}
@@ -286,12 +285,12 @@ class UnrecordedSkips(unittest.TestCase):
 
         self.assertEqual([skip["span"] for skip in unrecorded], ["spawn(other)"])
 
-    def test_a_skip_of_a_reviewed_kind_category_is_recorded_in_any_library(self):
+    def test_a_skip_passes_only_on_a_record_of_its_file_not_on_a_category_of_its_kind(self):
         skips = [skip("scripts/run.ts", "static_parse_limit")]
 
-        unrecorded = vetting.unrecorded_skips(skips, records(categories=[category(skip_kind="static_parse_limit")]), "example/skills")
+        unrecorded = vetting.unrecorded_skips(skips, records(categories=[{"skip_kind": "static_parse_limit", "reason": "can never be an issue", "reviewed_by": "the user"}]), "example/skills")
 
-        self.assertEqual(unrecorded, [])
+        self.assertEqual(len(unrecorded), 1)
 
 class RecordingScanner:
     """Stands in for SkillSpector: records what each scan saw and returns a set report."""
