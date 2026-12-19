@@ -1,6 +1,6 @@
 ---
 name: coding-standards
-description: A default set of coding standards, and a CODING_STANDARDS.md drafted from them for a repo that has none. Use when writing, testing, reviewing or documenting code, or when a repo has no coding standards.
+description: A default set of coding standards, drafted into a repo that has none and compared with a repo's own. Use when writing, testing, reviewing or documenting code, or when a repo's coding standards are missing or differ from the defaults.
 metadata:
   status: draft
 ---
