@@ -631,6 +631,23 @@ class TriagedLibraries(unittest.TestCase):
 
         self.assertEqual(libraries, [library("example/skills", self.release), library("other/skills", "1" * 40)])
 
+    def test_a_vetted_folder_is_added_beside_another_folder_of_its_repo(self):
+        libraries = self.libraries_after([library("example/skills", "0" * 40)], "--folder", "library")
+
+        self.assertEqual(libraries, [library("example/skills", "0" * 40), library("example/skills", self.release, "library")])
+
+    def test_a_held_run_leaves_the_libraries_unchanged(self):
+        held = RecordingScanner(1, report(issue("TM1", "HIGH", "SKILL.md", 1, "release", "code"), recommendation="CAUTION"))
+
+        libraries = self.libraries_after([library("example/skills", "0" * 40)], scanner=held)
+
+        self.assertEqual(libraries, [library("example/skills", "0" * 40)])
+
+    def test_a_stopped_run_leaves_the_libraries_unchanged(self):
+        libraries = self.libraries_after([library("example/skills", "0" * 40)], "--maintainer", "someone-else")
+
+        self.assertEqual(libraries, [library("example/skills", "0" * 40)])
+
 
 if __name__ == "__main__":
     unittest.main()
