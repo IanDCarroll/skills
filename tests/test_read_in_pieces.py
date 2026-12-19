@@ -79,6 +79,36 @@ class CuttingLoop(unittest.TestCase):
         self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(2, "<<x")])
 
 
+LOOKAHEAD = 40
+
+
+def lookahead_parser(name, text):
+    """Fails closed on a quoted removal verb followed by more than its lookahead of text, as SkillSpector does (NVIDIA/SkillSpector#1499),
+    and on a hidden directive at any length; a scan that fails closed reports no findings."""
+    verb = text.find('"omit"')
+    obfuscated = "HIDDEN" in text or (verb != -1 and len(text) - verb > LOOKAHEAD)
+    scan = bounded_parser(name, text)
+    return scan._replace(findings=[] if obfuscated else scan.findings, obfuscated=obfuscated)
+
+
+def code(lines, first='"omit"'):
+    return "\n".join([first] + ["x = 1"] * (lines - 1)) + "\n"
+
+
+class HalvingLoop(unittest.TestCase):
+    def test_a_piece_reporting_obfuscated_instruction_text_is_read_in_halves_at_a_line_boundary(self):
+        scanned = []
+
+        read_in_pieces.read("run.ts", code(10), lambda name, text: scanned.append(text) or lookahead_parser(name, text))
+
+        self.assertEqual(scanned[1:], [code(5), "x = 1\n" * 5])
+
+    def test_the_halves_that_read_without_obfuscated_instruction_text_are_reported_by_whole_file_lines(self):
+        reading = read_in_pieces.read("run.ts", code(10), lookahead_parser)
+
+        self.assertEqual(reading.halves, [read_in_pieces.LineRange(1, 5), read_in_pieces.LineRange(6, 10)])
+
+
 class PieceName(unittest.TestCase):
     def test_a_piece_keeps_the_file_s_own_name(self):
         name = read_in_pieces.piece_name("skills/a/SKILL.md", as_text=False)

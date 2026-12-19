@@ -31,9 +31,15 @@ class UnreadLine(NamedTuple):
     text: str
 
 
+class LineRange(NamedTuple):
+    first: int
+    last: int
+
+
 class Reading(NamedTuple):
     new_findings: list
     unread_lines: list
+    halves: list = []
 
 
 def line_number(text, offset):
@@ -51,26 +57,40 @@ def between_cuts(start, end, limits):
     return list(zip(cuts, cuts[1:]))
 
 
+def in_halves(text, start, end):
+    """A piece split at the start of its middle line."""
+    line_starts = [offset + 1 for offset in range(start, end - 1) if text[offset] == "\n"]
+    middle = line_starts[len(line_starts) // 2]
+    return [(start, middle), (middle, end)]
+
+
 def read(name, text, scanner):
-    """Each piece is cut at its parse limits until every piece reads completely; a limit at a piece's first character sets its line aside."""
+    """Each piece is cut at its parse limits until every piece reads completely; a limit at a piece's first character sets its line aside.
+    A piece that fails closed on obfuscated instruction text is read in halves instead, since that skip names no place to cut."""
     whole = scanner(name, text)
     lines = text.split("\n")
-    pieces = [(0, len(text), whole)]
+    pieces = [(0, len(text), whole, False)]
     findings = {}
     unread = set()
+    halves = set()
     while pieces:
-        start, end, scan = pieces.pop()
+        start, end, scan, halved = pieces.pop()
         first_line = line_number(text, start)
         findings |= {(finding.rule, finding.line + first_line - 1): finding._replace(line=finding.line + first_line - 1) for finding in scan.findings}
+        if halved and not scan.obfuscated:
+            halves.add(LineRange(first_line, line_number(text, end - 1)))
+        if scan.obfuscated:
+            pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end]), True) for piece_start, piece_end in in_halves(text, start, end)]
+            continue
         if 0 in scan.parse_limits:
             unread.add(UnreadLine(first_line, lines[first_line - 1]))
             following = after_line(text, start, end)
         else:
             following = between_cuts(start, end, scan.parse_limits) if scan.parse_limits else []
-        pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end])) for piece_start, piece_end in following]
+        pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end]), False) for piece_start, piece_end in following]
     known = {(finding.rule, finding.line) for finding in whole.findings}
     new = [finding for key, finding in findings.items() if key not in known]
-    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread))
+    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves))
 
 
 def piece_name(path, as_text):
