@@ -177,8 +177,11 @@ def parse(argv):
 def main(argv, host):
     arguments = parse(argv)
     if arguments.command == "releases":
-        for tag in newer_release_tags(arguments.commit, host.tags(arguments.repo)):
+        newer = newer_release_tags(arguments.commit, host.tags(arguments.repo))
+        for tag in newer:
             print(f"NEWER RELEASE {arguments.repo} {arguments.commit}: {tag}")
+        if not newer:
+            print(f"NO NEWER RELEASE {arguments.repo} {arguments.commit}")
         return 0
     with tempfile.TemporaryDirectory() as workdir:
         if arguments.command == "compare":
