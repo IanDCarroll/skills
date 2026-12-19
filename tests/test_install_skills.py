@@ -30,10 +30,15 @@ def install_skills(*arguments):
 
 
 class InstallSkills(unittest.TestCase):
-    def test_a_commit_adds_the_library_at_that_commit_to_every_agent(self):
+    def test_a_commit_adds_the_engineering_bucket_at_that_commit_for_claude_code_and_universal(self):
         result = install_skills(COMMIT)
 
-        self.assertIn(f"npx --no-install skills add mattpocock/skills@{COMMIT} --skill * --agent * --yes", result.stdout)
+        self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/engineering#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
+
+    def test_a_commit_adds_the_productivity_bucket_at_that_commit_for_claude_code_and_universal(self):
+        result = install_skills(COMMIT)
+
+        self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/productivity#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
 
     def test_the_skills_cli_runs_with_telemetry_off(self):
         result = install_skills(COMMIT)
@@ -50,10 +55,10 @@ class InstallSkills(unittest.TestCase):
 
         self.assertEqual(result.stdout.splitlines()[0], "npm ci --ignore-scripts --no-fund")
 
-    def test_no_commit_restores_every_agent_from_the_lock_without_changing_it(self):
+    def test_no_commit_restores_claude_code_and_universal_from_the_lock_without_changing_it(self):
         result = install_skills()
 
-        self.assertIn("npx --no-install skills install --frozen-lockfile --agent *", result.stdout)
+        self.assertIn("npx --no-install skills install --frozen-lockfile --agent claude-code universal", result.stdout)
 
     def test_the_restore_runs_with_telemetry_off(self):
         result = install_skills()
