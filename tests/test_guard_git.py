@@ -100,6 +100,11 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_the_block_message_says_the_user_force_pushes_themselves(self):
+        result = run_guard("git push --force origin feature")
+
+        self.assertRegex(result.stderr, r"(?i)force-push.*user.*themselves")
+
 
 if __name__ == "__main__":
     unittest.main()

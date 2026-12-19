@@ -56,7 +56,7 @@ def flags_before_value(cluster):
 
 def force_pushes(git):
     if git.subcommand == "push" and "--force" in git.arguments:
-        return "Blocked: force-pushing is for the user to do themselves."
+        return "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
     return None
 
 
