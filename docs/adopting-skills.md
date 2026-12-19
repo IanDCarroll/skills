@@ -67,8 +67,7 @@ Declare this repo's SessionStart check in the adopting repo's `.claude/settings.
 At each session start it:
 
 - restores skills the lock records but the repo lacks, as the restore above does, for a fresh worktree or cloud session;
-- warns, naming each one, about skills that differ from the lock or that the lock does not record;
-- warns about any personal skill in `~/.claude/skills`, since it would shadow the project skill of the same name.
+- warns, naming each one, about skills that differ from the lock or that the lock does not record.
 
 Each warning says how to fix it. The check never blocks a session. It runs the CLI from this repo's clone, so the clone, with step 1's `npm ci` done, must be on the machine the session runs on.
 
