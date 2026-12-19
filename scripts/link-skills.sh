@@ -43,7 +43,7 @@ for DEST in "${DESTS[@]}"; do
     target="$DEST/$name"
 
     if [ -e "$target" ] && [ ! -L "$target" ]; then
-      rm -rf "$target"
+      continue
     fi
 
     ln -sfn "$src" "$target"
