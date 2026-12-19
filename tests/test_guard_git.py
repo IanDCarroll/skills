@@ -118,6 +118,13 @@ class GuardGit(GuardTestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class GuardHooksPath(GuardTestCase):
+    def test_a_command_that_points_hooks_away_for_one_run_is_blocked(self):
+        result = self.run_guard('git -c core.hooksPath=/dev/null commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+
 class GuardForcePush(GuardTestCase):
     def test_an_ordinary_push_is_allowed(self):
         result = self.run_guard("git push origin feature")

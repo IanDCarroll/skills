@@ -26,6 +26,7 @@ class GitCommand:
     subcommand: str
     arguments: list
     directory: str
+    configuration: list
 
 
 def read_git(directory, *arguments):
@@ -68,6 +69,12 @@ def flags_before_value(cluster, flags_with_values):
 
 def ends_with_flag_that_takes_value(argument, flags_with_values):
     return flags_before_value(argument[1:], flags_with_values) == argument[1:] and argument[-1] in flags_with_values
+
+
+def points_hooks_away(git):
+    if any(setting.split("=")[0].lower() == "core.hookspath" for setting in git.configuration):
+        return SKIPS_HOOKS_MESSAGE
+    return None
 
 
 def force_pushes(git):
@@ -124,7 +131,7 @@ def branches_changed(git, current_branch):
     return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
 
-RULES = [skips_hooks, force_pushes, changes_main]
+RULES = [skips_hooks, points_hooks_away, force_pushes, changes_main]
 
 
 def git_commands(command_line, directory):
@@ -145,14 +152,17 @@ def git_command_in(tokens, directory):
     if not positions:
         return
     rest = tokens[positions[0] + 1:]
+    configuration = []
     while rest and rest[0].startswith("-"):
         option = rest.pop(0)
         if option in GLOBAL_OPTIONS_WITH_VALUES and rest:
             value = rest.pop(0)
             if option == "-C":
                 directory = os.path.join(directory, value)
+            if option == "-c":
+                configuration.append(value)
     if rest:
-        yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory)
+        yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration)
 
 
 def main():
