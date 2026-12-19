@@ -14,6 +14,14 @@ Third-party skills libraries install through the `skills` CLI, pinned to an exac
 
 The plugin's hooks are declared in `hooks/hooks.json`. `hooks/guard-git.py` blocks git commands that break git-workflow's mechanical rules: each rule is one function in its `RULES` list, tested in `tests/test_guard_git.py`.
 
+## Where skills are installed
+
+- **Per project only, for every library**: third-party libraries and this repo's own skills install at project scope into the repo that uses them, from this repo, through the pinned `skills` CLI. No personal plugins and no personal skill folders: a personal copy in `~/.claude/skills` outranks a project copy of the same name and would silently shadow the locked one.
+- **Two agents only**: a project install targets `claude-code` and `universal`, so it writes only `.claude/skills` and `.agents/skills`. Both folders are gitignored whole, and only `skills-lock.json` is committed. Another repo adopts the install as `docs/adopting-skills.md` says.
+- **Ready buckets only**: install only the buckets a library publishes as ready (for Matt Pocock's, `engineering` and `productivity`), not in-progress, misc or deprecated ones.
+- **Personal context is held separately**: memories, personal instructions and anything that names a person, their clients or their business stay out of every skill library, so the libraries stay generic.
+- **The direction we follow**: project scope for anything a repo depends on, a committed lock file, pinned commits, and updates reviewed as a lock diff after vetting. This follows current community guidance, which is a direction, not a settled standard.
+
 ## Generic by design
 
 Skills, tools and docs here are used across clients, so they never name a client, its people, hosts, repos, tickets or data. Name a source by its role (issue tracker, CI/build server, code host, deploy tool, chat, wiki), never by product: not "Jira", "Jenkins" or "GitHub Actions". This repo's own tracking may name GitHub, because that is where this repo lives. The open-source dev-waymark repo may be named.
