@@ -49,10 +49,14 @@ def issue(rule, severity, file, line, finding, surface="instructions"):
     return {"id": rule, "severity": severity, "location": {"file": file, "start_line": line}, "finding": finding, "surface": surface}
 
 
-def report(*issues, recommendation="SAFE", complete=True, model_requested=False):
+def skip(path, reason_code, message="Relevant parser input not fully checked."):
+    return {"outcome": "partial", "reason_code": reason_code, "message": message, "path": path}
+
+
+def report(*issues, recommendation="SAFE", complete=True, model_requested=False, skipped=(), excluded=()):
     return {
         "execution_successful": True,
-        "analysis_completeness": {"is_complete": complete, "status": "complete" if complete else "partial"},
+        "analysis_completeness": {"is_complete": complete, "status": "complete" if complete else "partial", "ledger_exceptions": list(skipped), "scope_exclusions": list(excluded)},
         "risk_assessment": {"score": 0, "recommendation": recommendation, "max_issue_severity": "NONE"},
         "issues": list(issues),
         "metadata": {"llm_requested": model_requested},
@@ -241,6 +245,20 @@ class VetCommand(unittest.TestCase):
         _, output = self.run_command(scanner, "example/skills")
 
         self.assertIn("partial", output.splitlines()[-1])
+
+    def test_each_skipped_file_is_named_with_its_reason(self):
+        scanner = RecordingScanner(0, report(complete=False, skipped=[skip("scripts/run.ts", "static_parse_limit")]))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        self.assertIn("scripts/run.ts: static_parse_limit", output)
+
+    def test_a_file_outside_the_scan_s_scope_is_named_with_its_reason(self):
+        scanner = RecordingScanner(0, report(excluded=[skip("AGENTS.md", "not_regular_file", "Inventoried path is no longer a regular file.")]))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        self.assertIn("AGENTS.md: not_regular_file", output)
 
     def test_a_scan_skillspector_could_not_finish_is_stopped(self):
         status, output = self.run_command(RecordingScanner(2, {}), "example/skills")

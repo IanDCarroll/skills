@@ -44,6 +44,16 @@ def beyond_baseline(findings, baseline, repo):
     return [issue for issue in findings if (issue["id"], issue["surface"]) not in known and (issue["id"], issue["location"]["file"], issue["finding"]) not in dismissed]
 
 
+def skipped_files(report):
+    """SkillSpector's own record of each file it could not fully inspect or left out of its scope, with its reason."""
+    completeness = report["analysis_completeness"]
+    return completeness["ledger_exceptions"] + completeness["scope_exclusions"]
+
+
+def skip_lines(skips):
+    return [f"{skip['path']}: {skip['reason_code']}, {skip['message']}" for skip in skips]
+
+
 def finding_lines(findings):
     return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in findings]
 
@@ -104,6 +114,11 @@ def report_scan(name, scan):
         print(f"  {line}")
     risk, completeness = scan.report["risk_assessment"], scan.report["analysis_completeness"]
     print(f"  {len(skill)} skill findings; {risk['recommendation']}, score {risk['score']}, highest {risk['max_issue_severity']}; {completeness['status']} coverage; model stage {'on' if scan.report['metadata']['llm_requested'] else 'off'}")
+    skips = skipped_files(scan.report)
+    if skips:
+        print(f"{name}, {len(skips)} skipped files:")
+        for line in skip_lines(skips):
+            print(f"  {line}")
     if dependency:
         print(f"{name}, dependency findings for the separate package check:")
         for line in finding_lines(dependency):
