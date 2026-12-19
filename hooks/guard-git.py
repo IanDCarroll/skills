@@ -23,7 +23,7 @@ CONFIG_READ_OPTIONS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "
 SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
 FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
 TRUNK_BASED_OPT_IN_MESSAGE = "Blocked: trunk-based work is the user's to turn on. Ask them to run `git config claude.trunkBased true` themselves."
-MAIN_BRANCH_MESSAGE = "Blocked: {branch} takes no direct commits or pushes in this clone. Work on a branch, or, if the repo is trunk-based, ask the user to opt in with `git config claude.trunkBased true`."
+MAIN_BRANCH_MESSAGE = "Blocked: {branch} takes no direct commits, merges, rebases or pushes in this clone. Work on a branch, or, if the repo is trunk-based, ask the user to opt in with `git config claude.trunkBased true`."
 
 
 @dataclasses.dataclass
