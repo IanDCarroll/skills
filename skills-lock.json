@@ -136,6 +136,14 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "skill-inspector": {
+      "commit": "507556b02a3025923859f9e6bc3b539d46ef8c4e",
+      "computedHash": "b5844a80f192bb228fc4bad40e0a01c28a1e7fe66fa6a2be064ca7c47e14dd94",
+      "ref": "507556b02a3025923859f9e6bc3b539d46ef8c4e",
+      "skillPath": "skills/skill-inspector/SKILL.md",
+      "source": "NVIDIA/SkillSpector",
+      "sourceType": "github"
+    },
     "tdd": {
       "commit": "d1478fcb140db0b93c0c8df17bcfd311844749d0",
       "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
