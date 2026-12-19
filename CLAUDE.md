@@ -20,7 +20,7 @@ This repo's own SessionStart hooks are declared in `.claude/settings.json`, and 
 
 - **Per project only, for every library**: third-party libraries and this repo's own skills install at project scope into the repo that uses them, from this repo, through the pinned `skills` CLI. No personal plugins and no personal skill folders: a personal copy in `~/.claude/skills` outranks a project copy of the same name and would silently shadow the locked one.
 - **Two agents only**: a project install targets `claude-code` and `universal`, so it writes only `.claude/skills` and `.agents/skills`. Both folders are gitignored whole, and only `skills-lock.json` is committed. Another repo adopts the install as `docs/adopting-skills.md` says.
-- **Ready buckets only**: install only the buckets a library publishes as ready (for Matt Pocock's, `engineering` and `productivity`), not in-progress, misc or deprecated ones.
+- **Published skills only**: install only the skills a library publishes as ready, not in-progress, misc or deprecated ones. For Matt Pocock's, that is the `skills` array of `.claude-plugin/plugin.json` at the locked commit, which `scripts/install-skills.sh` reads; for SkillSpector, its `skills` folder.
 - **Personal context is held separately**: memories, personal instructions and anything that names a person, their clients or their business stay out of every skill library, so the libraries stay generic.
 - **The direction we follow**: project scope for anything a repo depends on, a committed lock file, pinned commits, and updates reviewed as a lock diff after vetting. This follows current community guidance, which is a direction, not a settled standard.
 

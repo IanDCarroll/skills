@@ -10,17 +10,19 @@ Any repo can install Matt Pocock's skills at project scope the way this repo doe
    npm ci --ignore-scripts --no-fund
    ```
 
-2. From the root of the repo that adopts the skills, run that CLI once per ready bucket, at the commit this repo's `skills-lock.json` records:
+2. From the root of the repo that adopts the skills, run that CLI once per skill that Matt Pocock's `.claude-plugin/plugin.json` publishes, at the commit this repo's `skills-lock.json` records:
 
    ```bash
    SKILLS=/path/to/this/repo/node_modules/.bin/skills
    COMMIT=<the 40-character commit from this repo's skills-lock.json>
-   for bucket in engineering productivity; do
-     DO_NOT_TRACK=1 "$SKILLS" add "mattpocock/skills/skills/$bucket#$COMMIT" --skill '*' --agent claude-code universal --yes
+   PUBLISHED=$(curl -fsSL "https://raw.githubusercontent.com/mattpocock/skills/$COMMIT/.claude-plugin/plugin.json" \
+     | python3 -c 'import json, sys; sys.stdout.writelines(path.removeprefix("./") + "\n" for path in json.load(sys.stdin)["skills"])')
+   for skill in $PUBLISHED; do
+     DO_NOT_TRACK=1 "$SKILLS" add "mattpocock/skills/$skill#$COMMIT" --skill '*' --agent claude-code universal --yes
    done
    ```
 
-   The path after the repo name selects a bucket, so only `engineering` and `productivity` install, never the in-progress, misc or deprecated ones. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
+   The path after the repo name selects one skill folder, and `plugin.json`'s `skills` array at that commit lists the skills he publishes, so exactly those install, never the in-progress, misc or deprecated ones. `scripts/install-skills.sh` reads the same list. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
 
    SkillSpector's skills install the same way, from its one ready folder at the commit this repo's lock records for `NVIDIA/SkillSpector`:
 
