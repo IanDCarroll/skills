@@ -40,7 +40,7 @@ def unrecorded_findings(findings, records, repo, folder=None):
     """A recorded finding is matched by library, rule, file and evidence, so it survives a moved line;
     the library is its repo and the folder it lives in, so a record cannot match the same path in another folder.
     A reviewed category passes its rule in every library."""
-    recorded = {(match["rule"], match["file"], match["finding"]) for match in records["false_positives"] if (match["repo"], match["folder"]) == (repo, folder)}
+    recorded = {(match["rule"], match["file"], match["finding"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
     allowed = {entry["rule"] for entry in records["categories"] if "rule" in entry}
     return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["finding"]) not in recorded]
 

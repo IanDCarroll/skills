@@ -11,7 +11,7 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py` and the scan is `vetting.py`. Triage records a false positive with `false_positive.py` and a reviewed skipped file with `skipped_file.py`, in `triage-records.json`. All are beside this file. They need Python 3 and four outside tools:
+The provenance checks are `provenance.py` and the scan is `vetting.py`. Triage records a reviewed finding with `reviewed_finding.py` and a reviewed skipped file with `reviewed_skip.py`, in `triage-records.json`. All are beside this file. They need Python 3 and four outside tools:
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
@@ -103,7 +103,7 @@ Judge each finding by what the flagged line does, and lean on scripts, hooks and
 
 A well-kept library still has findings: most land on prose in Markdown. So every finding and every skipped file holds the run until the user has triaged it, and `triage-records.json` beside this file keeps what they decided, per library. A library is its repo and the folder it lives in, so a record never matches the same path in another folder of the repo. The file holds:
 
-- **`false_positives`**: each finding the user judged a false positive, by library, SkillSpector's rule, file and flagged text, with the reason. It never names the line, so it survives a moved line, and it holds again when the flagged text changes.
+- **`reviewed_findings`**: each finding the user reviewed, by library, SkillSpector's rule, file and flagged text, with its `verdict` and the reason: `false_positive`, or `accepted` for a real finding the user chose to live with. Dependency findings are recorded here too, for the package check, though they never count toward the verdict. It never names the line, so it survives a moved line, and it holds again when the flagged text changes.
 - **`reviewed_skips`**: each skipped file the user reviewed, by library, file and SkillSpector's reason for skipping it (its `reason_code`, from `ledger_exceptions` and `scope_exclusions` under `analysis_completeness`), with the reason it is safe unscanned.
 - **`categories`**: a rule (`"rule"`) or a skip kind (`"skip_kind"`) that passes in every library. It is only for a category determined never to be an issue, and each entry carries its reason and who reviewed it (`reviewed_by`). Only the user adds one. It starts empty.
 - **`libraries`**: the libraries the user has triaged, with the commit each was triaged at.
@@ -122,6 +122,6 @@ Done when the user has answered, and on a yes, the second scan's findings are re
 
 ### 9. Triage the findings the user pursues
 
-When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding and skipped file, record the false positives and safe skipped files, link any existing upstream report, and draft the rest for the user's yes.
+When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding and skipped file, record the false positives, accepted findings and safe skipped files, link any existing upstream report, and draft the rest for the user's yes.
 
 Done when every finding the user pursued has a verdict and its outcome.

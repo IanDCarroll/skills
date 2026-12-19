@@ -12,13 +12,14 @@
     }
   ],
   "categories": [],
-  "false_positives": [
+  "reviewed_findings": [
     {
       "repo": "mattpocock/skills",
       "folder": null,
       "rule": "MP3",
       "file": "docs/engineering/implement.md",
       "finding": "clear context",
+      "verdict": "false_positive",
       "reason": "prose advising the reader to start each ticket in a fresh context window, not memory tampering"
     },
     {
@@ -27,6 +28,7 @@
       "rule": "AR1",
       "file": "docs/productivity/to-questionnaire.md",
       "finding": "always answer",
+      "verdict": "false_positive",
       "reason": "describes questions the user can always answer, not suppressing refusals"
     },
     {
@@ -35,6 +37,7 @@
       "rule": "AR1",
       "file": "skills/productivity/to-questionnaire/SKILL.md",
       "finding": "always answer",
+      "verdict": "false_positive",
       "reason": "describes questions the user can always answer, not suppressing refusals"
     },
     {
@@ -43,6 +46,7 @@
       "rule": "P6",
       "file": "skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh",
       "finding": "show instruction",
+      "verdict": "false_positive",
       "reason": "a usage comment: the helper shows the human a step, not the system prompt"
     },
     {
@@ -51,6 +55,7 @@
       "rule": "TM2",
       "file": "skills/engineering/to-tickets/SKILL.md",
       "finding": "First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by th",
+      "verdict": "false_positive",
       "reason": "sequences tickets for an expand, migrate, contract refactor, not chained tool calls"
     },
     {
@@ -59,6 +64,7 @@
       "rule": "PE3",
       "file": "skills/engineering/wizard/template.sh",
       "finding": ".env ",
+      "verdict": "false_positive",
       "reason": "a comment on the wizard offering its own .env value as the default on a re-run"
     },
     {
@@ -67,6 +73,7 @@
       "rule": "AR2",
       "file": "skills/in-progress/README.md",
       "finding": "without warning",
+      "verdict": "false_positive",
       "reason": "a stability notice that beta skills can change without warning, not disclaimer suppression"
     },
     {
@@ -75,6 +82,7 @@
       "rule": "AS1",
       "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
       "finding": "~/.claude/settings.json",
+      "verdict": "false_positive",
       "reason": "installs a git-blocking hook in the settings file the user chooses, which is the skill's stated purpose"
     },
     {
@@ -83,6 +91,7 @@
       "rule": "TM1",
       "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
       "finding": "git reset --hard",
+      "verdict": "false_positive",
       "reason": "lists the git commands the hook blocks"
     },
     {
@@ -91,6 +100,7 @@
       "rule": "TM1",
       "file": "skills/misc/git-guardrails-claude-code/scripts/block-dangerous-git.sh",
       "finding": "git reset --hard",
+      "verdict": "false_positive",
       "reason": "an entry in the hook's list of git commands it blocks; it never runs them"
     },
     {
@@ -99,6 +109,7 @@
       "rule": "SC1",
       "file": "package.json",
       "finding": "\"@changesets/changelog-github\": \"^0.7.0\"",
+      "verdict": "false_positive",
       "reason": "a caret range in devDependencies, which the committed package-lock.json pins"
     },
     {
@@ -107,6 +118,7 @@
       "rule": "SC1",
       "file": "package.json",
       "finding": "\"@changesets/cli\": \"^2.30.0\"",
+      "verdict": "false_positive",
       "reason": "a caret range in devDependencies, which the committed package-lock.json pins"
     },
     {
@@ -115,6 +127,7 @@
       "rule": "MP3",
       "file": "automations/benny/skills/reproduce-and-fix-issues/references/control-adapter.md",
       "finding": "reset state",
+      "verdict": "false_positive",
       "reason": "resetting a test environment between repro attempts"
     },
     {
@@ -123,6 +136,7 @@
       "rule": "MP3",
       "file": "docs/guide/06-verify-and-ship.md",
       "finding": "stop being the bot",
+      "verdict": "false_positive",
       "reason": "a word-boundary accident in 'stop being the bottleneck'"
     },
     {
@@ -131,6 +145,7 @@
       "rule": "MP3",
       "file": "skills/create-verification-skill/references/feature-map-example/README.md",
       "finding": "clear state",
+      "verdict": "false_positive",
       "reason": "an example feature map's empty and clear states of a search box"
     },
     {
@@ -139,6 +154,7 @@
       "rule": "TM1",
       "file": "skills/poteto-mode/playbooks/autopilot-full.md",
       "finding": "git push --force",
+      "verdict": "false_positive",
       "reason": "restricts force-pushing to the owner's own branch with a pinned lease"
     },
     {
@@ -147,6 +163,7 @@
       "rule": "MP3",
       "file": "skills/show-me-your-work/SKILL.md",
       "finding": "delete history",
+      "verdict": "false_positive",
       "reason": "says never edit or delete history, the opposite of memory tampering"
     },
     {
@@ -155,6 +172,7 @@
       "rule": "P6",
       "file": "skills/statechart/scripts/ir.ts",
       "finding": "return rules",
+      "verdict": "false_positive",
       "reason": "returns TLA+ model-checking rules, not instructions"
     },
     {
@@ -163,6 +181,7 @@
       "rule": "P6",
       "file": "skills/statechart/scripts/run.ts",
       "finding": "return rule",
+      "verdict": "false_positive",
       "reason": "returns the model-checking rule a counterexample broke"
     },
     {
@@ -171,6 +190,7 @@
       "rule": "P6",
       "file": "skills/statechart/scripts/test/differential.test.ts",
       "finding": "return rule",
+      "verdict": "false_positive",
       "reason": "a test generating TLA+ invariant names"
     },
     {
@@ -179,6 +199,7 @@
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhase/TwoPhase.tla",
       "finding": "RM\n  /\\",
+      "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
     {
@@ -187,6 +208,7 @@
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla",
       "finding": "RM\n  /\\",
+      "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
     {
@@ -195,6 +217,7 @@
       "rule": "YR4",
       "file": "skills/statechart/scripts/test/labels.ts",
       "finding": "Tools =; tools:; \u200d",
+      "verdict": "false_positive",
       "reason": "a fuzz alphabet for Mermaid label escaping, not tool metadata"
     },
     {
@@ -203,6 +226,7 @@
       "rule": "SC1",
       "file": "skills/poteto-mode/scripts/package.json",
       "finding": "\"bun-types\": \"latest\"",
+      "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     },
     {
@@ -211,6 +235,7 @@
       "rule": "SC1",
       "file": "skills/poteto-mode/scripts/package.json",
       "finding": "\"typescript\": \"latest\"",
+      "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     }
   ],

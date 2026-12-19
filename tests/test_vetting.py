@@ -103,12 +103,12 @@ class DependencyFindings(unittest.TestCase):
         self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
-def records(false_positives=(), reviewed_skips=(), categories=()):
-    return {"libraries": [], "false_positives": list(false_positives), "reviewed_skips": list(reviewed_skips), "categories": list(categories)}
+def records(reviewed_findings=(), reviewed_skips=(), categories=()):
+    return {"libraries": [], "reviewed_findings": list(reviewed_findings), "reviewed_skips": list(reviewed_skips), "categories": list(categories)}
 
 
 def false_positive(repo, rule, file, finding, folder=None):
-    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "finding": finding, "reason": "a list of commands the hook blocks"}
+    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "finding": finding, "verdict": "false_positive", "reason": "a list of commands the hook blocks"}
 
 
 class UnrecordedFindings(unittest.TestCase):

@@ -1,6 +1,6 @@
 # Triage
 
-A scan finding is a **lead**, not a verdict. Triage turns each lead the user wants to pursue into one of three outcomes: a false positive recorded in `triage-records.json`, a link to the library's existing report, or a draft report that waits for the user's yes.
+A scan finding is a **lead**, not a verdict. Triage turns each lead the user wants to pursue into one of three outcomes: a record in `triage-records.json` (a false positive, or a real finding the user accepts), a link to the library's existing report, or a draft report that waits for the user's yes.
 
 Work at the scanned commit, in the fresh clone the scan used or a new one, so the evidence is the code that would be installed.
 
@@ -20,20 +20,20 @@ A **skipped file** is a lead too: SkillSpector could not read it, so read it you
 
 Done when every lead has a verdict, real or false positive (safe or not, for a skipped file), with the file and line and one sentence on why.
 
-## 2. Record the false positives
+## 2. Record the reviewed leads
 
-Show the user each false positive and each safe skipped file with its reason. On their yes, record it so it stops holding that library:
+Show the user each false positive and each safe skipped file with its reason. On their yes, record it so it stops holding that library. A real lead the user decides to live with is recorded the same way, as `accepted`, with the reason; the rest go on to step 3.
 
 ```bash
-python3 <this skill's folder>/false_positive.py OWNER/NAME RULE FILE 'FINDING' --reason 'WHY' [--folder FOLDER]
-python3 <this skill's folder>/skipped_file.py OWNER/NAME FILE REASON_CODE --reason 'WHY' [--folder FOLDER]
+python3 <this skill's folder>/reviewed_finding.py OWNER/NAME RULE FILE 'FINDING' --verdict false_positive|accepted --reason 'WHY' [--folder FOLDER]
+python3 <this skill's folder>/reviewed_skip.py OWNER/NAME FILE REASON_CODE --reason 'WHY' [--folder FOLDER]
 ```
 
-`FILE`, `FINDING` and `REASON_CODE` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING` for a finding, `FILE: REASON_CODE, message` for a skipped file). A false positive's record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo.
+`FILE`, `FINDING` and `REASON_CODE` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING` for a finding, `FILE: REASON_CODE, message` for a skipped file). A finding's record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo.
 
 Record one finding or file at a time, never a whole rule or skip kind. When many leads share one cause, propose a category entry to the user instead, with its reason; only the user adds it to `categories` in `triage-records.json`, and only for a category that can never be an issue.
 
-Done when every false positive and safe skipped file the user agreed to is recorded.
+Done when every false positive, accepted finding and safe skipped file the user agreed to is recorded.
 
 ## 3. Look for an existing report
 

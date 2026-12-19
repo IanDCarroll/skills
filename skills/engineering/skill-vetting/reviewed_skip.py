@@ -1,6 +1,6 @@
 """Records a skipped file the user reviewed, so it stops holding that library.
 
-skipped_file.py OWNER/NAME FILE REASON_CODE --reason TEXT [--folder FOLDER] [--records FILE]"""
+reviewed_skip.py OWNER/NAME FILE REASON_CODE --reason TEXT [--folder FOLDER] [--records FILE]"""
 import argparse
 import json
 import pathlib
