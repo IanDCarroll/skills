@@ -14,6 +14,8 @@ Third-party skills libraries install through the `skills` CLI, pinned to an exac
 
 The plugin's hooks are declared in `hooks/hooks.json`. `hooks/guard-git.py` blocks git commands that break git-workflow's mechanical rules: each rule is one function in its `RULES` list, tested in `tests/test_guard_git.py`.
 
+This repo's own SessionStart hook is declared in `.claude/settings.json`. `hooks/check-installed-skills.py` restores missing project skills from `skills-lock.json` and warns, with a fix, when installed skills differ from the lock or a personal skill sits in `~/.claude/skills`. It never blocks a session. It is tested in `tests/test_check_installed_skills.py`.
+
 ## Where skills are installed
 
 - **Per project only, for every library**: third-party libraries and this repo's own skills install at project scope into the repo that uses them, from this repo, through the pinned `skills` CLI. No personal plugins and no personal skill folders: a personal copy in `~/.claude/skills` outranks a project copy of the same name and would silently shadow the locked one.
