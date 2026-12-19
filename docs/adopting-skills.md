@@ -39,6 +39,32 @@ A fresh clone, worktree or cloud session restores exactly what the lock records,
 DO_NOT_TRACK=1 "$SKILLS" install --frozen-lockfile --agent claude-code universal
 ```
 
+## Session start
+
+Declare this repo's SessionStart check in the adopting repo's `.claude/settings.json`, so every session keeps the installed skills matching the lock:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python3 /path/to/this/repo/hooks/check-installed-skills.py" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+At each session start it:
+
+- restores skills the lock records but the repo lacks, as the restore above does, for a fresh worktree or cloud session;
+- warns, naming each one, about skills that differ from the lock or that the lock does not record;
+- warns about any personal skill in `~/.claude/skills`, since it would shadow the project skill of the same name.
+
+Each warning says how to fix it. The check never blocks a session. It runs the CLI from this repo's clone, so the clone, with step 1's `npm ci` done, must be on the machine the session runs on.
+
 ## Vetting
 
 Both `skill-vetting` stages must pass on a commit before any repo installs it. When the commit is the one this repo already locked, its `VETTED` record in `skills/engineering/skill-vetting/triage-records.json` (under `libraries`, by repo and commit) covers it: reuse it rather than vetting again. A different commit is vetted here first, then locked here, then adopted.
