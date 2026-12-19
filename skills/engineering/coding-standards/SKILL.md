@@ -32,7 +32,7 @@ In a repo with its own standards, read them, then walk [DEFAULTS.md](./DEFAULTS.
 - **Alike**: both cover it the same way. One line naming the rule.
 - **Differs**: both cover it, differently. Quote the repo's version and the default's side by side.
 - **Missing**: a default the repo's standards lack. Mark each with a warning, such as `Warning: no bug-fix loop`.
-- **The repo's own**: a rule only the repo has. List it as the repo's own, with no warning.
+- **The repo's own**: a rule only the repo has. List it as the repo's own, unmarked.
 
 Comparing is read-only: the repo and its standards stay as they are. Show the user the lists.
 
