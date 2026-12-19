@@ -163,6 +163,13 @@ class NewerReleaseTags(unittest.TestCase):
 
         self.assertEqual(newer, ["v2.13.0"])
 
+    def test_a_tag_named_for_its_package_is_ordered_by_its_version_number(self):
+        listing = tag_lines({"skills@1.0.0": "a" * 40, "v1.1.0": "b" * 40, "skills@1.2.0": "c" * 40})
+
+        newer = provenance.newer_release_tags("b" * 40, listing)
+
+        self.assertEqual(newer, ["skills@1.2.0"])
+
 
 def commit_answer(verified, committer_login, reason="valid"):
     return {"commit": {"verification": {"verified": verified, "reason": reason}}, "committer": {"login": committer_login}}

@@ -6,6 +6,7 @@ releases REPO COMMIT reports each release tag newer than a locked commit's tag."
 import argparse
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -69,7 +70,8 @@ def newer_release_tags(commit, listing):
 
 
 def version(tag):
-    return tuple(int(part) for part in tag.removeprefix("v").split("."))
+    """The dotted number a tag ends with, so v1.2.0 and a package's skills@1.2.0 both name version 1.2.0."""
+    return tuple(int(part) for part in re.search(r"\d+(\.\d+)*$", tag).group().split("."))
 
 
 def record_signature(answer):
