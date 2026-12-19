@@ -23,6 +23,7 @@ class Finding(NamedTuple):
 class PieceScan(NamedTuple):
     parse_limits: list
     findings: list
+    obfuscated: bool = False
 
 
 class UnreadLine(NamedTuple):
@@ -79,10 +80,12 @@ def piece_name(path, as_text):
 
 
 def piece_scan(report):
-    """SkillSpector's report on one piece: where each span its parser could not close starts, and what it found."""
-    limits = [skip["parser_diagnostic"]["source_start_offset"] for skip in vetting.skipped_files(report) if skip["reason_code"] == "static_parse_limit"]
+    """SkillSpector's report on one piece: where each span its parser could not close starts, what it found, and whether it
+    failed closed on obfuscated instruction text, which it reports with no line or span."""
+    skips = vetting.skipped_files(report)
+    limits = [skip["parser_diagnostic"]["source_start_offset"] for skip in skips if skip["reason_code"] == "static_parse_limit"]
     findings = [Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]) for issue in report["issues"]]
-    return PieceScan(limits, findings)
+    return PieceScan(limits, findings, any(skip["reason_code"] == "obfuscated_instruction_text" for skip in skips))
 
 
 class SkillSpectorPieces:

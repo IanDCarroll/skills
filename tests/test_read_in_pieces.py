@@ -114,6 +114,20 @@ class SkillSpectorReport(unittest.TestCase):
 
         self.assertEqual(scan.parse_limits, [])
 
+    def test_a_piece_skipped_as_obfuscated_instruction_text_is_obfuscated(self):
+        report = skillspector_report(skipped=[{"reason_code": "obfuscated_instruction_text", "path": "run.ts"}])
+
+        scan = read_in_pieces.piece_scan(report)
+
+        self.assertTrue(scan.obfuscated)
+
+    def test_a_piece_with_no_obfuscated_instruction_text_skip_is_not_obfuscated(self):
+        report = skillspector_report(skipped=[parse_limit(42)])
+
+        scan = read_in_pieces.piece_scan(report)
+
+        self.assertFalse(scan.obfuscated)
+
     def test_an_issue_is_a_finding_at_its_start_line(self):
         report = skillspector_report(issues=[{"id": "TM1", "severity": "HIGH", "finding": "rm -rf", "location": {"file": "SKILL.md", "start_line": 7}}])
 
