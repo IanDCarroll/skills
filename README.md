@@ -24,7 +24,7 @@ scripts/link-skills.sh
 
 Each entry is a symlink into this repo, so a `git pull` keeps them current.
 
-Third-party skills install through the `skills` CLI, pinned in `package.json` and its lock. `scripts/install-skills.sh` installs the locked CLI with `npm ci`, then restores the skills `skills-lock.json` records into this project for every agent. Pass a full commit to add Matt Pocock's skills at that commit instead, after both `skill-vetting` stages pass on it. Dependabot watches the CLI's version: [turn on its alerts and security updates](./docs/dependabot.md).
+Third-party skills install through the `skills` CLI, pinned in `package.json` and its lock. `scripts/install-skills.sh` installs the locked CLI with `npm ci`, then restores the skills `skills-lock.json` records into this project for the `claude-code` and `universal` agents, in `.claude/skills` and `.agents/skills`, both gitignored. Pass a full commit to add Matt Pocock's `engineering` and `productivity` skills at that commit instead, after both `skill-vetting` stages pass on it. To install the same skills in another repo, see [Adopting the skills in another repo](./docs/adopting-skills.md). Dependabot watches the CLI's version: [turn on its alerts and security updates](./docs/dependabot.md).
 
 ## Working on this repo
 
