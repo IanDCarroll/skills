@@ -31,7 +31,7 @@ python3 <this skill's folder>/reviewed_skip.py OWNER/NAME FILE REASON_CODE --rea
 
 `FILE`, `FINDING` and `REASON_CODE` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING` for a finding, `FILE: REASON_CODE, message` for a skipped file). A finding's record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo.
 
-Record one finding or file at a time, never a whole rule or skip kind. When many leads share one cause, propose a category entry to the user instead, with its reason; only the user adds it to `categories` in `triage-records.json`, and only for a category that can never be an issue.
+Record one finding or file at a time, never a whole rule or skip kind. When many leads share one cause, propose a category entry to the user instead, with its reason; only the user adds it to `categories` in `triage-records.json`, and only for a category that can never be an issue. A finding a reviewed entry in `conditions` passes, such as a path to a skill inside the scanned library, needs no record of its own; the run counts it.
 
 Done when every false positive, accepted finding and safe skipped file the user agreed to is recorded.
 
