@@ -25,6 +25,19 @@ Done when you can name the file and section that holds the repo's standards, or 
 
 Done when `CODING_STANDARDS.md` names only checks the repo really runs, every missing harness part is under **Gaps**, and the user has the draft to review.
 
-## 3. Work to the repo's standards
+## 3. Compare the repo's standards with the defaults
 
-In a repo with its own standards, those are the rules for the work. The defaults fill only what the repo's standards leave open.
+In a repo with its own standards, read them, then walk [DEFAULTS.md](./DEFAULTS.md) section by section and rule by rule. **Checks** and **Gaps** are templates for step 2, not rules; compare the harness parts above them. Sort every rule into one list:
+
+- **Alike**: both cover it the same way. One line naming the rule.
+- **Differs**: both cover it, differently. Quote the repo's version and the default's side by side.
+- **Missing**: a default the repo's standards lack. Mark each with a warning, such as `Warning: no bug-fix loop`.
+- **The repo's own**: a rule only the repo has. List it as the repo's own, with no warning.
+
+Comparing is read-only: the repo and its standards stay as they are. Show the user the lists.
+
+Done when every rule in the defaults and every rule in the repo's standards sits in exactly one list.
+
+## 4. Work to the repo's standards
+
+The repo's standards are the rules for the work. The defaults fill only what they leave open.
