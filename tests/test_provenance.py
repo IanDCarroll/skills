@@ -199,9 +199,10 @@ class SignatureRecord(unittest.TestCase):
 
 
 class StubHost:
-    def __init__(self, upstream, repo, fork=False):
+    def __init__(self, upstream, repo, fork=False, listing=""):
         self.upstream = upstream
         self.answer = repo_answer(repo, fork)
+        self.listing = listing
 
     def repo(self, name):
         return self.answer
@@ -211,6 +212,9 @@ class StubHost:
 
     def clone_url(self, name):
         return str(self.upstream)
+
+    def tags(self, name):
+        return self.listing
 
 
 class RunChecks(unittest.TestCase):
@@ -395,6 +399,15 @@ class CompareCommand(unittest.TestCase):
         status, _ = run_command(StubHost(upstream, "example/skills"), "compare", "example/skills", release, str(installed))
 
         self.assertEqual(status, 0)
+
+
+class ReleasesCommand(unittest.TestCase):
+    def test_a_newer_release_is_reported_with_the_source_the_locked_commit_and_the_tag(self):
+        host = StubHost(None, "example/skills", listing=tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40}))
+
+        _, output = run_command(host, "releases", "example/skills", "a" * 40)
+
+        self.assertIn(f"example/skills {'a' * 40}: v1.1.0", output)
 
 
 if __name__ == "__main__":

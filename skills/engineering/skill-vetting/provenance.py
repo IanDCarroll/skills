@@ -1,7 +1,8 @@
 """Checks that a skills library comes from its maintainer, before it is vetted.
 
 check REPO COMMIT [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] runs steps 2 to 5.
-compare REPO COMMIT INSTALLED runs step 6, after an install."""
+compare REPO COMMIT INSTALLED runs step 6, after an install.
+releases REPO COMMIT reports each release tag newer than a locked commit's tag."""
 import argparse
 import json
 import pathlib
@@ -144,6 +145,9 @@ class CodeHostCli:
     def clone_url(self, name):
         return f"https://github.com/{name}.git"
 
+    def tags(self, name):
+        return subprocess.run(["git", "ls-remote", "--tags", self.clone_url(name)], check=True, capture_output=True, text=True).stdout
+
 
 def report(result):
     print(f"{'PASS' if result.passed else 'FAIL'} {result.check}: {result.message}")
@@ -162,11 +166,18 @@ def parse(argv):
     compare.add_argument("repo", help="owner/name")
     compare.add_argument("commit")
     compare.add_argument("installed", help="the installed copy's folder")
+    releases = commands.add_parser("releases", help="the release tags newer than a locked commit's tag")
+    releases.add_argument("repo", help="owner/name")
+    releases.add_argument("commit", help="the locked commit")
     return parser.parse_args(argv)
 
 
 def main(argv, host):
     arguments = parse(argv)
+    if arguments.command == "releases":
+        for tag in newer_release_tags(arguments.commit, host.tags(arguments.repo)):
+            print(f"NEWER RELEASE {arguments.repo} {arguments.commit}: {tag}")
+        return 0
     with tempfile.TemporaryDirectory() as workdir:
         if arguments.command == "compare":
             result = compare_installed(host, arguments.repo, arguments.commit, arguments.installed, pathlib.Path(workdir))
