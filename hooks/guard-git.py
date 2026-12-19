@@ -16,6 +16,7 @@ GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespa
 COMMIT_FLAGS_WITH_VALUES = "mFcCt"
 PUSH_FLAGS_WITH_VALUES = "o"
 PUSH_LONG_OPTIONS_WITH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
+SUBCOMMANDS_THAT_CHANGE_THE_CURRENT_BRANCH = {"commit", "merge", "cherry-pick", "revert", "am", "rebase"}
 CONFIG_FLAGS_WITH_VALUES = "f"
 CONFIG_LONG_OPTIONS_WITH_VALUES = {"--file", "--blob", "--type", "--default", "--comment", "--value"}
 CONFIG_READ_OPTIONS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--get-color", "--get-colorbool", "--list", "-l", "--edit", "-e", "--rename-section", "--remove-section"}
@@ -163,7 +164,7 @@ def opts_in_to_trunk_based_work(git):
 
 
 def changes_main(git, read=read_git):
-    if git.subcommand not in ("commit", "push"):
+    if git.subcommand not in SUBCOMMANDS_THAT_CHANGE_THE_CURRENT_BRANCH | {"push"}:
         return None
     if read(git.directory, "config", "--type=bool", "claude.trunkBased") == "true":
         return None

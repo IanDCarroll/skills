@@ -350,6 +350,61 @@ class GuardMain(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_merge_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git merge feature")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_cherry_pick_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git cherry-pick abc123")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_revert_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git revert abc123")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_applying_patches_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git am changes.patch")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_rebase_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git rebase feature")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_the_block_message_for_a_merge_on_main_says_to_work_on_a_branch(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git merge feature")
+
+        self.assertRegex(result.stderr, r"(?i)work on a branch")
+
+    def test_a_merge_on_main_in_a_trunk_based_clone_is_allowed(self):
+        repository = make_repository(self, branch="main")
+        git(repository, "config", "claude.trunkBased", "true")
+
+        result = run_guard_in(repository, "git merge feature")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_merge_on_another_branch_is_allowed(self):
+        result = run_guard_in(make_repository(self), "git merge main")
+
+        self.assertEqual(result.returncode, 0)
+
     def test_a_commit_in_a_repository_named_by_its_path_is_judged_by_that_repository(self):
         repository_on_main = make_repository(self, branch="main")
 
