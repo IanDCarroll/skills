@@ -6,7 +6,8 @@ set -euo pipefail
 #   - ~/.claude/skills: Claude Code
 #   - ~/.agents/skills: Codex and other Agent Skills-compatible harnesses
 # Each entry is a symlink into this repo, so a `git pull` is all that's needed
-# to keep installed skills up to date.
+# to keep installed skills up to date. A path this script didn't link is
+# reported and left alone, and the run fails.
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 DESTS=("$HOME/.claude/skills" "$HOME/.agents/skills")
@@ -15,6 +16,14 @@ skipped=0
 skip() {
   echo "skipped $1: this script didn't make it, so it is left alone" >&2
   skipped=1
+}
+
+in_the_way() {
+  if [ -L "$1" ]; then
+    [[ "$(readlink "$1")" != "$REPO/skills/"* ]]
+  else
+    [ -e "$1" ]
+  fi
 }
 
 # Collect the repo's skills once, then link them into every destination.
@@ -48,12 +57,7 @@ for DEST in "${DESTS[@]}"; do
     src="${srcs[$i]}"
     target="$DEST/$name"
 
-    if [ -L "$target" ]; then
-      case "$(readlink "$target")" in
-        "$REPO/skills/"*) ;;
-        *) skip "$target"; continue ;;
-      esac
-    elif [ -e "$target" ]; then
+    if in_the_way "$target"; then
       skip "$target"
       continue
     fi
