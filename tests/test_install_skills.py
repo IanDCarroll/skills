@@ -19,13 +19,19 @@ echo "{name} $*"
 echo "{name} ran in $PWD"
 echo "{name} DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
 """
+PLUGIN = '{"name": "mattpocock-skills", "skills": ["./skills/engineering/tdd", "./skills/productivity/grill-me"]}'
+CURL_STUB = """#!/usr/bin/env bash
+echo "curl $*" >&2
+printf '%s' '{plugin}'
+"""
 
 
-def run_with_stubs(script, names, *arguments):
+def run_with_stubs(script, names, *arguments, stubbed=None):
     with tempfile.TemporaryDirectory() as stubs:
-        for name in names:
+        bodies = {name: STUB.format(name=name) for name in names} | (stubbed or {})
+        for name, body in bodies.items():
             stub = pathlib.Path(stubs) / name
-            stub.write_text(STUB.format(name=name))
+            stub.write_text(body)
             stub.chmod(0o755)
         return subprocess.run(
             ["bash", str(script), *arguments],
@@ -36,8 +42,8 @@ def run_with_stubs(script, names, *arguments):
         )
 
 
-def install_skills(*arguments):
-    return run_with_stubs(SCRIPT, ("npm", "npx"), *arguments)
+def install_skills(*arguments, plugin=PLUGIN):
+    return run_with_stubs(SCRIPT, ("npm", "npx"), *arguments, stubbed={"curl": CURL_STUB.format(plugin=plugin)})
 
 
 def install_scanner():
@@ -45,15 +51,10 @@ def install_scanner():
 
 
 class InstallSkills(unittest.TestCase):
-    def test_a_commit_adds_the_engineering_bucket_at_that_commit_for_claude_code_and_universal(self):
+    def test_a_commit_adds_a_skill_its_plugin_json_publishes_at_that_commit_for_claude_code_and_universal(self):
         result = install_skills(MATT_POCOCK, COMMIT)
 
-        self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/engineering#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
-
-    def test_a_commit_adds_the_productivity_bucket_at_that_commit_for_claude_code_and_universal(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/productivity#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
+        self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/productivity/grill-me#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
 
     def test_skillspector_adds_its_skills_folder_at_that_commit_for_claude_code_and_universal(self):
         result = install_skills(SKILLSPECTOR, COMMIT)
