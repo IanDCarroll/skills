@@ -1,9 +1,20 @@
-"""Scans the commit provenance approved with SkillSpector, after the provenance checks pass."""
+"""Scans the commit provenance approved with SkillSpector, after the provenance checks pass.
+
+vetting.py REPO COMMIT [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]"""
+import argparse
+import json
+import os
+import pathlib
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 from dataclasses import dataclass
 
 import provenance
 
+USER_LEVEL_INSTALL = pathlib.Path.home() / ".local" / "share" / "skill-vetting" / "venv" / "bin" / "skillspector"
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
@@ -41,3 +52,76 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
     return results, scans
+
+
+class SkillSpectorCli:
+    """SkillSpector, run on a local tree; exit 2 means it could not finish the scan."""
+
+    def __init__(self, executable):
+        self.executable = executable
+
+    def __call__(self, tree, second_opinion):
+        arguments, environment = scan_command(self.executable, tree, second_opinion, os.environ)
+        finished = subprocess.run(arguments, env=environment, capture_output=True, text=True)
+        if finished.returncode == 2:
+            print(finished.stderr, file=sys.stderr)
+            return Scan(2, {})
+        return Scan(finished.returncode, json.loads(finished.stdout))
+
+
+def held_reasons(scan):
+    reasons = []
+    if scan.exit_code != 0:
+        reasons.append(f"SkillSpector exited {scan.exit_code}")
+    if scan.report["risk_assessment"]["recommendation"] != "SAFE":
+        reasons.append(scan.report["risk_assessment"]["recommendation"])
+    if not scan.report["analysis_completeness"]["is_complete"]:
+        reasons.append(f"{scan.report['analysis_completeness']['status']} coverage")
+    return reasons
+
+
+def report_scan(name, scan):
+    print(f"{name}:")
+    for line in finding_lines(scan.report):
+        print(f"  {line}")
+    risk, completeness = scan.report["risk_assessment"], scan.report["analysis_completeness"]
+    print(f"  {len(scan.report['issues'])} findings; {risk['recommendation']}, score {risk['score']}, highest {risk['max_issue_severity']}; {completeness['status']} coverage; model stage {'on' if scan.report['metadata']['llm_requested'] else 'off'}")
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("repo", help="owner/name")
+    parser.add_argument("commit", help="the full commit to install")
+    parser.add_argument("--maintainer", help="the owner found in step 1; defaults to the repo's owner")
+    parser.add_argument("--marketplace-commit", help="the full commit a marketplace picked; it is the one scanned")
+    parser.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library")
+    parser.add_argument("--second-opinion", action="store_true", help="also scan with the model stage through the local claude login")
+    return parser.parse_args(argv)
+
+
+def main(argv, host, scanner):
+    arguments = parse(argv)
+    with tempfile.TemporaryDirectory() as workdir:
+        results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion)
+    for result in results:
+        provenance.report(result)
+    if not scans:
+        print("STOPPED: provenance failed, nothing scanned")
+        return 1
+    if any(scan.exit_code == 2 for scan in scans):
+        print("STOPPED: SkillSpector could not finish the scan")
+        return 1
+    scanned = arguments.marketplace_commit or arguments.commit
+    reasons = []
+    for name, scan in zip(("static scan", "second opinion (claude_cli)"), scans):
+        report_scan(name, scan)
+        reasons += held_reasons(scan)
+    if reasons:
+        print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
+        return 1
+    print(f"VETTED {arguments.repo} {scanned}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL))))

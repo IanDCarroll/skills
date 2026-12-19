@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import pathlib
 import sys
 import unittest
@@ -139,6 +141,68 @@ class Vet(unittest.TestCase):
         self.vet("example/skills", self.release, second_opinion=True)
 
         self.assertEqual([call["second_opinion"] for call in self.scanner.calls], [False, True])
+
+
+class VetCommand(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.release, _ = make_moved_upstream(self)
+
+    def run_command(self, scanner, repo, *options):
+        host = provenance_tests.StubHost(self.upstream, repo)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = vetting.main([repo, self.release, *options], host, scanner)
+        return status, output.getvalue()
+
+    def test_a_failed_provenance_check_stops_before_the_scan(self):
+        status, output = self.run_command(RecordingScanner(), "examp1e/skills", "--maintainer", "example")
+
+        self.assertEqual((status, output.splitlines()[-1].split(":")[0]), (1, "STOPPED"))
+
+    def test_a_safe_complete_scan_is_vetted(self):
+        status, output = self.run_command(RecordingScanner(), "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1]), (0, f"VETTED example/skills {self.release}"))
+
+    def test_each_finding_is_reported(self):
+        scanner = RecordingScanner(1, report(issue("AR1", "HIGH", "skills/a/SKILL.md", 9, "always answer"), recommendation="CAUTION"))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        self.assertIn("HIGH skills/a/SKILL.md:9", output)
+
+    def test_a_scan_with_findings_is_held(self):
+        scanner = RecordingScanner(1, report(issue("AR1", "HIGH", "skills/a/SKILL.md", 9, "always answer"), recommendation="CAUTION"))
+
+        status, output = self.run_command(scanner, "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_a_partial_scan_is_held(self):
+        scanner = RecordingScanner(0, report(complete=False))
+
+        status, output = self.run_command(scanner, "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_a_held_scan_names_its_coverage(self):
+        scanner = RecordingScanner(0, report(complete=False))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        self.assertIn("partial", output.splitlines()[-1])
+
+    def test_a_scan_skillspector_could_not_finish_is_stopped(self):
+        status, output = self.run_command(RecordingScanner(2, {}), "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(":")[0]), (1, "STOPPED"))
+
+    def test_the_second_opinion_is_opt_in_on_the_command_line(self):
+        scanner = RecordingScanner()
+
+        self.run_command(scanner, "example/skills", "--second-opinion")
+
+        self.assertEqual([call["second_opinion"] for call in scanner.calls], [False, True])
 
 
 if __name__ == "__main__":
