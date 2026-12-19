@@ -21,6 +21,7 @@ CONFIG_LONG_OPTIONS_WITH_VALUES = {"--file", "--blob", "--type", "--default", "-
 CONFIG_READ_OPTIONS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "--get-color", "--get-colorbool", "--list", "-l", "--edit", "-e", "--rename-section", "--remove-section"}
 SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
 FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
+TRUNK_BASED_OPT_IN_MESSAGE = "Blocked: trunk-based work is the user's to turn on. Ask them to run `git config claude.trunkBased true` themselves."
 MAIN_BRANCH_MESSAGE = "Blocked: {branch} takes no direct commits or pushes in this clone. Work on a branch, or, if the repo is trunk-based, ask the user to opt in with `git config claude.trunkBased true`."
 
 
@@ -155,6 +156,12 @@ def positional_arguments(arguments, flags_with_values, long_options_with_values)
     return positional
 
 
+def opts_in_to_trunk_based_work(git):
+    if any(key == "claude.trunkbased" and value is not None for key, value in settings_changed(git)):
+        return TRUNK_BASED_OPT_IN_MESSAGE
+    return None
+
+
 def changes_main(git, read=read_git):
     if git.subcommand not in ("commit", "push"):
         return None
@@ -177,7 +184,7 @@ def branches_changed(git, current_branch):
     return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
 
-RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_pushes, changes_main]
+RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_pushes, opts_in_to_trunk_based_work, changes_main]
 
 
 def git_commands(command_line, directory):

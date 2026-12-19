@@ -358,6 +358,33 @@ class GuardMain(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class GuardTrunkBasedOptIn(GuardTestCase):
+    def test_opting_in_to_trunk_based_work_is_blocked(self):
+        result = self.run_guard("git config claude.trunkBased true")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_opting_in_to_trunk_based_work_at_the_global_scope_is_blocked(self):
+        result = self.run_guard("git config --global claude.trunkBased true")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_the_opt_in_block_message_says_the_user_turns_it_on_themselves(self):
+        result = self.run_guard("git config claude.trunkBased true")
+
+        self.assertRegex(result.stderr, r"(?i)user.*themselves")
+
+    def test_the_opt_in_block_message_names_the_opt_in_command(self):
+        result = self.run_guard("git config claude.trunkBased true")
+
+        self.assertIn("git config claude.trunkBased true", result.stderr)
+
+    def test_reading_the_opt_in_is_allowed(self):
+        result = self.run_guard("git config --type=bool claude.trunkBased")
+
+        self.assertEqual(result.returncode, 0)
+
+
 class GuardDefaultBranch(unittest.TestCase):
     def test_a_commit_on_the_remote_default_branch_is_blocked(self):
         repository = make_repository_whose_default_branch_is(self, "trunk", branch="trunk")
