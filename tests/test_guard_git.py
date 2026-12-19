@@ -135,6 +135,11 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_a_push_with_a_plus_refspec_is_blocked(self):
+        result = run_guard("git push origin +feature")
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -60,12 +60,19 @@ def force_pushes(git):
         return None
     if any(is_force(argument) for argument in git.arguments) or "f" in short_flags(git.arguments, PUSH_FLAGS_WITH_VALUES):
         return "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
+    if any(refspec.startswith("+") for refspec in positional_arguments(git.arguments)):
+        return "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
     return None
 
 
 def is_force(argument):
     name = argument.split("=")[0]
     return len(name) >= len("--force") and "--force-with-lease".startswith(name)
+
+
+
+def positional_arguments(arguments):
+    return [argument for argument in arguments if not argument.startswith("-")]
 
 
 RULES = [skips_hooks, force_pushes]
