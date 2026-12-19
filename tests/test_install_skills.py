@@ -24,6 +24,10 @@ CURL_STUB = """#!/usr/bin/env bash
 echo "curl $*" >&2
 printf '%s' '{plugin}'
 """
+MISSING_CURL_STUB = """#!/usr/bin/env bash
+echo "curl: (22) The requested URL returned error: 404" >&2
+exit 22
+"""
 
 
 def run_with_stubs(script, names, *arguments, stubbed=None):
@@ -43,7 +47,11 @@ def run_with_stubs(script, names, *arguments, stubbed=None):
 
 
 def install_skills(*arguments, plugin=PLUGIN):
-    return run_with_stubs(SCRIPT, ("npm", "npx"), *arguments, stubbed={"curl": CURL_STUB.format(plugin=plugin)})
+    return install_skills_with_curl(CURL_STUB.format(plugin=plugin), *arguments)
+
+
+def install_skills_with_curl(curl, *arguments):
+    return run_with_stubs(SCRIPT, ("npm", "npx"), *arguments, stubbed={"curl": curl})
 
 
 def install_scanner():
@@ -65,6 +73,31 @@ class InstallSkills(unittest.TestCase):
         result = install_skills(MATT_POCOCK, COMMIT)
 
         self.assertIn(f"https://raw.githubusercontent.com/mattpocock/skills/{COMMIT}/.claude-plugin/plugin.json", result.stderr)
+
+    def test_a_plugin_json_that_publishes_no_skills_is_refused(self):
+        result = install_skills(MATT_POCOCK, COMMIT, plugin='{"skills": []}')
+
+        self.assertEqual(result.returncode, 1)
+
+    def test_a_refused_plugin_json_says_it_publishes_no_skills(self):
+        result = install_skills(MATT_POCOCK, COMMIT, plugin='{"skills": []}')
+
+        self.assertIn("publishes no skills", result.stderr)
+
+    def test_a_refused_plugin_json_installs_nothing(self):
+        result = install_skills(MATT_POCOCK, COMMIT, plugin='{"skills": []}')
+
+        self.assertEqual(result.stdout, "")
+
+    def test_a_missing_plugin_json_is_refused(self):
+        result = install_skills_with_curl(MISSING_CURL_STUB, MATT_POCOCK, COMMIT)
+
+        self.assertEqual(result.returncode, 1)
+
+    def test_a_missing_plugin_json_names_the_file_and_the_commit(self):
+        result = install_skills_with_curl(MISSING_CURL_STUB, MATT_POCOCK, COMMIT)
+
+        self.assertIn(f"no .claude-plugin/plugin.json at {COMMIT}", result.stderr)
 
     def test_skillspector_adds_its_skills_folder_at_that_commit_for_claude_code_and_universal(self):
         result = install_skills(SKILLSPECTOR, COMMIT)

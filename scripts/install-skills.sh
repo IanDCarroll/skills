@@ -23,11 +23,18 @@ if [ $# -gt 0 ]; then
     exit 1
   fi
   if [ "$1" = mattpocock/skills ]; then
-    published="$(curl -fsSL "https://raw.githubusercontent.com/$1/$2/.claude-plugin/plugin.json")"
+    published="$(curl -fsSL "https://raw.githubusercontent.com/$1/$2/.claude-plugin/plugin.json")" || {
+      echo "install-skills: $1 has no .claude-plugin/plugin.json at $2, so there is no list of published skills to add" >&2
+      exit 1
+    }
     folders=()
     while IFS= read -r folder; do
       folders+=("$folder")
-    done < <(python3 -c 'import json, sys; print("\n".join(path.removeprefix("./") for path in json.load(sys.stdin)["skills"]))' <<<"$published")
+    done < <(python3 -c 'import json, sys; sys.stdout.writelines(path.removeprefix("./") + "\n" for path in json.load(sys.stdin)["skills"])' <<<"$published")
+    if [ ${#folders[@]} -eq 0 ]; then
+      echo "install-skills: $1's .claude-plugin/plugin.json at $2 publishes no skills" >&2
+      exit 1
+    fi
   fi
 fi
 
