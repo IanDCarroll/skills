@@ -53,6 +53,23 @@ class Build(unittest.TestCase):
 
         self.assertIsNone(built)
 
+    def test_a_scan_skillspector_could_not_finish_builds_no_baseline(self):
+        _, built = self.build(RecordingScanner(2, {}))
+
+        self.assertIsNone(built)
+
+
+class ReferenceArgument(unittest.TestCase):
+    def test_a_reference_names_its_repo_and_commit(self):
+        reference = baseline.reference("example/skills@" + "a" * 40)
+
+        self.assertEqual((reference.repo, reference.commit, reference.folder), ("example/skills", "a" * 40, None))
+
+    def test_a_reference_may_name_its_folder(self):
+        reference = baseline.reference("example/plugins@" + "a" * 40 + ":library")
+
+        self.assertEqual(reference.folder, "library")
+
 
 if __name__ == "__main__":
     unittest.main()

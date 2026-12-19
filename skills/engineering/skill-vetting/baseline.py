@@ -15,6 +15,13 @@ class Reference:
     maintainer: str | None = None
 
 
+def reference(argument):
+    """OWNER/NAME@COMMIT, with :FOLDER when the library shares its repo."""
+    repo, _, rest = argument.partition("@")
+    commit, _, folder = rest.partition(":")
+    return Reference(repo, commit, folder or None)
+
+
 def build(host, scanner, references, workdir):
     """No baseline at all when any reference fails its provenance check."""
     checks, matches = [], set()
@@ -23,7 +30,7 @@ def build(host, scanner, references, workdir):
         library_workdir.mkdir()
         results, scans = vetting.vet(host, scanner, reference.repo, reference.commit, library_workdir, maintainer=reference.maintainer, folder=reference.folder)
         checks.append((reference, results))
-        if not scans:
+        if not scans or scans[0].exit_code == 2:
             return checks, None
         matches |= {(finding["id"], finding["surface"]) for finding in vetting.split_findings(scans[0].report)[1]}
     findings = [{"rule": rule, "surface": surface} for rule, surface in sorted(matches)]
