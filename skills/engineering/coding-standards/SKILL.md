@@ -44,22 +44,22 @@ Each rule in **Differs** and **Missing** needs a winner: the repo's version or t
 
 ### Order of precedence
 
-Read the recorded choices in this order. Where two disagree, the higher one wins.
+Read the sources in this order. Where two disagree, the higher one wins; a lower one only fills what the higher ones leave open.
 
-1. **The repo's standards**: the choices under their **Chosen over the defaults** section.
-2. **The user's private preferences for this repo**: their own agent instructions or memory for it, outside the repo.
+1. **The repo's standards**: the choices under their **Chosen over the defaults** section. In a repo whose standards belong to someone else, every rule they hold wins, so each **Differs** rule goes to the repo's version.
+2. **The user's private preferences for this repo**: their own agent instructions or memory for it, outside the repo. A choice here settles only a rule the repo's standards leave open.
 3. **This skill's defaults**, only while a choice is still open: the repo's version stands, and a default fills only what the repo leaves open.
 
-A rule with a recorded choice is settled; leave it out of the questions.
+A rule with a recorded choice, or one the higher sources settle, needs no question.
 
 ### Ask and record
 
 1. Ask once whether the repo can take the choices: whether its standards are the user's to change. A repo whose standards belong to someone else can't.
-2. Ask rule by rule which source wins, showing both versions, or the warning for a missing default.
+2. Ask rule by rule which source wins, showing both versions, or the warning for a missing default. In a repo that can't take the choices, ask only about **Missing** rules: whether each default applies.
 3. Record each answer:
    - **The repo can take it, and the default wins**: write the default's rule into the repo's standards, in place of the repo's version. It is then **Alike**, so a later run has nothing to ask.
    - **The repo can take it, and the repo wins**: add one bullet to a **Chosen over the defaults** section of the repo's standards, naming the default and that the repo's version stands, or that the repo leaves it out.
-   - **The repo can't take it**: add one bullet to the user's private preferences for this repo, naming the rule and the winner.
+   - **The repo can't take it**: add one bullet to the user's private preferences for this repo, naming the missing default and whether it applies.
 4. Hand changes to the repo's standards to the user to review, on a branch per the `git-workflow` skill.
 
-Done when every rule in **Differs** and **Missing** has a winner, each one either recorded before this run or answered and recorded now. Work to the winners.
+Done when every rule in **Differs** and **Missing** has a winner, each one settled by the repo's standards, recorded before this run, or answered and recorded now. Work to the winners.
