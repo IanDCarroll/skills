@@ -17,7 +17,7 @@ PUSH_FLAGS_WITH_VALUES = "o"
 PUSH_LONG_OPTIONS_WITH_VALUES = {"--push-option", "--repo", "--receive-pack", "--exec", "--recurse-submodules"}
 SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
 FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
-MAIN_BRANCH_MESSAGE = "Blocked: commits and pushes to main need the clone to opt in."
+MAIN_BRANCH_MESSAGE = "Blocked: {branch} takes no direct commits or pushes in this clone. Work on a branch, or, if the repo is trunk-based, ask the user to opt in with `git config claude.trunkBased true`."
 
 
 @dataclasses.dataclass
@@ -105,7 +105,7 @@ def changes_main(git, read=read_git):
     if read(git.directory, "config", "--type=bool", "claude.trunkBased") == "true":
         return None
     if git.subcommand == "commit" and read(git.directory, "branch", "--show-current") == "main":
-        return MAIN_BRANCH_MESSAGE
+        return MAIN_BRANCH_MESSAGE.format(branch="main")
     return None
 
 

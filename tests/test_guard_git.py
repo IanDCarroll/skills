@@ -190,6 +190,20 @@ class GuardMain(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_the_block_message_names_the_opt_in_command(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertIn("git config claude.trunkBased true", result.stderr)
+
+    def test_the_block_message_says_to_work_on_a_branch(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertRegex(result.stderr, r"(?i)work on a branch")
+
 
 if __name__ == "__main__":
     unittest.main()
