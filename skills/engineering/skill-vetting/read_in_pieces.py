@@ -1,6 +1,7 @@
 """Reads a file SkillSpector skipped at its parse limit, by cutting it at each reported span start and scanning the pieces fresh.
 
 read_in_pieces.py FILE --tree TREE [--as-text]"""
+import pathlib
 from typing import NamedTuple
 
 
@@ -61,3 +62,9 @@ def read(name, text, scanner):
     known = {(finding.rule, finding.line) for finding in whole.findings}
     new = [finding for key, finding in findings.items() if key not in known]
     return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread))
+
+
+def piece_name(path, as_text):
+    """Cutting JavaScript or TypeScript breaks its parse, so those pieces are read as text."""
+    name = pathlib.PurePath(path).name
+    return f"{name}.txt" if as_text else name

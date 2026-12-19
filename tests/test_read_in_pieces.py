@@ -74,3 +74,15 @@ class CuttingLoop(unittest.TestCase):
         reading = read_in_pieces.read("SKILL.md", "page\x0cbreak\n<<x\n", bounded_parser)
 
         self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(2, "<<x")])
+
+
+class PieceName(unittest.TestCase):
+    def test_a_piece_keeps_the_file_s_own_name(self):
+        name = read_in_pieces.piece_name("skills/a/SKILL.md", as_text=False)
+
+        self.assertEqual(name, "SKILL.md")
+
+    def test_a_piece_read_as_text_is_named_as_text(self):
+        name = read_in_pieces.piece_name("skills/a/run.ts", as_text=True)
+
+        self.assertEqual(name, "run.ts.txt")
