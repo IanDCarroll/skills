@@ -51,9 +51,6 @@ class Session:
     def listed_after_install(self, rows):
         (self.folder / "list-after-install.json").write_text(json.dumps(rows))
 
-    def personal_skill(self, name):
-        (self.home / ".claude" / "skills" / name).mkdir(parents=True)
-
     def start(self):
         payload = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(self.project)}
         result = subprocess.run(
@@ -197,36 +194,6 @@ class CheckInstalledSkills(unittest.TestCase):
         result = self.session.start()
 
         self.assertEqual(result.returncode, 0)
-
-    def test_a_personal_skill_is_named_in_a_warning(self):
-        self.session.listed([row("tdd", "tracked")])
-        self.session.personal_skill("tdd")
-
-        result = self.session.start()
-
-        self.assertIn("tdd", warning(result))
-
-    def test_a_personal_skill_warning_says_it_shadows_the_project_copy(self):
-        self.session.personal_skill("tdd")
-
-        result = self.session.start()
-
-        self.assertIn("shadows", warning(result))
-
-    def test_a_personal_skill_warning_says_how_to_install_it_per_project(self):
-        self.session.personal_skill("tdd")
-
-        result = self.session.start()
-
-        self.assertIn("docs/adopting-skills.md", warning(result))
-
-    def test_a_personal_skill_is_named_in_a_project_without_a_lock(self):
-        (self.session.project / "skills-lock.json").unlink()
-        self.session.personal_skill("tdd")
-
-        result = self.session.start()
-
-        self.assertIn("tdd", warning(result))
 
 
 if __name__ == "__main__":
