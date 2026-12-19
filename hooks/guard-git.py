@@ -71,10 +71,18 @@ def ends_with_flag_that_takes_value(argument, flags_with_values):
     return flags_before_value(argument[1:], flags_with_values) == argument[1:] and argument[-1] in flags_with_values
 
 
-def points_hooks_away(git):
-    if any(setting.split("=")[0].lower() == "core.hookspath" for setting in git.configuration):
-        return SKIPS_HOOKS_MESSAGE
+def points_hooks_away(git, read=read_git):
+    for setting in git.configuration:
+        key, _, value = setting.partition("=")
+        if key.lower() == "core.hookspath" and not is_repository_hooks_folder(value, git.directory, read):
+            return SKIPS_HOOKS_MESSAGE
     return None
+
+
+def is_repository_hooks_folder(path, directory, read):
+    top_level = os.path.realpath(read(directory, "rev-parse", "--show-toplevel"))
+    folder = os.path.realpath(os.path.join(top_level, os.path.expanduser(path)))
+    return folder.startswith(top_level + os.sep) and os.path.isdir(folder)
 
 
 def force_pushes(git):

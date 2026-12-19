@@ -37,6 +37,12 @@ def make_repository_whose_default_branch_is(test, default_branch, branch):
     return repository
 
 
+def make_repository_with_hooks_folder(test):
+    repository = make_repository(test)
+    (repository / ".githooks").mkdir()
+    return repository
+
+
 def run_guard_in(directory, command):
     return subprocess.run([sys.executable, str(GUARD)], input=payload(command, directory), capture_output=True, text=True)
 
@@ -123,6 +129,13 @@ class GuardHooksPath(GuardTestCase):
         result = self.run_guard('git -c core.hooksPath=/dev/null commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
+
+    def test_a_command_that_points_hooks_at_the_repository_hooks_folder_for_one_run_is_allowed(self):
+        repository = make_repository_with_hooks_folder(self)
+
+        result = run_guard_in(repository, 'git -c core.hooksPath=.githooks commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
 
 
 class GuardForcePush(GuardTestCase):
