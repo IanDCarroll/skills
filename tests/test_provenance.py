@@ -210,5 +210,60 @@ class RunChecks(unittest.TestCase):
         self.assertFalse(results[-1].passed)
 
 
+def make_upstream_with_files(test, files):
+    upstream = temporary_directory(test)
+    git(upstream, "init", "--quiet", "--initial-branch", "main")
+    for name, text in files.items():
+        (upstream / name).parent.mkdir(parents=True, exist_ok=True)
+        (upstream / name).write_text(text)
+    git(upstream, "add", ".")
+    git(upstream, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "Release")
+    return upstream, git(upstream, "rev-parse", "HEAD")
+
+
+def install(test, files):
+    installed = temporary_directory(test)
+    for name, text in files.items():
+        (installed / name).parent.mkdir(parents=True, exist_ok=True)
+        (installed / name).write_text(text)
+    return installed
+
+
+UPSTREAM_FILES = {"skills/a/SKILL.md": "a\n", "README.md": "readme\n"}
+
+
+class InstalledCopyComparison(unittest.TestCase):
+    def compare(self, installed_files):
+        upstream, release = make_upstream_with_files(self, UPSTREAM_FILES)
+        host = StubHost(upstream, "example/skills")
+        installed = install(self, installed_files)
+        return provenance.compare_installed(host, "example/skills", release, installed, temporary_directory(self))
+
+    def test_an_identical_copy_passes(self):
+        result = self.compare(UPSTREAM_FILES)
+
+        self.assertTrue(result.passed)
+
+    def test_a_changed_file_is_reported_by_its_path(self):
+        result = self.compare({**UPSTREAM_FILES, "skills/a/SKILL.md": "changed\n"})
+
+        self.assertIn("skills/a/SKILL.md", result.message)
+
+    def test_a_file_only_in_the_installed_copy_is_reported(self):
+        result = self.compare({**UPSTREAM_FILES, "extra.sh": "echo\n"})
+
+        self.assertIn("extra.sh", result.message)
+
+    def test_a_file_missing_from_the_installed_copy_is_reported(self):
+        result = self.compare({"README.md": "readme\n"})
+
+        self.assertIn("skills/a/SKILL.md", result.message)
+
+    def test_any_difference_fails(self):
+        result = self.compare({"README.md": "readme\n"})
+
+        self.assertFalse(result.passed)
+
+
 if __name__ == "__main__":
     unittest.main()

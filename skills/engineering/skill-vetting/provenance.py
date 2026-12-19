@@ -1,4 +1,5 @@
 """Checks that a skills library comes from its maintainer, before it is vetted."""
+import pathlib
 import subprocess
 from dataclasses import dataclass, replace
 
@@ -73,3 +74,26 @@ def run_checks(host, repo, commit, workdir, maintainer=None, marketplace_commit=
         return results
     marketplace = check_commit(host, repo, clone, marketplace_commit, answer["default_branch"])
     return results + [replace(result, check=f"marketplace {result.check}") for result in marketplace]
+
+
+def files_under(directory):
+    return {path.relative_to(directory).as_posix() for path in directory.rglob("*") if path.is_file() and ".git" not in path.relative_to(directory).parts}
+
+
+def differences(upstream, installed):
+    upstream_files, installed_files = files_under(upstream), files_under(installed)
+    found = [f"only upstream: {name}" for name in sorted(upstream_files - installed_files)]
+    found += [f"only installed: {name}" for name in sorted(installed_files - upstream_files)]
+    found += [f"differs: {name}" for name in sorted(upstream_files & installed_files) if (upstream / name).read_bytes() != (installed / name).read_bytes()]
+    return found
+
+
+def compare_installed(host, repo, commit, installed, workdir):
+    clone = fresh_clone(host.clone_url(repo), workdir / "clone")
+    tree = workdir / "tree"
+    tree.mkdir()
+    git(clone, f"--work-tree={tree}", "checkout", commit, "--", ".")
+    found = differences(tree, pathlib.Path(installed))
+    if found:
+        return Result("installed copy", False, f"differs from {repo} at {commit}: " + "; ".join(found))
+    return Result("installed copy", True, f"matches {repo} at {commit}")
