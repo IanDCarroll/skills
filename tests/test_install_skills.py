@@ -9,6 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "install-skills.sh"
 SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
 SCANNER_PATH_SCRIPT = ROOT / "scripts" / "scanner-path.sh"
+SCANNER_PATH_HOOK = ROOT / "hooks" / "put-scanner-on-path.sh"
 SKILL_VETTING = ROOT / "skills" / "engineering" / "skill-vetting"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
@@ -132,12 +133,25 @@ class ScannerRepo:
         self.root = pathlib.Path(folder).resolve()
         (self.root / "scripts").mkdir()
         shutil.copy(SCANNER_PATH_SCRIPT, self.root / "scripts")
+        (self.root / "hooks").mkdir()
+        shutil.copy(SCANNER_PATH_HOOK, self.root / "hooks")
+        self.env_file = self.root / "env-file"
         self.bin = self.root / "skills" / "engineering" / "skill-vetting" / ".venv" / "bin"
         if with_environment:
             self.bin.mkdir(parents=True)
 
     def scanner_path(self):
         return subprocess.run(["bash", str(self.root / "scripts" / "scanner-path.sh")], cwd=self.root, capture_output=True, text=True)
+
+    def session_start(self, environment):
+        return subprocess.run(
+            ["bash", str(self.root / "hooks" / "put-scanner-on-path.sh")],
+            cwd=self.root,
+            env={**os.environ, **environment},
+            input="{}",
+            capture_output=True,
+            text=True,
+        )
 
 
 class ScannerPath(unittest.TestCase):
@@ -156,6 +170,17 @@ class ScannerPath(unittest.TestCase):
             result = repo.scanner_path()
 
         self.assertEqual(result.stdout, "")
+
+
+class ScannerPathHook(unittest.TestCase):
+    def test_session_start_appends_the_scanner_path_line_to_the_claude_env_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=True)
+            repo.env_file.write_text("export ANOTHER_HOOK=1\n")
+
+            repo.session_start({"CLAUDE_ENV_FILE": str(repo.env_file)})
+
+            self.assertEqual(repo.env_file.read_text(), f'export ANOTHER_HOOK=1\nexport PATH="{repo.bin}:$PATH"\n')
 
 
 if __name__ == "__main__":
