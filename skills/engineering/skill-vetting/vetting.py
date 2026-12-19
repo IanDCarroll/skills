@@ -36,10 +36,12 @@ def split_findings(report):
     return dependency, skill
 
 
-def beyond_baseline(findings, baseline):
-    """Matched by rule and surface, never by file and line, so another library's findings can be compared."""
+def beyond_baseline(findings, baseline, repo):
+    """Matched by rule and surface, never by file and line, so another library's findings can be compared.
+    A false positive the user recorded is matched by library, rule, file and evidence, so it survives a moved line."""
     known = {(match["rule"], match["surface"]) for match in baseline["findings"]}
-    return [issue for issue in findings if (issue["id"], issue["surface"]) not in known]
+    dismissed = {(match["rule"], match["file"], match["finding"]) for match in baseline.get("false_positives", []) if match["repo"] == repo}
+    return [issue for issue in findings if (issue["id"], issue["surface"]) not in known and (issue["id"], issue["location"]["file"], issue["finding"]) not in dismissed]
 
 
 def finding_lines(findings):
@@ -84,10 +86,10 @@ class SkillSpectorCli:
         return Scan(finished.returncode, json.loads(finished.stdout))
 
 
-def held_reasons(scan, baseline):
+def held_reasons(scan, baseline, repo):
     """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone."""
     reasons = []
-    beyond = beyond_baseline(split_findings(scan.report)[1], baseline)
+    beyond = beyond_baseline(split_findings(scan.report)[1], baseline, repo)
     if beyond:
         reasons.append(f"{len(beyond)} skill findings beyond the baseline")
     if not scan.report["analysis_completeness"]["is_complete"]:
@@ -135,7 +137,7 @@ def main(argv, host, scanner, baseline):
     reasons = []
     for name, scan in zip(("static scan", "second opinion (claude_cli)"), scans):
         report_scan(name, scan)
-        reasons += held_reasons(scan, baseline)
+        reasons += held_reasons(scan, baseline, arguments.repo)
     if not baseline["reviewed"]:
         reasons.append("the reference baseline is unreviewed")
     if reasons:

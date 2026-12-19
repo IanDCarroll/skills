@@ -102,18 +102,22 @@ def baseline(*matches, reviewed=True):
     return {"reviewed": reviewed, "libraries": [], "findings": [{"rule": rule, "surface": surface} for rule, surface in matches]}
 
 
+def false_positive(repo, rule, file, finding):
+    return {"repo": repo, "rule": rule, "file": file, "finding": finding, "reason": "a list of commands the hook blocks"}
+
+
 class BeyondBaseline(unittest.TestCase):
     def test_a_finding_matching_a_baseline_rule_and_surface_is_within_it_whatever_its_file(self):
         findings = [issue("RP1", "MEDIUM", "other/README.md", 40, "ignore", "docs")]
 
-        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")))
+        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")), "example/skills")
 
         self.assertEqual(beyond, [])
 
     def test_a_baseline_rule_on_another_surface_is_beyond_it(self):
         findings = [issue("RP1", "MEDIUM", "hooks/run.sh", 2, "ignore", "code")]
 
-        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")))
+        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")), "example/skills")
 
         self.assertEqual(len(beyond), 1)
 
@@ -264,6 +268,22 @@ class VetCommand(unittest.TestCase):
         status, output = self.run_command(scanner, "example/skills", against=baseline(("RP1", "docs")))
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_finding_recorded_as_a_false_positive_for_the_library_is_vetted(self):
+        scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
+        against = baseline() | {"false_positives": [false_positive("example/skills", "TM1", "hooks/block.sh", "git reset --hard")]}
+
+        status, output = self.run_command(scanner, "example/skills", against=against)
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_false_positive_recorded_for_another_library_still_holds(self):
+        scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
+        against = baseline() | {"false_positives": [false_positive("other/skills", "TM1", "hooks/block.sh", "git reset --hard")]}
+
+        status, output = self.run_command(scanner, "example/skills", against=against)
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 
     def test_a_run_against_an_unreviewed_baseline_says_so(self):
         _, output = self.run_command(RecordingScanner(), "example/skills", against=baseline(reviewed=False))
