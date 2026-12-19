@@ -1,9 +1,15 @@
 """Builds the reference baseline: the skill findings the reference libraries carry, each as a rule and a surface.
 
 baseline.py OWNER/NAME@COMMIT[:FOLDER] [...] [--output FILE]"""
+import argparse
+import json
 import pathlib
+import shutil
+import sys
+import tempfile
 from dataclasses import dataclass
 
+import provenance
 import vetting
 
 
@@ -36,3 +42,26 @@ def build(host, scanner, references, workdir):
     findings = [{"rule": rule, "surface": surface} for rule, surface in sorted(matches)]
     libraries = [{"repo": reference.repo, "commit": reference.commit, "folder": reference.folder} for reference in references]
     return checks, {"reviewed": False, "libraries": libraries, "findings": findings}
+
+
+def main(argv, host, scanner):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("references", nargs="+", type=reference, help="OWNER/NAME@COMMIT[:FOLDER]; the maintainer is the repo's owner")
+    parser.add_argument("--output", type=pathlib.Path, default=vetting.REFERENCE_BASELINE)
+    arguments = parser.parse_args(argv)
+    with tempfile.TemporaryDirectory() as workdir:
+        checks, built = build(host, scanner, arguments.references, pathlib.Path(workdir))
+    for checked, results in checks:
+        print(f"{checked.repo} {checked.commit}:")
+        for result in results:
+            provenance.report(result)
+    if built is None:
+        print("STOPPED: a reference failed its provenance check or SkillSpector could not finish its scan")
+        return 1
+    arguments.output.write_text(json.dumps(built, indent=2) + "\n")
+    print(f"BUILT {arguments.output}: {len(built['findings'])} rule and surface pairs, unreviewed until the user has reviewed every finding")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), vetting.SkillSpectorCli(shutil.which("skillspector") or str(vetting.USER_LEVEL_INSTALL))))

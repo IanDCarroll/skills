@@ -14,7 +14,8 @@ from dataclasses import dataclass
 
 import provenance
 
-USER_LEVEL_INSTALL = pathlib.Path.home() / ".local" / "share" / "skill-vetting" / "venv" / "bin" / "skillspector"
+USER_LEVEL_INSTALL = pathlib.Path.home() / ".local" / "bin" / "skillspector"
+REFERENCE_BASELINE = pathlib.Path(__file__).resolve().parent / "reference-baseline.json"
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
@@ -145,4 +146,4 @@ def main(argv, host, scanner, baseline):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL))))
+    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL)), json.loads(REFERENCE_BASELINE.read_text())))

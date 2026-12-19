@@ -1,4 +1,7 @@
+import contextlib
 import importlib.util
+import io
+import json
 import pathlib
 import sys
 import unittest
@@ -69,6 +72,33 @@ class ReferenceArgument(unittest.TestCase):
         reference = baseline.reference("example/plugins@" + "a" * 40 + ":library")
 
         self.assertEqual(reference.folder, "library")
+
+
+class BuildCommand(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "release\n"})
+        self.output = provenance_tests.temporary_directory(self) / "reference-baseline.json"
+
+    def run_command(self, repo, scanner):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = baseline.main([f"{repo}@{self.release}", "--output", str(self.output)], provenance_tests.StubHost(self.upstream, repo), scanner)
+        return status, output.getvalue()
+
+    def test_a_built_baseline_is_written_to_its_file(self):
+        self.run_command("example/skills", RecordingScanner(1, report(issue("RP1", "MEDIUM", "a.md", 1, "x", "docs"))))
+
+        self.assertEqual(json.loads(self.output.read_text())["findings"], [{"rule": "RP1", "surface": "docs"}])
+
+    def test_a_built_baseline_is_reported_unreviewed(self):
+        _, output = self.run_command("example/skills", RecordingScanner())
+
+        self.assertIn("unreviewed", output.splitlines()[-1])
+
+    def test_a_reference_that_fails_its_check_writes_no_file(self):
+        status, _ = self.run_command("example/skills", RecordingScanner(2, {}))
+
+        self.assertEqual((status, self.output.exists()), (1, False))
 
 
 if __name__ == "__main__":
