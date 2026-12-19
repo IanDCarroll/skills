@@ -214,5 +214,111 @@
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     }
   ],
-  "reviewed_skips": []
+  "reviewed_skips": [
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "assets/logo.png",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "docs/guide/images/design.jpg",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "docs/guide/images/overnight.jpg",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "docs/guide/images/recipes.jpg",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "docs/guide/images/router.jpg",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "docs/guide/images/understanding.jpg",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "docs/guide/images/verification.jpg",
+      "reason_code": "binary_content",
+      "reason": "plain image, no text chunks, comments or trailing data; only referenced by docs"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/poteto-mode/scripts/watch-pr/policy.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "the enum value \"omit\" (lines 62 and 83) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/poteto-mode/scripts/watch-pr/policy.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "the enum value \"omit\" in test data trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/run.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "stdio: [\"ignore\", ...] (line 165) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/test/cli.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "stdio: \"ignore\" (line 521) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/test/lean-attribute.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "a test title with \"drop\" (line 131) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/test/lean-view.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "a test title with \"strip\" (line 213) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "file": "AGENTS.md",
+      "reason_code": "not_regular_file",
+      "reason": "symlink to CLAUDE.md, removed upstream after v1.3.2"
+    },
+    {
+      "repo": "mattpocock/skills",
+      "folder": null,
+      "file": "SKILL.md",
+      "reason_code": "read_error",
+      "reason": "SkillSpector files the root AGENTS.md symlink's discovery limit under this fixed path; no root SKILL.md is by design"
+    }
+  ]
 }
