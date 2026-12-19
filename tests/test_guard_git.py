@@ -24,6 +24,11 @@ class GuardGit(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_commit_that_skips_hooks_by_the_short_flag_is_blocked(self):
+        result = run_guard('git commit -n -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

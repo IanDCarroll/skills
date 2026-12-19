@@ -22,11 +22,17 @@ class GitCommand:
 def skips_hooks(git):
     if any(is_no_verify(argument) for argument in git.arguments):
         return "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
+    if git.subcommand == "commit" and "n" in short_flags(git.arguments):
+        return "Blocked: hooks are never skipped. Run the failing check directly and fix its cause."
     return None
 
 
 def is_no_verify(argument):
     return len(argument) >= len("--no-veri") and "--no-verify".startswith(argument)
+
+
+def short_flags(arguments):
+    return "".join(argument[1:] for argument in arguments if argument.startswith("-") and not argument.startswith("--"))
 
 
 RULES = [skips_hooks]
