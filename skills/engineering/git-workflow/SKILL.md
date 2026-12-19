@@ -28,7 +28,7 @@ Say **change request** for the general idea. When naming the code host's feature
 
 ## Defaults
 
-- **One branch per story**: cut from the main branch, named short and descriptive, and carrying the story's small cleanups along with it.
+- **One branch per change request**: a spec and all its tickets share one branch and one change request, so a reviewer sees the whole change and can spot patterns across tickets; a standalone issue gets its own. Cut it from the main branch, name it short and descriptive, and carry the small cleanups found along the way.
 - **Change requests stand alone**: each targets the main branch, so it merges on its own, never on top of another open change request.
 - **Change requests open as drafts**: the person decides when one is ready for review and marks it ready themselves; the agent leaves it in draft.
 - **Commit messages are one line**: a capital letter, then a present-tense verb, short and descriptive, such as `Add retry to the download step`.
