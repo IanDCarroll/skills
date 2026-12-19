@@ -17,3 +17,17 @@ jobs:
         run: python3 scripts/check-skills.py
       - name: Tests
         run: python3 -m unittest discover -s tests -v
+
+  skills-lock:
+    runs-on: ubuntu-latest
+    env:
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the locked skills
+        run: scripts/install-skills.sh
+      - name: Check the installed skills against the lock
+        run: npx --no-install skills check --project
