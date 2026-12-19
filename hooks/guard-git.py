@@ -54,7 +54,13 @@ def flags_before_value(cluster):
     return cluster
 
 
-RULES = [skips_hooks]
+def force_pushes(git):
+    if git.subcommand == "push" and "--force" in git.arguments:
+        return "Blocked: force-pushing is for the user to do themselves."
+    return None
+
+
+RULES = [skips_hooks, force_pushes]
 
 
 def git_commands(command_line):

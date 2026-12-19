@@ -89,5 +89,17 @@ class GuardGit(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
 
 
+class GuardForcePush(unittest.TestCase):
+    def test_an_ordinary_push_is_allowed(self):
+        result = run_guard("git push origin feature")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_push_with_the_long_force_flag_is_blocked(self):
+        result = run_guard("git push --force origin feature")
+
+        self.assertEqual(result.returncode, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
