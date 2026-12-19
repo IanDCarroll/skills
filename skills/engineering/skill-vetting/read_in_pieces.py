@@ -4,6 +4,8 @@ read_in_pieces.py FILE --tree TREE [--as-text]"""
 import pathlib
 from typing import NamedTuple
 
+import vetting
+
 
 class Finding(NamedTuple):
     rule: str
@@ -68,3 +70,10 @@ def piece_name(path, as_text):
     """Cutting JavaScript or TypeScript breaks its parse, so those pieces are read as text."""
     name = pathlib.PurePath(path).name
     return f"{name}.txt" if as_text else name
+
+
+def piece_scan(report):
+    """SkillSpector's report on one piece: where each span its parser could not close starts, and what it found."""
+    limits = [skip["parser_diagnostic"]["source_start_offset"] for skip in vetting.skipped_files(report) if skip["reason_code"] == "static_parse_limit"]
+    findings = [Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]) for issue in report["issues"]]
+    return PieceScan(limits, findings)

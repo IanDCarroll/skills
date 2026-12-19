@@ -86,3 +86,34 @@ class PieceName(unittest.TestCase):
         name = read_in_pieces.piece_name("skills/a/run.ts", as_text=True)
 
         self.assertEqual(name, "run.ts.txt")
+
+
+def parse_limit(start, reason_code="static_parse_limit"):
+    return {"reason_code": reason_code, "path": "SKILL.md", "parser_diagnostic": {"source_start_offset": start, "source_end_offset": start + 3}}
+
+
+def skillspector_report(issues=(), skipped=()):
+    return {"issues": list(issues), "analysis_completeness": {"ledger_exceptions": list(skipped), "scope_exclusions": []}}
+
+
+class SkillSpectorReport(unittest.TestCase):
+    def test_a_parse_limit_is_the_start_of_its_span(self):
+        report = skillspector_report(skipped=[parse_limit(42)])
+
+        scan = read_in_pieces.piece_scan(report)
+
+        self.assertEqual(scan.parse_limits, [42])
+
+    def test_a_file_skipped_for_another_reason_is_no_parse_limit(self):
+        report = skillspector_report(skipped=[parse_limit(42, reason_code="binary_content")])
+
+        scan = read_in_pieces.piece_scan(report)
+
+        self.assertEqual(scan.parse_limits, [])
+
+    def test_an_issue_is_a_finding_at_its_start_line(self):
+        report = skillspector_report(issues=[{"id": "TM1", "severity": "HIGH", "finding": "rm -rf", "location": {"file": "SKILL.md", "start_line": 7}}])
+
+        scan = read_in_pieces.piece_scan(report)
+
+        self.assertEqual(scan.findings, [read_in_pieces.Finding("TM1", 7, "HIGH", "rm -rf")])
