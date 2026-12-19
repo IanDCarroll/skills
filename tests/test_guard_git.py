@@ -24,6 +24,21 @@ class GuardGit(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_commit_message_that_starts_with_a_dash_is_allowed(self):
+        result = run_guard('git commit -m "-nothing changes"')
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_the_short_flag_inside_a_cluster_is_blocked(self):
+        result = run_guard('git commit -anm "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_dry_run_push_is_allowed(self):
+        result = run_guard("git push -n origin feature")
+
+        self.assertEqual(result.returncode, 0)
+
     def test_a_commit_that_skips_hooks_by_the_short_flag_is_blocked(self):
         result = run_guard('git commit -n -m "Add a thing"')
 

@@ -11,6 +11,7 @@ import shlex
 import sys
 
 GLOBAL_OPTIONS_WITH_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
+COMMIT_FLAGS_WITH_VALUES = "mFcCt"
 
 
 @dataclasses.dataclass
@@ -32,7 +33,25 @@ def is_no_verify(argument):
 
 
 def short_flags(arguments):
-    return "".join(argument[1:] for argument in arguments if argument.startswith("-") and not argument.startswith("--"))
+    flags = ""
+    takes_value = False
+    for argument in arguments:
+        if takes_value:
+            takes_value = False
+        elif argument == "--":
+            break
+        elif argument.startswith("-") and not argument.startswith("--"):
+            cluster = flags_before_value(argument[1:])
+            flags += cluster
+            takes_value = cluster == argument[1:] and cluster[-1:] in COMMIT_FLAGS_WITH_VALUES
+    return flags
+
+
+def flags_before_value(cluster):
+    for index, flag in enumerate(cluster):
+        if flag in COMMIT_FLAGS_WITH_VALUES:
+            return cluster[:index + 1]
+    return cluster
 
 
 RULES = [skips_hooks]
