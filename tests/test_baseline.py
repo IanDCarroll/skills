@@ -95,6 +95,14 @@ class BuildCommand(unittest.TestCase):
 
         self.assertIn("unreviewed", output.splitlines()[-1])
 
+    def test_a_rebuilt_baseline_keeps_the_recorded_false_positives(self):
+        recorded = [{"repo": "example/skills", "rule": "TM1", "file": "hooks/block.sh", "finding": "git reset --hard", "reason": "a list of commands the hook blocks"}]
+        self.output.write_text(json.dumps({"reviewed": True, "libraries": [], "findings": [], "false_positives": recorded}))
+
+        self.run_command("example/skills", RecordingScanner())
+
+        self.assertEqual(json.loads(self.output.read_text())["false_positives"], recorded)
+
     def test_a_reference_that_fails_its_check_writes_no_file(self):
         status, _ = self.run_command("example/skills", RecordingScanner(2, {}))
 

@@ -58,6 +58,8 @@ def main(argv, host, scanner):
     if built is None:
         print("STOPPED: a reference failed its provenance check or SkillSpector could not finish its scan")
         return 1
+    if arguments.output.exists():
+        built["false_positives"] = json.loads(arguments.output.read_text()).get("false_positives", [])
     arguments.output.write_text(json.dumps(built, indent=2) + "\n")
     print(f"BUILT {arguments.output}: {len(built['findings'])} rule and surface pairs, unreviewed until the user has reviewed every finding")
     return 0
