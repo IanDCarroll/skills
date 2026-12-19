@@ -626,6 +626,11 @@ class TriagedLibraries(unittest.TestCase):
 
         self.assertEqual(libraries, [library("example/skills", self.release)])
 
+    def test_a_vetted_library_replaces_its_entry_at_an_older_commit(self):
+        libraries = self.libraries_after([library("example/skills", "0" * 40), library("other/skills", "1" * 40)])
+
+        self.assertEqual(libraries, [library("example/skills", self.release), library("other/skills", "1" * 40)])
+
 
 if __name__ == "__main__":
     unittest.main()

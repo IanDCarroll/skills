@@ -203,7 +203,10 @@ def report_scan(name, scan):
 
 
 def with_triaged_library(records, repo, commit, folder):
-    return records | {"libraries": records["libraries"] + [{"repo": repo, "commit": commit, "folder": folder}]}
+    """A library is its repo and the folder it lives in, so a new commit replaces its entry in place."""
+    entry = {"repo": repo, "commit": commit, "folder": folder}
+    libraries = [entry if (listed["repo"], listed["folder"]) == (repo, folder) else listed for listed in records["libraries"]]
+    return records | {"libraries": libraries if entry in libraries else libraries + [entry]}
 
 
 def parse(argv):
