@@ -1,6 +1,6 @@
 """Scans the commit provenance approved with SkillSpector, after the provenance checks pass.
 
-vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]"""
+vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion] [--records FILE]"""
 import argparse
 import collections
 import json
@@ -211,11 +211,13 @@ def parse(argv):
     parser.add_argument("--marketplace-commit", help="the full commit a marketplace picked; it is the one scanned")
     parser.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library")
     parser.add_argument("--second-opinion", action="store_true", help="also scan with the model stage through the local claude login")
+    parser.add_argument("--records", type=pathlib.Path, default=RECORDS)
     return parser.parse_args(argv)
 
 
-def main(argv, host, scanner, records):
+def main(argv, host, scanner):
     arguments = parse(argv)
+    records = json.loads(arguments.records.read_text())
     with tempfile.TemporaryDirectory() as workdir:
         results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion, arguments.folder)
     for result in results:
@@ -240,4 +242,4 @@ def main(argv, host, scanner, records):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL)), json.loads(RECORDS.read_text())))
+    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL))))

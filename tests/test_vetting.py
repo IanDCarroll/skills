@@ -2,6 +2,7 @@ import contextlib
 import itertools
 import importlib.util
 import io
+import json
 import pathlib
 import sys
 import unittest
@@ -137,6 +138,12 @@ class DependencyFindings(unittest.TestCase):
 
 def records(reviewed_findings=(), reviewed_skips=(), categories=(), conditions=()):
     return {"libraries": [], "reviewed_findings": list(reviewed_findings), "reviewed_skips": list(reviewed_skips), "categories": list(categories), "conditions": list(conditions)}
+
+
+def records_file(test, contents):
+    path = provenance_tests.temporary_directory(test) / "triage-records.json"
+    path.write_text(json.dumps(contents, indent=2) + "\n")
+    return path
 
 
 def false_positive(repo, rule, file, line, folder=None):
@@ -372,7 +379,7 @@ class VetAFolderCommand(unittest.TestCase):
         against = records([false_positive("example/plugins", "TM1", "hooks/block.sh", "git reset --hard", folder=recorded_folder)])
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = vetting.main(["example/plugins", self.release, "--folder", "library"], provenance_tests.StubHost(self.upstream, "example/plugins"), self.scanner, against)
+            status = vetting.main(["example/plugins", self.release, "--folder", "library", "--records", str(records_file(self, against))], provenance_tests.StubHost(self.upstream, "example/plugins"), self.scanner)
         return status, output.getvalue()
 
     def test_a_folder_named_on_the_command_line_is_scanned_alone(self):
@@ -404,7 +411,7 @@ class VetNamedSkillCommand(unittest.TestCase):
         scanner = RecordingScanner(1, report(issue("AS3", "MEDIUM", "README.md", 3, f"skills/{named}/SKILL.md", "docs")))
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = vetting.main(["example/skills", self.release], provenance_tests.StubHost(self.upstream, "example/skills"), scanner, records(conditions=[in_library_condition()]))
+            status = vetting.main(["example/skills", self.release, "--records", str(records_file(self, records(conditions=[in_library_condition()])))], provenance_tests.StubHost(self.upstream, "example/skills"), scanner)
         return status, output.getvalue()
 
     def test_a_finding_naming_a_skill_in_the_scanned_tree_is_vetted(self):
@@ -447,7 +454,7 @@ class VetCommand(unittest.TestCase):
         host = provenance_tests.StubHost(self.upstream, repo)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = vetting.main([repo, self.release, *options], host, scanner, against or records())
+            status = vetting.main([repo, self.release, *options, "--records", str(records_file(self, against or records()))], host, scanner)
         return status, output.getvalue()
 
     def test_a_failed_provenance_check_stops_before_the_scan(self):
