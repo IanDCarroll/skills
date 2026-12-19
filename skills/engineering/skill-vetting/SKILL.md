@@ -26,6 +26,8 @@ uv tool install --managed-python --python 3.13 --constraints <this skill's folde
 
 `--managed-python` keeps uv from picking up another Python 3.13 already on the machine, and `--constraints` holds every dependency to its pin. Check it with `skillspector --version`.
 
+It installs from git, never from PyPI: the `skillspector` name on PyPI has carried malicious releases ([MAL-2026-6561](https://osv.dev/vulnerability/MAL-2026-6561)).
+
 Follow detect, ask, fall back from `AGENTS.md`: use the tools if they are installed; if one is missing, ask once before fetching it; if the answer is no or the fetch fails, say only "Tools not used to analyze; proceeding with manual alone." and run each step below by hand, with the code host's web pages and a fresh clone.
 
 ## Provenance
@@ -126,3 +128,14 @@ Done when the user has answered, and on a yes, the second scan's findings are re
 When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding and skipped file, record the false positives, accepted findings and safe skipped files, link any existing upstream report, and draft the rest for the user's yes.
 
 Done when every finding the user pursued has a verdict and its outcome.
+
+## Your own library
+
+A library the user maintains is not installed from a release, so its provenance is whether the local checkout matches what the remote holds, and its vetting covers only what it carries itself:
+
+- **Repo**: push the branch, then run `provenance.py check OWNER/NAME COMMIT --maintainer OWNER`. The repo check passes with the user as the maintainer. The ancestry check fails for a commit on a branch other than the default branch, and that is expected here.
+- **Local against remote**: export the pushed commit with `git archive COMMIT | tar -x -C EXPORT`, then `provenance.py compare OWNER/NAME COMMIT EXPORT` reports no difference.
+- **The libraries it vetted**: rerun `vetting.py` for each entry in `libraries` in `triage-records.json`, at its commit and folder. Each ends `VETTED`.
+- **Its own text**: delete `triage-records.json` from the export, since it holds the other libraries' flagged lines and the step above covers them, then run `skillspector scan EXPORT --no-llm --format json`. Judge each finding and skipped file as [`TRIAGE.md`](TRIAGE.md) step 1 describes, and leave the dependency findings to the package check.
+
+Done when the compare matches, every listed library ends `VETTED`, and every finding in the library's own text has a verdict.
