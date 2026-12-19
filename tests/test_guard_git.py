@@ -130,6 +130,11 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_push_option_value_that_starts_with_a_dash_is_allowed(self):
+        result = run_guard("git push -o -fast-lane origin feature")
+
+        self.assertEqual(result.returncode, 0)
+
 
 if __name__ == "__main__":
     unittest.main()
