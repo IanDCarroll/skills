@@ -4,7 +4,8 @@
       {
         "matcher": "startup|resume",
         "hooks": [
-          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/hooks/check-installed-skills.py\"" }
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/hooks/check-installed-skills.py\"" },
+          { "type": "command", "command": "bash \"$CLAUDE_PROJECT_DIR/hooks/put-scanner-on-path.sh\"" }
         ]
       }
     ]
