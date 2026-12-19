@@ -145,5 +145,70 @@ class SignatureRecord(unittest.TestCase):
         self.assertIn("'example'", result.message)
 
 
+class StubHost:
+    def __init__(self, upstream, repo, fork=False):
+        self.upstream = upstream
+        self.answer = repo_answer(repo, fork)
+
+    def repo(self, name):
+        return self.answer
+
+    def commit(self, name, sha):
+        return commit_answer(False, "example", reason="unsigned")
+
+    def clone_url(self, name):
+        return str(self.upstream)
+
+
+class RunChecks(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.commits = make_upstream(self)
+
+    def run_checks(self, host, repo, commit, **options):
+        return provenance.run_checks(host, repo, commit, temporary_directory(self), **options)
+
+    def test_a_library_from_its_maintainer_passes_steps_two_to_four(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        results = self.run_checks(host, "example/skills", self.commits["latest"], maintainer="example")
+
+        self.assertEqual([(result.check, result.passed) for result in results], [("repo", True), ("ancestry", True), ("signature", True)])
+
+    def test_the_repo_owner_is_the_maintainer_when_none_is_named(self):
+        host = StubHost(self.upstream, "repackager/skills")
+
+        results = self.run_checks(host, "repackager/skills", self.commits["latest"])
+
+        self.assertTrue(results[0].passed)
+
+    def test_a_failed_repo_check_stops_the_run(self):
+        host = StubHost(self.upstream, "examp1e/skills")
+
+        results = self.run_checks(host, "examp1e/skills", self.commits["latest"], maintainer="example")
+
+        self.assertEqual([result.check for result in results], ["repo"])
+
+    def test_an_imposter_commit_stops_the_run(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        results = self.run_checks(host, "example/skills", "0" * 40, maintainer="example")
+
+        self.assertEqual([result.check for result in results], ["repo", "ancestry"])
+
+    def test_a_marketplace_s_commit_gets_its_own_ancestry_and_signature_checks(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        results = self.run_checks(host, "example/skills", self.commits["latest"], marketplace_commit=self.commits["hotfix"])
+
+        self.assertEqual([result.check for result in results[3:]], ["marketplace ancestry", "marketplace signature"])
+
+    def test_a_marketplace_s_imposter_commit_fails(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        results = self.run_checks(host, "example/skills", self.commits["latest"], marketplace_commit="0" * 40)
+
+        self.assertFalse(results[-1].passed)
+
+
 if __name__ == "__main__":
     unittest.main()

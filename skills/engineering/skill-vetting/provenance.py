@@ -1,6 +1,6 @@
 """Checks that a skills library comes from its maintainer, before it is vetted."""
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass
@@ -53,3 +53,23 @@ def record_signature(answer):
     if signer == "web-flow":
         return Result("signature", True, "recorded: verified with the code host's web-flow key, made in its web editor")
     return Result("signature", True, f"recorded: verified with the key of committer '{signer}'")
+
+
+def check_commit(host, repo, clone, commit, default_branch):
+    ancestry = check_ancestry(clone, commit, default_branch)
+    if not ancestry.passed:
+        return [ancestry]
+    return [ancestry, record_signature(host.commit(repo, commit))]
+
+
+def run_checks(host, repo, commit, workdir, maintainer=None, marketplace_commit=None):
+    answer = host.repo(repo)
+    results = [check_repo(answer, repo, maintainer or repo.split("/")[0])]
+    if not results[-1].passed:
+        return results
+    clone = fresh_clone(host.clone_url(repo), workdir / "clone")
+    results += check_commit(host, repo, clone, commit, answer["default_branch"])
+    if not results[-1].passed or not marketplace_commit:
+        return results
+    marketplace = check_commit(host, repo, clone, marketplace_commit, answer["default_branch"])
+    return results + [replace(result, check=f"marketplace {result.check}") for result in marketplace]
