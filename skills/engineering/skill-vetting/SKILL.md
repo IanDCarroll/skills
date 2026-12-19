@@ -103,7 +103,7 @@ Judge each finding by what the flagged line does, and lean on scripts, hooks and
 
 A well-kept library still has findings: most land on prose in Markdown. So the verdict compares the library with libraries the user trusts. `reference-baseline.json` beside this file lists every skill finding the reference libraries carry, as a pair of SkillSpector's rule and the **surface** it landed on (`instructions`, `docs`, `comments`, `code`, `tests` or `config`, SkillSpector's own label), with the commits it was built from.
 
-A finding is within the baseline when its rule and surface match a pair in it, or when the user recorded it as a false positive for that library in triage (step 9). File and line never count, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
+A finding is within the baseline when its rule and surface match a pair in it, or when the user recorded it as a false positive for that library in triage (step 9). A pair never counts file and line, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
 
 The references pass only once the user has reviewed their findings. Until then the file says `"reviewed": false`, and every run against it ends `HELD` and says the baseline is unreviewed. Only the user sets it to `true`.
 
