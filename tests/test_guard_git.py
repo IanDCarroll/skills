@@ -24,6 +24,31 @@ class GuardGit(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_the_block_message_says_hooks_are_never_skipped(self):
+        result = run_guard("git push --no-verify")
+
+        self.assertRegex(result.stderr, r"(?i)never skipped")
+
+    def test_the_block_message_says_to_run_the_failing_check_directly(self):
+        result = run_guard("git push --no-verify")
+
+        self.assertRegex(result.stderr, r"(?i)failing check directly")
+
+    def test_the_block_message_says_to_fix_the_cause(self):
+        result = run_guard("git push --no-verify")
+
+        self.assertRegex(result.stderr, r"(?i)fix its cause")
+
+    def test_a_chained_command_that_skips_hooks_is_blocked(self):
+        result = run_guard("git add . && git -C sub commit --no-verify")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_command_that_only_mentions_the_flag_is_allowed(self):
+        result = run_guard('echo "git --no-verify is never used here"')
+
+        self.assertEqual(result.returncode, 0)
+
     def test_a_commit_message_that_starts_with_a_dash_is_allowed(self):
         result = run_guard('git commit -m "-nothing changes"')
 
