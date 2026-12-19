@@ -55,6 +55,13 @@ def check_ancestry(clone, commit, default_branch):
     return Result("ancestry", False, f"{commit} is on no branch or tag: an imposter")
 
 
+def newer_release_tags(commit, listing):
+    """Each release tag after the locked commit's own tag, in the order the code host lists them."""
+    tags = [line.split("\trefs/tags/") for line in listing.splitlines()]
+    locked = [sha for sha, _ in tags].index(commit)
+    return [name for _, name in tags[locked + 1:]]
+
+
 def record_signature(answer):
     verification = answer["commit"]["verification"]
     if not verification["verified"]:

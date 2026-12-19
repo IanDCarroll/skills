@@ -137,6 +137,19 @@ class AncestryCheck(unittest.TestCase):
         self.assertIn("imposter", result.message)
 
 
+def tag_lines(tags):
+    return "".join(f"{sha}\trefs/tags/{name}\n" for name, sha in tags.items())
+
+
+class NewerReleaseTags(unittest.TestCase):
+    def test_the_tags_after_the_locked_commit_s_tag_are_newer(self):
+        listing = tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40, "v1.2.0": "c" * 40})
+
+        newer = provenance.newer_release_tags("b" * 40, listing)
+
+        self.assertEqual(newer, ["v1.2.0"])
+
+
 def commit_answer(verified, committer_login, reason="valid"):
     return {"commit": {"verification": {"verified": verified, "reason": reason}}, "committer": {"login": committer_login}}
 
