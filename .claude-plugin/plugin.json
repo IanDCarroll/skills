@@ -9,5 +9,5 @@
   "repository": "https://github.com/IanDCarroll/skills",
   "license": "MIT",
   "keywords": ["skills", "discovery", "reuse", "engineering"],
-  "skills": []
+  "skills": ["./skills/engineering/git-workflow"]
 }
