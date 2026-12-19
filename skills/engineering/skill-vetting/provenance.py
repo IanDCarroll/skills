@@ -97,11 +97,16 @@ def differences(upstream, installed):
     return found
 
 
-def compare_installed(host, repo, commit, installed, workdir):
+def tree_at(host, repo, commit, workdir):
     clone = fresh_clone(host.clone_url(repo), workdir / "clone")
     tree = workdir / "tree"
     tree.mkdir()
     git(clone, f"--work-tree={tree}", "checkout", commit, "--", ".")
+    return tree
+
+
+def compare_installed(host, repo, commit, installed, workdir):
+    tree = tree_at(host, repo, commit, workdir)
     found = differences(tree, pathlib.Path(installed))
     if found:
         return Result("installed copy", False, f"differs from {repo} at {commit}: " + "; ".join(found))
