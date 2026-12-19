@@ -8,3 +8,7 @@ def scan_command(executable, tree, second_opinion, environment):
     if second_opinion:
         return [executable, "scan", "--format", "json", "--", str(tree)], environment | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
     return [executable, "scan", "--format", "json", "--no-llm", "--", str(tree)], environment
+
+
+def finding_lines(report):
+    return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in report["issues"]]
