@@ -79,6 +79,16 @@ python3 <this skill's folder>/provenance.py compare OWNER/NAME COMMIT INSTALLED_
 
 It lists each file only upstream, only installed, or different, and exits 1 on any difference. Done when the result is reported, with every difference named.
 
+### Newer releases
+
+To see whether upstream has released since a locked commit:
+
+```bash
+python3 <this skill's folder>/provenance.py releases OWNER/NAME COMMIT
+```
+
+It reads the repo's tags and prints `NEWER RELEASE OWNER/NAME COMMIT: TAG` for each release tag whose version number is higher than the locked commit's tag, or `NO NEWER RELEASE OWNER/NAME COMMIT`. It always exits 0: a newer release is news, and the lock moves to it only as a reviewed diff after this skill passes it.
+
 ## Vetting
 
 Vetting covers skills only: the library's `SKILL.md` files, scripts, hooks and settings. Packages are a separate check with their own tools: npm and PyPI dependencies, and the packages an MCP server's launch command fetches (`npx`, `uvx`, `docker`). Say so in the report, and name each package and each `.mcp.json` server command the library carries, for that check.
