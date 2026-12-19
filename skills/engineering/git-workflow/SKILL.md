@@ -2,7 +2,7 @@
 name: git-workflow
 description: Branches, commits and change requests that follow the repo's own conventions first. Use when creating a branch, writing a commit, or opening or updating a change request.
 metadata:
-  status: draft
+  status: ready
 ---
 
 # git-workflow
