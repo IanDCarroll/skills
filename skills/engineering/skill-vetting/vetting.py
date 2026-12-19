@@ -1,6 +1,6 @@
 """Scans the commit provenance approved with SkillSpector, after the provenance checks pass.
 
-vetting.py REPO COMMIT [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]"""
+vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]"""
 import argparse
 import json
 import os
@@ -36,11 +36,12 @@ def split_findings(report):
     return dependency, skill
 
 
-def beyond_baseline(findings, baseline, repo):
+def beyond_baseline(findings, baseline, repo, folder=None):
     """Matched by rule and surface, never by file and line, so another library's findings can be compared.
-    A false positive the user recorded is matched by library, rule, file and evidence, so it survives a moved line."""
+    A false positive the user recorded is matched by library, rule, file and evidence, so it survives a moved line;
+    the library is its repo and the folder it lives in, so a record cannot match the same path in another folder."""
     known = {(match["rule"], match["surface"]) for match in baseline["findings"]}
-    dismissed = {(match["rule"], match["file"], match["finding"]) for match in baseline.get("false_positives", []) if match["repo"] == repo}
+    dismissed = {(match["rule"], match["file"], match["finding"]) for match in baseline.get("false_positives", []) if (match["repo"], match["folder"]) == (repo, folder)}
     return [issue for issue in findings if (issue["id"], issue["surface"]) not in known and (issue["id"], issue["location"]["file"], issue["finding"]) not in dismissed]
 
 
@@ -96,11 +97,11 @@ class SkillSpectorCli:
         return Scan(finished.returncode, json.loads(finished.stdout))
 
 
-def held_reasons(scan, baseline, repo):
+def held_reasons(scan, baseline, repo, folder):
     """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone.
     Partial coverage passes when every skipped file is of a kind the reference scans also skip; a partial scan that names no skipped file holds."""
     reasons = []
-    beyond = beyond_baseline(split_findings(scan.report)[1], baseline, repo)
+    beyond = beyond_baseline(split_findings(scan.report)[1], baseline, repo, folder)
     if beyond:
         reasons.append(f"{len(beyond)} skill findings beyond the baseline")
     completeness = scan.report["analysis_completeness"]
@@ -135,6 +136,7 @@ def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", help="owner/name")
     parser.add_argument("commit", help="the full commit to install")
+    parser.add_argument("--folder", help="the folder the library lives in, when it shares its repo")
     parser.add_argument("--maintainer", help="the owner found in step 1; defaults to the repo's owner")
     parser.add_argument("--marketplace-commit", help="the full commit a marketplace picked; it is the one scanned")
     parser.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library")
@@ -145,7 +147,7 @@ def parse(argv):
 def main(argv, host, scanner, baseline):
     arguments = parse(argv)
     with tempfile.TemporaryDirectory() as workdir:
-        results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion)
+        results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion, arguments.folder)
     for result in results:
         provenance.report(result)
     if not scans:
@@ -158,7 +160,7 @@ def main(argv, host, scanner, baseline):
     reasons = []
     for name, scan in zip(("static scan", "second opinion (claude_cli)"), scans):
         report_scan(name, scan)
-        reasons += held_reasons(scan, baseline, arguments.repo)
+        reasons += held_reasons(scan, baseline, arguments.repo, arguments.folder)
     if not baseline["reviewed"]:
         reasons.append("the reference baseline is unreviewed")
     if reasons:

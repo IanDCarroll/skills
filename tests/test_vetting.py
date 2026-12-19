@@ -106,8 +106,8 @@ def baseline(*matches, reviewed=True, skip_kinds=()):
     return {"reviewed": reviewed, "libraries": [], "findings": [{"rule": rule, "surface": surface} for rule, surface in matches], "skip_kinds": list(skip_kinds)}
 
 
-def false_positive(repo, rule, file, finding):
-    return {"repo": repo, "rule": rule, "file": file, "finding": finding, "reason": "a list of commands the hook blocks"}
+def false_positive(repo, rule, file, finding, folder=None):
+    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "finding": finding, "reason": "a list of commands the hook blocks"}
 
 
 class BeyondBaseline(unittest.TestCase):
@@ -195,6 +195,39 @@ class VetAFolder(unittest.TestCase):
         vetting.vet(provenance_tests.StubHost(upstream, "example/plugins"), scanner, "example/plugins", release, provenance_tests.temporary_directory(self), folder="library")
 
         self.assertEqual(scanner.calls[0]["skill"], "library\n")
+
+
+class VetAFolderCommand(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "repo\n", "library/SKILL.md": "library\n"})
+        self.scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
+
+    def run_command(self, recorded_folder):
+        against = baseline() | {"false_positives": [false_positive("example/plugins", "TM1", "hooks/block.sh", "git reset --hard", folder=recorded_folder)]}
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = vetting.main(["example/plugins", self.release, "--folder", "library"], provenance_tests.StubHost(self.upstream, "example/plugins"), self.scanner, against)
+        return status, output.getvalue()
+
+    def test_a_folder_named_on_the_command_line_is_scanned_alone(self):
+        self.run_command("library")
+
+        self.assertEqual(self.scanner.calls[0]["skill"], "library\n")
+
+    def test_a_false_positive_recorded_for_the_library_s_folder_is_vetted(self):
+        status, output = self.run_command("library")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_false_positive_recorded_for_another_folder_of_the_repo_still_holds(self):
+        status, output = self.run_command("other")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_a_false_positive_recorded_for_the_whole_repo_still_holds_a_folder(self):
+        status, output = self.run_command(None)
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 
 
 class VetCommand(unittest.TestCase):
