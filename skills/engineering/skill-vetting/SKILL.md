@@ -11,7 +11,7 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py`, the scan is `vetting.py`, the reference baseline is built by `baseline.py` and a false positive is recorded against it by `false_positive.py`, all beside this file. They need Python 3 and four outside tools:
+The provenance checks are `provenance.py` and the scan is `vetting.py`. Triage records a false positive with `false_positive.py` and a reviewed skipped file with `skipped_file.py`, in `triage-records.json`. All are beside this file. They need Python 3 and four outside tools:
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
@@ -89,33 +89,26 @@ The scan sees exactly the commit that gets installed, checked out from a fresh c
 
 The scan is static (`--no-llm`): no file contents leave the machine. SkillSpector still sends the names and versions of declared dependencies to OSV.dev to look up known vulnerabilities.
 
-It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. Then it names each skipped file with SkillSpector's reason for skipping it, such as `static_parse_limit` (its bounded parser could not fully resolve an expression) or `not_regular_file` (a symlink). The dependency findings follow under their own heading. Its last line is one of:
+It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. Then it names each skipped file with SkillSpector's reason for skipping it, such as `static_parse_limit` (its bounded parser could not fully resolve an expression) or `not_regular_file` (a symlink). The dependency findings follow under their own heading. Then, under a `not yet triaged` heading, it lists each skill finding and skipped file that no triage record names: the list for step 9. Its last line is one of:
 
-- `VETTED OWNER/NAME COMMIT`, exit 0: no skill finding is beyond the reference baseline, every skipped file is of a kind the reference scans also skip, and the baseline is reviewed.
-- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's review of every finding. The reasons name the count of skill findings beyond the baseline, each kind of skipped file the reference scans do not skip, partial coverage that names no skipped file, or an unreviewed baseline.
+- `VETTED OWNER/NAME COMMIT`, exit 0: a triage record names every skill finding and every skipped file.
+- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's triage. The reasons count the skill findings and the skipped files not yet triaged, or name partial coverage that names no skipped file.
 - `STOPPED: ...`, exit 1: provenance failed or SkillSpector could not finish the scan.
 
 SkillSpector's own recommendation is reported but does not decide the verdict, because it counts the dependency findings too.
 
 Judge each finding by what the flagged line does, and lean on scripts, hooks and settings, which run code.
 
-### The reference baseline
+### Triage records
 
-A well-kept library still has findings: most land on prose in Markdown. So the verdict compares the library with libraries the user trusts. `reference-baseline.json` beside this file lists every skill finding the reference libraries carry, as a pair of SkillSpector's rule and the **surface** it landed on (`instructions`, `docs`, `comments`, `code`, `tests` or `config`, SkillSpector's own label), with the commits it was built from. It also lists the **skip kinds**: SkillSpector's reason for each file the reference scans skipped (its `reason_code`, from `ledger_exceptions` and `scope_exclusions` under `analysis_completeness`).
+A well-kept library still has findings: most land on prose in Markdown. So every finding and every skipped file holds the run until the user has triaged it, and `triage-records.json` beside this file keeps what they decided, per library. A library is its repo and the folder it lives in, so a record never matches the same path in another folder of the repo. The file holds:
 
-A finding is within the baseline when its rule and surface match a pair in it, or when the user recorded it as a false positive for that library in triage (step 9). A pair never counts file and line, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
+- **`false_positives`**: each finding the user judged a false positive, by library, SkillSpector's rule, file and flagged text, with the reason. It never names the line, so it survives a moved line, and it holds again when the flagged text changes.
+- **`reviewed_skips`**: each skipped file the user reviewed, by library, file and SkillSpector's reason for skipping it (its `reason_code`, from `ledger_exceptions` and `scope_exclusions` under `analysis_completeness`), with the reason it is safe unscanned.
+- **`categories`**: a rule (`"rule"`) or a skip kind (`"skip_kind"`) that passes in every library. It is only for a category determined never to be an issue, and each entry carries its reason and who reviewed it (`reviewed_by`). Only the user adds one. It starts empty.
+- **`libraries`**: the libraries the user has triaged, with the commit each was triaged at.
 
-Coverage is judged the same way. A partial scan passes coverage when every file it skipped is of a kind the reference scans also skip, since the libraries the user trusts carry the same gap. A skip of any other kind holds the run, even in a scan SkillSpector calls complete.
-
-The references pass only once the user has reviewed their findings. Until then the file says `"reviewed": false`, and every run against it ends `HELD` and says the baseline is unreviewed. Only the user sets it to `true`.
-
-To rebuild it, for example when a reference library releases:
-
-```bash
-python3 <this skill's folder>/baseline.py OWNER/NAME@COMMIT[:FOLDER] [...]
-```
-
-Each reference runs the provenance checks with its repo's owner as the maintainer, and is scanned only when they pass. `:FOLDER` scans one folder of a repo that holds several libraries. Any failure writes nothing. A rebuilt baseline is always unreviewed, so walk the user through its findings again.
+A new library holds on every finding until each is triaged, and that is intended: a record suppresses one finding in one library, never a whole class. When a large group of findings shares one cause, triage may propose a category entry for the user's review.
 
 Done when every finding is reported to the user with its file and severity, and the run ends `VETTED`, `HELD` or `STOPPED`.
 
@@ -129,6 +122,6 @@ Done when the user has answered, and on a yes, the second scan's findings are re
 
 ### 9. Triage the findings the user pursues
 
-When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding real or a false positive, record the false positives, link any existing upstream report, and draft the rest for the user's yes.
+When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding and skipped file, record the false positives and safe skipped files, link any existing upstream report, and draft the rest for the user's yes.
 
 Done when every finding the user pursued has a verdict and its outcome.

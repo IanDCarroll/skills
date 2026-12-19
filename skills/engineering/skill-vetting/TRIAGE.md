@@ -1,6 +1,6 @@
 # Triage
 
-A scan finding is a **lead**, not a verdict. Triage turns each lead the user wants to pursue into one of three outcomes: a false positive recorded against the reference baseline, a link to the library's existing report, or a draft report that waits for the user's yes.
+A scan finding is a **lead**, not a verdict. Triage turns each lead the user wants to pursue into one of three outcomes: a false positive recorded in `triage-records.json`, a link to the library's existing report, or a draft report that waits for the user's yes.
 
 Work at the scanned commit, in the fresh clone the scan used or a new one, so the evidence is the code that would be installed.
 
@@ -16,19 +16,24 @@ The rule's name is the scanner's guess at the danger. A lead is **real** when th
 
 For a dependency finding (SC1, SC4, SC5, SC6, SC10), also read the library's current default branch: a package that is no longer there, or now sits at a fixed version, is already resolved. For a known vulnerability, look up the advisory's fixed version and say whether the package reaches the people who install the skills or only the maintainers' own tooling, and on which platforms the advisory applies.
 
-Done when every lead has a verdict, real or false positive, with the file and line and one sentence on why.
+A **skipped file** is a lead too: SkillSpector could not read it, so read it yourself. Open it, or inspect it for an image or other binary (text chunks, comments, data after its end marker), and say what the library does with it. It is safe unscanned when nothing in it is text an agent would act on or code the library runs.
+
+Done when every lead has a verdict, real or false positive (safe or not, for a skipped file), with the file and line and one sentence on why.
 
 ## 2. Record the false positives
 
-Show the user each false positive with its reason. On their yes, record it so it stops holding that library:
+Show the user each false positive and each safe skipped file with its reason. On their yes, record it so it stops holding that library:
 
 ```bash
 python3 <this skill's folder>/false_positive.py OWNER/NAME RULE FILE 'FINDING' --reason 'WHY' [--folder FOLDER]
+python3 <this skill's folder>/skipped_file.py OWNER/NAME FILE REASON_CODE --reason 'WHY' [--folder FOLDER]
 ```
 
-`FILE` and `FINDING` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING`). The record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo. A rebuilt baseline keeps the records.
+`FILE`, `FINDING` and `REASON_CODE` are exactly as the scan printed them (`SEVERITY FILE:LINE RULE: FINDING` for a finding, `FILE: REASON_CODE, message` for a skipped file). A false positive's record matches that library, rule, file and evidence, never the line, so it survives a moved line and holds again when the evidence changes. Pass `--folder` when the library lives in a folder of a larger repo, the same folder the scan was given: the record names that folder, so it never matches the same path in another folder of the repo.
 
-Done when every false positive the user agreed to is recorded.
+Record one finding or file at a time, never a whole rule or skip kind. When many leads share one cause, propose a category entry to the user instead, with its reason; only the user adds it to `categories` in `triage-records.json`, and only for a category that can never be an issue.
+
+Done when every false positive and safe skipped file the user agreed to is recorded.
 
 ## 3. Look for an existing report
 
