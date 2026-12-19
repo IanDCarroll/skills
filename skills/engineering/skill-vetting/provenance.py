@@ -1,4 +1,5 @@
 """Checks that a skills library comes from its maintainer, before it is vetted."""
+import subprocess
 from dataclasses import dataclass
 
 
@@ -18,3 +19,27 @@ def check_repo(answer, repo, maintainer):
     if owner != maintainer:
         return Result("repo", False, f"owner '{owner}' is not the maintainer '{maintainer}'")
     return Result("repo", True, f"'{repo}' is not a fork and is owned by the maintainer '{maintainer}'")
+
+
+def git(directory, *arguments):
+    return subprocess.run(["git", "-C", str(directory), *arguments], check=True, capture_output=True, text=True).stdout
+
+
+def fresh_clone(url, directory):
+    subprocess.run(["git", "clone", "--quiet", url, str(directory)], check=True, capture_output=True, text=True)
+    return directory
+
+
+def check_ancestry(clone, commit, default_branch):
+    found = subprocess.run(["git", "-C", str(clone), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True)
+    if found.returncode != 0:
+        return Result("ancestry", False, f"{commit} is not in a fresh clone: an imposter, on no branch or tag")
+    tags = git(clone, "tag", "--contains", commit).split()
+    if tags:
+        return Result("ancestry", True, f"{commit} is on release tag {tags[0]}")
+    branches = [line.strip() for line in git(clone, "branch", "-r", "--contains", commit).splitlines()]
+    if f"origin/{default_branch}" in branches:
+        return Result("ancestry", True, f"{commit} is on the default branch {default_branch}")
+    if branches:
+        return Result("ancestry", False, f"{commit} is on {', '.join(branches)} but on no release tag or the default branch {default_branch}")
+    return Result("ancestry", False, f"{commit} is on no branch or tag: an imposter")
