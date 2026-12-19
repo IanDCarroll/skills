@@ -170,6 +170,13 @@ class NewerReleaseTags(unittest.TestCase):
 
         self.assertEqual(newer, ["skills@1.2.0"])
 
+    def test_a_commit_on_no_tag_has_no_newer_tags_to_list(self):
+        listing = tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40})
+
+        newer = provenance.newer_release_tags("c" * 40, listing)
+
+        self.assertIsNone(newer)
+
 
 def commit_answer(verified, committer_login, reason="valid"):
     return {"commit": {"verification": {"verified": verified, "reason": reason}}, "committer": {"login": committer_login}}
