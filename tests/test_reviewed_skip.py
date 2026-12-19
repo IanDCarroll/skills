@@ -21,11 +21,14 @@ class RecordCommand(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.records = pathlib.Path(directory.name) / "triage-records.json"
         self.records.write_text(json.dumps({"libraries": [], "categories": [], "reviewed_findings": [], "reviewed_skips": []}))
+        self.tree = pathlib.Path(directory.name) / "tree"
+        self.tree.mkdir()
+        (self.tree / "run.ts").write_text("const é = 1;\nspawn(command);\n")
 
-    def record(self, *options):
+    def record(self, *options, skipped=("assets/logo.png", "binary_content")):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = reviewed_skip.main(["example/skills", "assets/logo.png", "binary_content", "--reason", "a plain image", "--records", str(self.records), *options])
+            status = reviewed_skip.main(["example/skills", *skipped, "--reason", "a plain image", "--records", str(self.records), *options])
         return status, output.getvalue()
 
     def test_a_reviewed_skip_is_recorded(self):
@@ -49,6 +52,13 @@ class RecordCommand(unittest.TestCase):
         self.record()
 
         self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"], reviewed_findings)
+
+    def test_a_reviewed_skip_with_a_reported_span_records_the_span_s_text(self):
+        self.record("--span", "13", "27", "--tree", str(self.tree), skipped=("run.ts", "static_parse_limit"))
+
+        recorded = json.loads(self.records.read_text())["reviewed_skips"]
+
+        self.assertEqual(recorded[0]["span"], "spawn(command)")
 
     def test_a_recorded_skip_is_reported_with_its_library_and_file(self):
         _, output = self.record()

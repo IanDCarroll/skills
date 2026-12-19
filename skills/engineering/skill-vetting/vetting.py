@@ -61,14 +61,20 @@ def skipped_files(report):
 
 
 def unrecorded_skips(skips, records, repo, folder=None):
-    """A recorded skip is matched by library, file and SkillSpector's reason; a reviewed category passes its kind in every library."""
-    recorded = {(match["file"], match["reason_code"]) for match in records["reviewed_skips"] if (match["repo"], match["folder"]) == (repo, folder)}
+    """A recorded skip is matched by library, file, SkillSpector's reason and, when the parser reported one, the text of its span,
+    so new text in a skipped file holds; a reviewed category passes its kind in every library."""
+    recorded = {(match["file"], match["reason_code"], match.get("span")) for match in records["reviewed_skips"] if (match["repo"], match["folder"]) == (repo, folder)}
     allowed = {entry["skip_kind"] for entry in records["categories"] if "skip_kind" in entry}
-    return [skip for skip in skips if skip["reason_code"] not in allowed and (skip["path"], skip["reason_code"]) not in recorded]
+    return [skip for skip in skips if skip["reason_code"] not in allowed and (skip["path"], skip["reason_code"], skip.get("span")) not in recorded]
+
+
+def span_offsets(skip):
+    diagnostic = skip.get("parser_diagnostic")
+    return f" (characters {diagnostic['source_start_offset']} to {diagnostic['source_end_offset']})" if diagnostic else ""
 
 
 def skip_lines(skips):
-    return [f"{skip['path']}: {skip['reason_code']}, {skip['message']}" for skip in skips]
+    return [f"{skip['path']}: {skip['reason_code']}, {skip['message']}{span_offsets(skip)}" for skip in skips]
 
 
 def finding_lines(findings):

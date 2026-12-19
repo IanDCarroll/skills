@@ -260,6 +260,20 @@ class UnrecordedSkips(unittest.TestCase):
 
         self.assertEqual(len(unrecorded), 1)
 
+    def test_a_skipped_span_recorded_for_the_library_is_recorded(self):
+        skips = [spanned_skip("run.ts", 13, 27) | {"span": "spawn(command)"}]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(reviewed_skips=[reviewed_skip("example/skills", "run.ts", "static_parse_limit", span="spawn(command)")]), "example/skills")
+
+        self.assertEqual(unrecorded, [])
+
+    def test_new_text_in_a_recorded_skipped_file_is_unrecorded(self):
+        skips = [spanned_skip("run.ts", 13, 27) | {"span": "spawn(command)"}, spanned_skip("run.ts", 40, 60) | {"span": "spawn(other)"}]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(reviewed_skips=[reviewed_skip("example/skills", "run.ts", "static_parse_limit", span="spawn(command)")]), "example/skills")
+
+        self.assertEqual([skip["span"] for skip in unrecorded], ["spawn(other)"])
+
     def test_a_skip_of_a_reviewed_kind_category_is_recorded_in_any_library(self):
         skips = [skip("scripts/run.ts", "static_parse_limit")]
 
@@ -529,6 +543,11 @@ class VetCommand(unittest.TestCase):
         _, output = self.run_command(scanner, "example/skills")
 
         self.assertIn("scripts/run.ts: static_parse_limit", output)
+
+    def test_a_skipped_span_is_named_with_its_character_offsets(self):
+        lines = vetting.skip_lines([spanned_skip("scripts/run.ts", 959, 1737)])
+
+        self.assertIn("characters 959 to 1737", lines[0])
 
     def test_a_file_outside_the_scan_s_scope_is_named_with_its_reason(self):
         scanner = RecordingScanner(0, report(excluded=[skip("AGENTS.md", "not_regular_file", "Inventoried path is no longer a regular file.")]))
