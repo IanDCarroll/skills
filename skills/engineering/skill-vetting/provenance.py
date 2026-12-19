@@ -43,3 +43,13 @@ def check_ancestry(clone, commit, default_branch):
     if branches:
         return Result("ancestry", False, f"{commit} is on {', '.join(branches)} but on no release tag or the default branch {default_branch}")
     return Result("ancestry", False, f"{commit} is on no branch or tag: an imposter")
+
+
+def record_signature(answer):
+    verification = answer["commit"]["verification"]
+    if not verification["verified"]:
+        return Result("signature", True, f"recorded, not required: not verified ({verification['reason']})")
+    signer = (answer.get("committer") or {}).get("login")
+    if signer == "web-flow":
+        return Result("signature", True, "recorded: verified with the code host's web-flow key, made in its web editor")
+    return Result("signature", True, f"recorded: verified with the key of committer '{signer}'")

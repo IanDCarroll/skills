@@ -111,5 +111,39 @@ class AncestryCheck(unittest.TestCase):
         self.assertIn("imposter", result.message)
 
 
+def commit_answer(verified, committer_login, reason="valid"):
+    return {"commit": {"verification": {"verified": verified, "reason": reason}}, "committer": {"login": committer_login}}
+
+
+class SignatureRecord(unittest.TestCase):
+    def test_an_unsigned_commit_still_passes(self):
+        answer = commit_answer(False, "example", reason="unsigned")
+
+        result = provenance.record_signature(answer)
+
+        self.assertTrue(result.passed)
+
+    def test_an_unsigned_commit_is_recorded_as_unsigned(self):
+        answer = commit_answer(False, "example", reason="unsigned")
+
+        result = provenance.record_signature(answer)
+
+        self.assertIn("unsigned", result.message)
+
+    def test_a_commit_signed_by_the_web_flow_key_is_recorded_as_the_code_host_s_key(self):
+        answer = commit_answer(True, "web-flow")
+
+        result = provenance.record_signature(answer)
+
+        self.assertIn("web-flow", result.message)
+
+    def test_a_commit_signed_by_its_committer_is_recorded_with_their_name(self):
+        answer = commit_answer(True, "example")
+
+        result = provenance.record_signature(answer)
+
+        self.assertIn("'example'", result.message)
+
+
 if __name__ == "__main__":
     unittest.main()
