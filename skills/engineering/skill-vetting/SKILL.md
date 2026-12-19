@@ -87,7 +87,7 @@ To see whether upstream has released since a locked commit:
 python3 <this skill's folder>/provenance.py releases OWNER/NAME COMMIT
 ```
 
-It reads the repo's tags and prints `NEWER RELEASE OWNER/NAME COMMIT: TAG` for each release tag whose version number is higher than the locked commit's tag, or `NO NEWER RELEASE OWNER/NAME COMMIT`. It always exits 0: a newer release is news, and the lock moves to it only as a reviewed diff after this skill passes it.
+It reads the repo's tags and prints `NEWER RELEASE OWNER/NAME COMMIT: TAG` for each release tag whose version number is higher than the locked commit's tag, or `NO NEWER RELEASE OWNER/NAME COMMIT`. A locked commit on no tag prints `ON NO TAG OWNER/NAME COMMIT` with the newest tag. It always exits 0: a newer release is news, and the lock moves to it only as a reviewed diff after this skill passes it.
 
 ## Vetting
 
