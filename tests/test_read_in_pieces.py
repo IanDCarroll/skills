@@ -1,0 +1,76 @@
+import importlib.util
+import pathlib
+import sys
+import unittest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SKILL = ROOT / "skills" / "engineering" / "skill-vetting"
+sys.path.insert(0, str(SKILL))
+spec = importlib.util.spec_from_file_location("read_in_pieces", SKILL / "read_in_pieces.py")
+read_in_pieces = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(read_in_pieces)
+
+UNCLOSED = "<<"
+
+
+def bounded_parser(name, text):
+    """Stops at the first unclosed marker, as SkillSpector's bounded parser stops, and flags each line it read that says danger."""
+    stop = text.find(UNCLOSED)
+    read = text if stop == -1 else text[:stop]
+    findings = [read_in_pieces.Finding("TM1", number, "HIGH", line) for number, line in enumerate(read.splitlines(), 1) if "danger" in line]
+    return read_in_pieces.PieceScan([] if stop == -1 else [stop], findings)
+
+
+class CuttingLoop(unittest.TestCase):
+    def test_a_finding_past_a_parse_limit_is_new(self):
+        reading = read_in_pieces.read("SKILL.md", "intro\n<<x\ndanger\n", bounded_parser)
+
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 3)])
+
+    def test_a_finding_the_whole_file_scan_reports_is_not_new(self):
+        reading = read_in_pieces.read("SKILL.md", "danger\n<<x\n", bounded_parser)
+
+        self.assertEqual(reading.new_findings, [])
+
+    def test_the_line_a_piece_s_parse_limit_starts_on_is_unread(self):
+        reading = read_in_pieces.read("SKILL.md", "intro\n<<x\ndanger\n", bounded_parser)
+
+        self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(2, "<<x")])
+
+    def test_a_finding_two_pieces_report_is_new_once(self):
+        reading = read_in_pieces.read("SKILL.md", "<<x\ndanger\n<<y\n", bounded_parser)
+
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 2)])
+
+    def test_an_unread_last_line_leaves_no_empty_piece_to_scan(self):
+        scanned = []
+
+        read_in_pieces.read("SKILL.md", "intro\n<<x", lambda name, text: scanned.append(text) or bounded_parser(name, text))
+
+        self.assertNotIn("", scanned)
+
+    def test_a_piece_is_cut_at_each_parse_limit_it_reports(self):
+        scanned = []
+
+        def every_limit_parser(name, text):
+            scanned.append(text)
+            return read_in_pieces.PieceScan([offset for offset in range(len(text)) if text.startswith(UNCLOSED, offset)], [])
+
+        read_in_pieces.read("SKILL.md", "a <<b <<c\n", every_limit_parser)
+
+        self.assertIn("<<b ", scanned)
+
+    def test_a_line_two_pieces_set_aside_is_unread_once(self):
+        reading = read_in_pieces.read("SKILL.md", "a <<b <<c\n", lambda name, text: read_in_pieces.PieceScan([offset for offset in range(len(text)) if text.startswith(UNCLOSED, offset)], []))
+
+        self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(1, "a <<b <<c")])
+
+    def test_an_unread_line_is_the_whole_file_s_line(self):
+        reading = read_in_pieces.read("SKILL.md", "say <<x\nok\n", bounded_parser)
+
+        self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(1, "say <<x")])
+
+    def test_an_unread_line_is_numbered_by_newlines_alone(self):
+        reading = read_in_pieces.read("SKILL.md", "page\x0cbreak\n<<x\n", bounded_parser)
+
+        self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(2, "<<x")])
