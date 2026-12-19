@@ -7,6 +7,7 @@ message goes to stderr and the script exits 2. Otherwise it exits 0 silently,
 leaving the call to the normal permission flow."""
 import dataclasses
 import json
+import os
 import shlex
 import subprocess
 import sys
@@ -141,7 +142,9 @@ def git_command_in(tokens, directory):
     while rest and rest[0].startswith("-"):
         option = rest.pop(0)
         if option in GLOBAL_OPTIONS_WITH_VALUES and rest:
-            rest.pop(0)
+            value = rest.pop(0)
+            if option == "-C":
+                directory = os.path.join(directory, value)
     if rest:
         yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory)
 

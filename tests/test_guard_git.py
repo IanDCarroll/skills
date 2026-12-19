@@ -250,6 +250,13 @@ class GuardMain(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_commit_in_a_repository_named_by_its_path_is_judged_by_that_repository(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'git -C {repository_on_main} commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
