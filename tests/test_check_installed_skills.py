@@ -181,6 +181,13 @@ class CheckInstalledSkills(unittest.TestCase):
 
         self.assertEqual(self.session.npx_calls, "")
 
+    def test_a_project_without_a_lock_says_nothing(self):
+        (self.session.project / "skills-lock.json").unlink()
+
+        result = self.session.start()
+
+        self.assertEqual(result.stdout, "")
+
     def test_a_skills_cli_that_cannot_run_has_a_warning_saying_how_to_install_it(self):
         self.session.environment["STUB_LIST_EXIT"] = "1"
 
