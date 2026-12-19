@@ -69,3 +69,20 @@ Each check is one bullet, one sentence naming its command and its config file. T
 ### Gaps
 
 Each missing harness part is one bullet, a ticket to propose.
+
+## Documentation
+
+- **README shape.** In this order, each section only when it applies:
+  1. Purpose: what the repo does, in three sentences or fewer.
+  2. Dependencies.
+  3. Install.
+  4. Test.
+  5. Deploy.
+  6. Run.
+  7. Other operations and flags.
+
+  How-to sections are commands only. Why something is, or how it is structured, is a link to the doc that holds it.
+- **Document what the code can't show.** The reason behind a choice, the unwritten convention, the gotcha. What the code, its config or `--help` already says stays there.
+- **One home per fact.** Each fact lives in one place; every other mention links to it.
+- **Docs describe the present.** Version control holds the history.
+- **A checked rule is one sentence naming its check.** When a tool enforces a rule, the docs state the rule once and name the check and its config file; the tool holds the detail.
