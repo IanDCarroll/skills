@@ -122,7 +122,7 @@ def turns_hooks_off(name, value):
 def force_pushes(git):
     if git.subcommand != "push":
         return None
-    if any(is_force(argument) for argument in git.arguments) or "f" in short_flags(git.arguments, PUSH_FLAGS_WITH_VALUES):
+    if any(is_force(argument) or is_mirror(argument) for argument in git.arguments) or "f" in short_flags(git.arguments, PUSH_FLAGS_WITH_VALUES):
         return FORCE_PUSH_MESSAGE
     if any(refspec.startswith("+") for refspec in positional_arguments(git.arguments, PUSH_FLAGS_WITH_VALUES, PUSH_LONG_OPTIONS_WITH_VALUES)):
         return FORCE_PUSH_MESSAGE
@@ -132,6 +132,10 @@ def force_pushes(git):
 def is_force(argument):
     name = argument.split("=")[0]
     return len(name) >= len("--force") and "--force-with-lease".startswith(name)
+
+
+def is_mirror(argument):
+    return len(argument) >= len("--mi") and "--mirror".startswith(argument)
 
 
 def positional_arguments(arguments, flags_with_values, long_options_with_values):

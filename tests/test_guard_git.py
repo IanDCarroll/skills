@@ -258,6 +258,16 @@ class GuardForcePush(GuardTestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_a_mirror_push_is_blocked(self):
+        result = self.run_guard("git push --mirror origin")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_the_mirror_push_block_message_says_the_user_force_pushes_themselves(self):
+        result = self.run_guard("git push --mirror origin")
+
+        self.assertRegex(result.stderr, r"(?i)force-push.*user.*themselves")
+
     def test_a_plus_refspec_after_the_double_dash_is_blocked(self):
         result = self.run_guard("git push -- origin +feature")
 
