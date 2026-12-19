@@ -30,6 +30,8 @@ A skill that uses an outside tool follows detect, ask, fall back:
 
 A skill's tools are pinned in a `package.json` and `package-lock.json` in its own folder, and installed with `npm ci` from the public npm registry into a user-level folder, never into the repo being worked on.
 
+The lock is our own and exact, even where upstream declares version ranges. When an advisory lands against a pinned tool, refresh the lock within the ranges upstream declares. Where a skill parses a tool's machine output (JSON, exit codes), the refresh includes a quick check that the output's shape has not changed.
+
 ## Prose
 
 No em-dashes in this repo's prose. Rewrite the sentence with a comma, colon, period or parentheses instead.
