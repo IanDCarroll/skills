@@ -202,6 +202,10 @@ def report_scan(name, scan):
             print(f"  {line}")
 
 
+def with_triaged_library(records, repo, commit, folder):
+    return records | {"libraries": records["libraries"] + [{"repo": repo, "commit": commit, "folder": folder}]}
+
+
 def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", help="owner/name")
@@ -237,6 +241,7 @@ def main(argv, host, scanner):
     if reasons:
         print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
         return 1
+    arguments.records.write_text(json.dumps(with_triaged_library(records, arguments.repo, scanned, arguments.folder), indent=2) + "\n")
     print(f"VETTED {arguments.repo} {scanned}")
     return 0
 

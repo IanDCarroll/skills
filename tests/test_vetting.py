@@ -607,5 +607,25 @@ class VetCommand(unittest.TestCase):
         self.assertEqual([call["second_opinion"] for call in scanner.calls], [False, True])
 
 
+def library(repo, commit, folder=None):
+    return {"repo": repo, "commit": commit, "folder": folder}
+
+
+class TriagedLibraries(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "release\n", "library/SKILL.md": "library\n"})
+
+    def libraries_after(self, libraries, *options, scanner=None):
+        path = records_file(self, records() | {"libraries": libraries})
+        with contextlib.redirect_stdout(io.StringIO()):
+            vetting.main(["example/skills", self.release, *options, "--records", str(path)], provenance_tests.StubHost(self.upstream, "example/skills"), scanner or RecordingScanner())
+        return json.loads(path.read_text())["libraries"]
+
+    def test_a_vetted_library_is_added_with_its_scanned_commit(self):
+        libraries = self.libraries_after([])
+
+        self.assertEqual(libraries, [library("example/skills", self.release)])
+
+
 if __name__ == "__main__":
     unittest.main()
