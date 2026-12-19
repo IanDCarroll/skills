@@ -350,6 +350,24 @@ class GuardMain(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_push_of_all_branches_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git push --all origin")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_of_all_branches_by_the_alias_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git push --branches origin")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_of_all_branches_in_a_trunk_based_clone_is_allowed(self):
+        repository = make_repository(self)
+        git(repository, "config", "claude.trunkBased", "true")
+
+        result = run_guard_in(repository, "git push --all origin")
+
+        self.assertEqual(result.returncode, 0)
+
     def test_a_merge_on_main_is_blocked(self):
         repository = make_repository(self, branch="main")
 
