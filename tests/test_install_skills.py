@@ -1,5 +1,6 @@
 import os
 import pathlib
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "install-skills.sh"
 SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
+SCANNER_PATH_SCRIPT = ROOT / "scripts" / "scanner-path.sh"
 SKILL_VETTING = ROOT / "skills" / "engineering" / "skill-vetting"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
@@ -123,6 +125,29 @@ class InstallScanner(unittest.TestCase):
         result = install_scanner()
 
         self.assertIn(f"uv pip sync --strict --python {SKILL_VETTING}/.venv/bin/python {SKILL_VETTING}/requirements.txt", result.stdout)
+
+
+class ScannerRepo:
+    def __init__(self, folder, with_environment):
+        self.root = pathlib.Path(folder).resolve()
+        (self.root / "scripts").mkdir()
+        shutil.copy(SCANNER_PATH_SCRIPT, self.root / "scripts")
+        self.bin = self.root / "skills" / "engineering" / "skill-vetting" / ".venv" / "bin"
+        if with_environment:
+            self.bin.mkdir(parents=True)
+
+    def scanner_path(self):
+        return subprocess.run(["bash", str(self.root / "scripts" / "scanner-path.sh")], cwd=self.root, capture_output=True, text=True)
+
+
+class ScannerPath(unittest.TestCase):
+    def test_a_built_scanner_environment_prints_the_line_that_puts_its_bin_folder_first_on_the_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=True)
+
+            result = repo.scanner_path()
+
+        self.assertEqual(result.stdout, f'export PATH="{repo.bin}:$PATH"\n')
 
 
 if __name__ == "__main__":
