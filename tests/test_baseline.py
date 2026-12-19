@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location("test_vetting", ROOT / "tests" / "
 vetting_tests = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(vetting_tests)
 provenance_tests = vetting_tests.provenance_tests
-issue, report, RecordingScanner = vetting_tests.issue, vetting_tests.report, vetting_tests.RecordingScanner
+issue, report, skip, RecordingScanner = vetting_tests.issue, vetting_tests.report, vetting_tests.skip, vetting_tests.RecordingScanner
 
 
 class Build(unittest.TestCase):
@@ -40,6 +40,13 @@ class Build(unittest.TestCase):
         _, built = self.build(scanner)
 
         self.assertEqual(built["findings"], [])
+
+    def test_a_baseline_holds_each_kind_of_skip_once(self):
+        scanner = RecordingScanner(0, report(complete=False, skipped=[skip("a.ts", "static_parse_limit"), skip("b.ts", "static_parse_limit")], excluded=[skip("AGENTS.md", "not_regular_file")]))
+
+        _, built = self.build(scanner)
+
+        self.assertEqual(built["skip_kinds"], ["not_regular_file", "static_parse_limit"])
 
     def test_a_baseline_records_the_commits_it_was_built_from(self):
         _, built = self.build(RecordingScanner())

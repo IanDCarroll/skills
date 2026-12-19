@@ -1,4 +1,4 @@
-"""Builds the reference baseline: the skill findings the reference libraries carry, each as a rule and a surface.
+"""Builds the reference baseline: the skill findings the reference libraries carry, each as a rule and a surface, and the kinds of file their scans skip.
 
 baseline.py OWNER/NAME@COMMIT[:FOLDER] [...] [--output FILE]"""
 import argparse
@@ -30,7 +30,7 @@ def reference(argument):
 
 def build(host, scanner, references, workdir):
     """No baseline at all when any reference fails its provenance check."""
-    checks, matches = [], set()
+    checks, matches, skip_kinds = [], set(), set()
     for index, reference in enumerate(references):
         library_workdir = workdir / str(index)
         library_workdir.mkdir()
@@ -39,9 +39,10 @@ def build(host, scanner, references, workdir):
         if not scans or scans[0].exit_code == 2:
             return checks, None
         matches |= {(finding["id"], finding["surface"]) for finding in vetting.split_findings(scans[0].report)[1]}
+        skip_kinds |= {skip["reason_code"] for skip in vetting.skipped_files(scans[0].report)}
     findings = [{"rule": rule, "surface": surface} for rule, surface in sorted(matches)]
     libraries = [{"repo": reference.repo, "commit": reference.commit, "folder": reference.folder} for reference in references]
-    return checks, {"reviewed": False, "libraries": libraries, "findings": findings}
+    return checks, {"reviewed": False, "libraries": libraries, "findings": findings, "skip_kinds": sorted(skip_kinds)}
 
 
 def main(argv, host, scanner):
@@ -61,7 +62,7 @@ def main(argv, host, scanner):
     if arguments.output.exists():
         built["false_positives"] = json.loads(arguments.output.read_text()).get("false_positives", [])
     arguments.output.write_text(json.dumps(built, indent=2) + "\n")
-    print(f"BUILT {arguments.output}: {len(built['findings'])} rule and surface pairs, unreviewed until the user has reviewed every finding")
+    print(f"BUILT {arguments.output}: {len(built['findings'])} rule and surface pairs, {len(built['skip_kinds'])} kinds of skipped file, unreviewed until the user has reviewed every finding")
     return 0
 
 
