@@ -41,13 +41,14 @@ DO_NOT_TRACK=1 "$SKILLS" install --frozen-lockfile --agent claude-code universal
 
 ## Session start
 
-Declare this repo's SessionStart check in the adopting repo's `.claude/settings.json`, so every session keeps the installed skills matching the lock:
+Declare this repo's SessionStart check in the adopting repo's `.claude/settings.json`, so every session that starts or resumes keeps the installed skills matching the lock:
 
 ```json
 {
   "hooks": {
     "SessionStart": [
       {
+        "matcher": "startup|resume",
         "hooks": [
           { "type": "command", "command": "python3 /path/to/this/repo/hooks/check-installed-skills.py" }
         ]
