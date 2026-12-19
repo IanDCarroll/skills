@@ -135,6 +135,8 @@ def main(argv, host, scanner, baseline):
     for name, scan in zip(("static scan", "second opinion (claude_cli)"), scans):
         report_scan(name, scan)
         reasons += held_reasons(scan, baseline)
+    if not baseline["reviewed"]:
+        reasons.append("the reference baseline is unreviewed")
     if reasons:
         print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
         return 1

@@ -255,6 +255,16 @@ class VetCommand(unittest.TestCase):
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 
+    def test_a_run_against_an_unreviewed_baseline_says_so(self):
+        _, output = self.run_command(RecordingScanner(), "example/skills", against=baseline(reviewed=False))
+
+        self.assertIn("unreviewed", output.splitlines()[-1])
+
+    def test_a_run_against_an_unreviewed_baseline_is_held(self):
+        status, output = self.run_command(RecordingScanner(), "example/skills", against=baseline(reviewed=False))
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
     def test_the_second_opinion_is_opt_in_on_the_command_line(self):
         scanner = RecordingScanner()
 
