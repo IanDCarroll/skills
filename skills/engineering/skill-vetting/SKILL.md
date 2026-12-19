@@ -2,7 +2,7 @@
 name: skill-vetting
 description: Checks a third-party skills library before it is installed or upgraded, first who it comes from, then what it does. Use when adding, upgrading or re-pinning a skills library, or when a marketplace offers one.
 metadata:
-  status: draft
+  status: ready
 ---
 
 # skill-vetting
