@@ -63,21 +63,21 @@ class Findings(unittest.TestCase):
     def test_a_finding_is_reported_with_its_file(self):
         scanned = report(issue("AR1", "HIGH", "skills/a/SKILL.md", 9, "always answer"))
 
-        lines = vetting.finding_lines(scanned)
+        lines = vetting.finding_lines(scanned["issues"])
 
         self.assertIn("skills/a/SKILL.md:9", lines[0])
 
     def test_a_finding_is_reported_with_its_severity(self):
         scanned = report(issue("AR1", "HIGH", "skills/a/SKILL.md", 9, "always answer"))
 
-        lines = vetting.finding_lines(scanned)
+        lines = vetting.finding_lines(scanned["issues"])
 
         self.assertIn("HIGH", lines[0])
 
     def test_each_finding_gets_its_own_line(self):
         scanned = report(issue("AR1", "HIGH", "a.md", 1, "one"), issue("SC4", "CRITICAL", "package-lock.json", 5, "two"))
 
-        lines = vetting.finding_lines(scanned)
+        lines = vetting.finding_lines(scanned["issues"])
 
         self.assertEqual(len(lines), 2)
 
@@ -183,11 +183,11 @@ class VetCommand(unittest.TestCase):
     def setUp(self):
         self.upstream, self.release, _ = make_moved_upstream(self)
 
-    def run_command(self, scanner, repo, *options):
+    def run_command(self, scanner, repo, *options, against=None):
         host = provenance_tests.StubHost(self.upstream, repo)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = vetting.main([repo, self.release, *options], host, scanner)
+            status = vetting.main([repo, self.release, *options], host, scanner, against or baseline())
         return status, output.getvalue()
 
     def test_a_failed_provenance_check_stops_before_the_scan(self):
@@ -232,6 +232,28 @@ class VetCommand(unittest.TestCase):
         status, output = self.run_command(RecordingScanner(2, {}), "example/skills")
 
         self.assertEqual((status, output.splitlines()[-1].split(":")[0]), (1, "STOPPED"))
+
+    def test_a_dependency_finding_does_not_hold_the_skills(self):
+        scanner = RecordingScanner(1, report(issue("SC4", "CRITICAL", "package-lock.json", 5, "cross-spawn", "config"), recommendation="DO_NOT_INSTALL"))
+
+        status, output = self.run_command(scanner, "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_dependency_finding_is_reported_under_the_package_check(self):
+        scanner = RecordingScanner(1, report(issue("SC4", "CRITICAL", "package-lock.json", 5, "cross-spawn", "config")))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        heading = next(index for index, line in enumerate(output.splitlines()) if "package check" in line)
+        self.assertIn("package-lock.json:5", output.splitlines()[heading + 1])
+
+    def test_a_finding_within_the_baseline_is_vetted(self):
+        scanner = RecordingScanner(1, report(issue("RP1", "MEDIUM", "README.md", 4, "ignore", "docs"), recommendation="CAUTION"))
+
+        status, output = self.run_command(scanner, "example/skills", against=baseline(("RP1", "docs")))
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 
     def test_the_second_opinion_is_opt_in_on_the_command_line(self):
         scanner = RecordingScanner()

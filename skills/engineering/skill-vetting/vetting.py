@@ -41,8 +41,8 @@ def beyond_baseline(findings, baseline):
     return [issue for issue in findings if (issue["id"], issue["surface"]) not in known]
 
 
-def finding_lines(report):
-    return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in report["issues"]]
+def finding_lines(findings):
+    return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in findings]
 
 
 @dataclass
@@ -83,23 +83,28 @@ class SkillSpectorCli:
         return Scan(finished.returncode, json.loads(finished.stdout))
 
 
-def held_reasons(scan):
+def held_reasons(scan, baseline):
+    """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone."""
     reasons = []
-    if scan.exit_code != 0:
-        reasons.append(f"SkillSpector exited {scan.exit_code}")
-    if scan.report["risk_assessment"]["recommendation"] != "SAFE":
-        reasons.append(scan.report["risk_assessment"]["recommendation"])
+    beyond = beyond_baseline(split_findings(scan.report)[1], baseline)
+    if beyond:
+        reasons.append(f"{len(beyond)} skill findings beyond the baseline")
     if not scan.report["analysis_completeness"]["is_complete"]:
         reasons.append(f"{scan.report['analysis_completeness']['status']} coverage")
     return reasons
 
 
 def report_scan(name, scan):
+    dependency, skill = split_findings(scan.report)
     print(f"{name}:")
-    for line in finding_lines(scan.report):
+    for line in finding_lines(skill):
         print(f"  {line}")
     risk, completeness = scan.report["risk_assessment"], scan.report["analysis_completeness"]
-    print(f"  {len(scan.report['issues'])} findings; {risk['recommendation']}, score {risk['score']}, highest {risk['max_issue_severity']}; {completeness['status']} coverage; model stage {'on' if scan.report['metadata']['llm_requested'] else 'off'}")
+    print(f"  {len(skill)} skill findings; {risk['recommendation']}, score {risk['score']}, highest {risk['max_issue_severity']}; {completeness['status']} coverage; model stage {'on' if scan.report['metadata']['llm_requested'] else 'off'}")
+    if dependency:
+        print(f"{name}, dependency findings for the separate package check:")
+        for line in finding_lines(dependency):
+            print(f"  {line}")
 
 
 def parse(argv):
@@ -113,7 +118,7 @@ def parse(argv):
     return parser.parse_args(argv)
 
 
-def main(argv, host, scanner):
+def main(argv, host, scanner, baseline):
     arguments = parse(argv)
     with tempfile.TemporaryDirectory() as workdir:
         results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion)
@@ -129,7 +134,7 @@ def main(argv, host, scanner):
     reasons = []
     for name, scan in zip(("static scan", "second opinion (claude_cli)"), scans):
         report_scan(name, scan)
-        reasons += held_reasons(scan)
+        reasons += held_reasons(scan, baseline)
     if reasons:
         print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
         return 1
