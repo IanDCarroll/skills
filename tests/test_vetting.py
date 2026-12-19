@@ -102,8 +102,8 @@ class DependencyFindings(unittest.TestCase):
         self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
-def baseline(*matches, reviewed=True):
-    return {"reviewed": reviewed, "libraries": [], "findings": [{"rule": rule, "surface": surface} for rule, surface in matches]}
+def baseline(*matches, reviewed=True, skip_kinds=()):
+    return {"reviewed": reviewed, "libraries": [], "findings": [{"rule": rule, "surface": surface} for rule, surface in matches], "skip_kinds": list(skip_kinds)}
 
 
 def false_positive(repo, rule, file, finding):
@@ -245,6 +245,34 @@ class VetCommand(unittest.TestCase):
         _, output = self.run_command(scanner, "example/skills")
 
         self.assertIn("partial", output.splitlines()[-1])
+
+    def test_a_partial_scan_skipping_only_what_the_references_skip_is_vetted(self):
+        scanner = RecordingScanner(0, report(complete=False, skipped=[skip("scripts/run.ts", "static_parse_limit")]))
+
+        status, output = self.run_command(scanner, "example/skills", against=baseline(skip_kinds=["static_parse_limit"]))
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_skip_of_a_kind_the_references_do_not_skip_is_held(self):
+        scanner = RecordingScanner(0, report(complete=False, skipped=[skip("SKILL.md", "read_error")]))
+
+        status, output = self.run_command(scanner, "example/skills", against=baseline(skip_kinds=["static_parse_limit"]))
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_a_held_scan_names_the_skip_kind_the_references_do_not_skip(self):
+        scanner = RecordingScanner(0, report(complete=False, skipped=[skip("SKILL.md", "read_error")]))
+
+        _, output = self.run_command(scanner, "example/skills", against=baseline(skip_kinds=["static_parse_limit"]))
+
+        self.assertIn("read_error", output.splitlines()[-1])
+
+    def test_a_complete_scan_leaving_out_a_kind_the_references_do_not_is_held(self):
+        scanner = RecordingScanner(0, report(excluded=[skip("AGENTS.md", "not_regular_file")]))
+
+        status, output = self.run_command(scanner, "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 
     def test_each_skipped_file_is_named_with_its_reason(self):
         scanner = RecordingScanner(0, report(complete=False, skipped=[skip("scripts/run.ts", "static_parse_limit")]))

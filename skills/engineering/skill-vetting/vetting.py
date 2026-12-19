@@ -97,13 +97,19 @@ class SkillSpectorCli:
 
 
 def held_reasons(scan, baseline, repo):
-    """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone."""
+    """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone.
+    Partial coverage passes when every skipped file is of a kind the reference scans also skip; a partial scan that names no skipped file holds."""
     reasons = []
     beyond = beyond_baseline(split_findings(scan.report)[1], baseline, repo)
     if beyond:
         reasons.append(f"{len(beyond)} skill findings beyond the baseline")
-    if not scan.report["analysis_completeness"]["is_complete"]:
-        reasons.append(f"{scan.report['analysis_completeness']['status']} coverage")
+    completeness = scan.report["analysis_completeness"]
+    skips = skipped_files(scan.report)
+    unknown = sorted({skip["reason_code"] for skip in skips} - set(baseline["skip_kinds"]))
+    if unknown:
+        reasons.append(f"skipped files of a kind the references do not skip: {', '.join(unknown)}")
+    elif not completeness["is_complete"] and not skips:
+        reasons.append(f"{completeness['status']} coverage with no skipped file named")
     return reasons
 
 
