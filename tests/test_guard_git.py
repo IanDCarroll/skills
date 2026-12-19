@@ -110,6 +110,16 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_push_with_force_with_lease_and_its_expected_value_is_blocked(self):
+        result = run_guard("git push --force-with-lease=feature:abc123 origin feature")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_with_an_abbreviated_force_with_lease_is_blocked(self):
+        result = run_guard("git push --force-w origin feature")
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -61,7 +61,8 @@ def force_pushes(git):
 
 
 def is_force(argument):
-    return argument in ("--force", "--force-with-lease")
+    name = argument.split("=")[0]
+    return len(name) >= len("--force") and "--force-with-lease".startswith(name)
 
 
 RULES = [skips_hooks, force_pushes]
