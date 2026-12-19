@@ -11,7 +11,7 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py`, the scan is `vetting.py` and the reference baseline is built by `baseline.py`, all beside this file. They need Python 3 and four outside tools:
+The provenance checks are `provenance.py`, the scan is `vetting.py`, the reference baseline is built by `baseline.py` and a false positive is recorded against it by `false_positive.py`, all beside this file. They need Python 3 and four outside tools:
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
@@ -103,7 +103,7 @@ Judge each finding by what the flagged line does, and lean on scripts, hooks and
 
 A well-kept library still has findings: most land on prose in Markdown. So the verdict compares the library with libraries the user trusts. `reference-baseline.json` beside this file lists every skill finding the reference libraries carry, as a pair of SkillSpector's rule and the **surface** it landed on (`instructions`, `docs`, `comments`, `code`, `tests` or `config`, SkillSpector's own label), with the commits it was built from.
 
-A finding is within the baseline when its rule and surface match a pair in it. File and line never count, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
+A finding is within the baseline when its rule and surface match a pair in it, or when the user recorded it as a false positive for that library in triage (step 9). File and line never count, so a different library can be compared: an `RP1` on `docs` in any library matches the references' `RP1` on `docs`, while the same rule on `code` does not. A finding beyond the baseline holds the run.
 
 The references pass only once the user has reviewed their findings. Until then the file says `"reviewed": false`, and every run against it ends `HELD` and says the baseline is unreviewed. Only the user sets it to `true`.
 
@@ -122,3 +122,11 @@ Done when every finding is reported to the user with its file and severity, and 
 `--second-opinion` adds a second scan with SkillSpector's model stage, through the local `claude` login (its `claude_cli` provider). It sends the library's files to the model provider, so ask the user first, every time, and pass it only on a yes. Its findings are reported under their own heading, after the static scan's.
 
 Done when the user has answered, and on a yes, the second scan's findings are reported too.
+
+## Triage
+
+### 9. Triage the findings the user pursues
+
+When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding real or a false positive, record the false positives, link any existing upstream report, and draft the rest for the user's yes.
+
+Done when every finding the user pursued has a verdict and its outcome.
