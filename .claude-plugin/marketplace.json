@@ -12,6 +12,17 @@
       "description": "Portable agent skills for discovery, reuse and engineering, with optional deterministic tools.",
       "category": "engineering",
       "keywords": ["skills", "discovery", "reuse", "engineering"]
+    },
+    {
+      "name": "mattpocock-skills",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/mattpocock/skills.git",
+        "ref": "v1.3.2",
+        "sha": "d1478fcb140db0b93c0c8df17bcfd311844749d0"
+      },
+      "description": "Matt Pocock's agent skills, pinned to the release in pins.txt after skill-vetting.",
+      "category": "engineering"
     }
   ]
 }
