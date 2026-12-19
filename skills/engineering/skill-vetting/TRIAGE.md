@@ -18,6 +18,14 @@ For a dependency finding (SC1, SC4, SC5, SC6, SC10), also read the library's cur
 
 A **skipped file** is a lead too: SkillSpector could not read it, so read it yourself. Open it, or inspect it for an image or other binary (text chunks, comments, data after its end marker), and say what the library does with it. It is safe unscanned when nothing in it is text an agent would act on or code the library runs.
 
+A file skipped with `static_parse_limit` stopped SkillSpector's bounded parser at a quote, expansion or command it could not close, often in text no shell runs. Get a real reading of it by cutting it into pieces, a workaround until SkillSpector's parser handles these files:
+
+```bash
+python3 <this skill's folder>/read_in_pieces.py FILE --tree TREE [--as-text]
+```
+
+`FILE` is the skipped file as the scan printed it, and `TREE` is the library's folder in the clone at the scanned commit, which the script never changes. In a temporary folder it cuts the file at the start of each span the parser reports and scans each piece fresh, until every piece reads completely. It prints each finding a piece has that the whole-file scan does not, and each line it had to set aside as unread, with its text; line numbers are the whole file's. Pass `--as-text` for JavaScript and TypeScript, because cutting them breaks their parse. Read each unread line by eye, and judge each new finding like any other lead.
+
 Done when every lead has a verdict, real or false positive (safe or not, for a skipped file), with the file and line and one sentence on why.
 
 ## 2. Record the reviewed leads
