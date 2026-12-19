@@ -10,6 +10,8 @@ Every `SKILL.md` starts with front matter holding `name` (the folder's name), a 
 
 `.claude-plugin/` is a stub: the plugin is not published. Keep `plugin.json`'s `skills` array in step with the skills that are `draft` or `ready`.
 
+The plugin's hooks are declared in `hooks/hooks.json`. `hooks/guard-git.py` blocks git commands that break git-workflow's mechanical rules: each rule is one function in its `RULES` list, tested in `tests/test_guard_git.py`.
+
 ## Generic by design
 
 Skills, tools and docs here are used across clients, so they never name a client, its people, hosts, repos, tickets or data. Name a source by its role (issue tracker, CI/build server, code host, deploy tool, chat, wiki), never by product: not "Jira", "Jenkins" or "GitHub Actions". This repo's own tracking may name GitHub, because that is where this repo lives. The open-source dev-waymark repo may be named.
