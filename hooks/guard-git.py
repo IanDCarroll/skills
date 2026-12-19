@@ -107,9 +107,15 @@ def changes_main(git, read=read_git):
         return None
     if read(git.directory, "config", "--type=bool", "claude.trunkBased") == "true":
         return None
-    if "main" in branches_changed(git, read(git.directory, "branch", "--show-current")):
-        return MAIN_BRANCH_MESSAGE.format(branch="main")
+    main = default_branch(git.directory, read)
+    if main in branches_changed(git, read(git.directory, "branch", "--show-current")):
+        return MAIN_BRANCH_MESSAGE.format(branch=main)
     return None
+
+
+def default_branch(directory, read):
+    remote_head = read(directory, "symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD")
+    return remote_head.removeprefix("origin/") or "main"
 
 
 def branches_changed(git, current_branch):

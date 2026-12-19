@@ -14,8 +14,11 @@ def payload(command, directory):
     return json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(directory)})
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
+
+
 def git(directory, *arguments):
-    subprocess.run(["git", "-C", str(directory), *arguments], check=True, capture_output=True)
+    return subprocess.run(["git", "-C", str(directory), *arguments], check=True, capture_output=True, text=True).stdout.strip()
 
 
 def make_repository(test, branch="feature"):
@@ -24,6 +27,14 @@ def make_repository(test, branch="feature"):
     git(directory.name, "init", "--initial-branch", "main")
     git(directory.name, "checkout", "-B", branch)
     return pathlib.Path(directory.name)
+
+
+def make_repository_whose_default_branch_is(test, default_branch, branch):
+    repository = make_repository(test, branch=branch)
+    start = git(repository, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit-tree", EMPTY_TREE, "-m", "Start")
+    git(repository, "update-ref", f"refs/remotes/origin/{default_branch}", start)
+    git(repository, "symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{default_branch}")
+    return repository
 
 
 def run_guard_in(directory, command):
@@ -256,6 +267,29 @@ class GuardMain(unittest.TestCase):
         result = run_guard_in(make_repository(self), f'git -C {repository_on_main} commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
+
+
+class GuardDefaultBranch(unittest.TestCase):
+    def test_a_commit_on_the_remote_default_branch_is_blocked(self):
+        repository = make_repository_whose_default_branch_is(self, "trunk", branch="trunk")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_on_main_is_allowed_when_another_branch_is_the_default(self):
+        repository = make_repository_whose_default_branch_is(self, "trunk", branch="main")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_the_block_message_names_the_default_branch(self):
+        repository = make_repository_whose_default_branch_is(self, "trunk", branch="trunk")
+
+        result = run_guard_in(repository, 'git commit -m "Add a thing"')
+
+        self.assertRegex(result.stderr, r"\btrunk\b")
 
 
 if __name__ == "__main__":
