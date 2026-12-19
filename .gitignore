@@ -3,3 +3,5 @@ node_modules/
 __pycache__/
 .scratch/
 .DS_Store
+.agents/skills/
+.claude/skills/
