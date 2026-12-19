@@ -55,9 +55,13 @@ def flags_before_value(cluster):
 
 
 def force_pushes(git):
-    if git.subcommand == "push" and "--force" in git.arguments:
+    if git.subcommand == "push" and any(is_force(argument) for argument in git.arguments):
         return "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
     return None
+
+
+def is_force(argument):
+    return argument in ("--force", "--force-with-lease")
 
 
 RULES = [skips_hooks, force_pushes]

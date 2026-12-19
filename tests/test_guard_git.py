@@ -105,6 +105,11 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertRegex(result.stderr, r"(?i)force-push.*user.*themselves")
 
+    def test_a_push_with_force_with_lease_is_blocked(self):
+        result = run_guard("git push --force-with-lease origin feature")
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
