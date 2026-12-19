@@ -9,5 +9,6 @@
   "repository": "https://github.com/IanDCarroll/skills",
   "license": "MIT",
   "keywords": ["skills", "discovery", "reuse", "engineering"],
+  "dependencies": ["mattpocock-skills"],
   "skills": ["./skills/engineering/git-workflow", "./skills/engineering/coding-standards", "./skills/engineering/skill-vetting"]
 }
