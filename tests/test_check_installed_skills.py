@@ -32,9 +32,8 @@ class Session:
     def __init__(self, folder):
         self.folder = pathlib.Path(folder).resolve()
         self.project = self.folder / "project"
-        self.home = self.folder / "home"
         self.stubs = self.folder / "stubs"
-        for path in (self.project, self.home, self.stubs):
+        for path in (self.project, self.stubs):
             path.mkdir()
         (self.project / "skills-lock.json").write_text('{"skills": {}}')
         npx = self.stubs / "npx"
@@ -59,7 +58,6 @@ class Session:
             env={
                 **os.environ,
                 "PATH": f"{self.stubs}:{os.environ['PATH']}",
-                "HOME": str(self.home),
                 "STUB_LOG": str(self.log),
                 "STUB_LIST": str(self.folder / "list.json"),
                 "STUB_LIST_AFTER_INSTALL": str(self.folder / "list-after-install.json"),
