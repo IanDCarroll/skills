@@ -200,5 +200,14 @@ class ScannerPathHook(unittest.TestCase):
         self.assertEqual(result.stdout + result.stderr, "")
 
 
+    def test_session_start_exits_0_when_the_claude_env_file_cannot_be_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=True)
+
+            result = repo.session_start({"CLAUDE_ENV_FILE": str(repo.root / "missing-folder" / "env-file")})
+
+        self.assertEqual(result.returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()
