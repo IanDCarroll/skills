@@ -10,7 +10,7 @@ Every `SKILL.md` starts with front matter holding `name` (the folder's name), a 
 
 `.claude-plugin/` is a stub: the plugin is not published. Keep `plugin.json`'s `skills` array in step with the skills that are `draft` or `ready`.
 
-Third-party skills libraries install through the `skills` CLI, pinned to an exact version in the root `package.json` and `package-lock.json` and run by `scripts/install-skills.sh`, tested in `tests/test_install_skills.py`. The committed `skills-lock.json` is the one record of each library's commit. Dependabot watches the CLI's version; a bump merges only after the CLI passes the `skill-vetting` provenance and dependency checks again.
+Third-party skills libraries install through the `skills` CLI, pinned to an exact version in the root `package.json` and `package-lock.json` and run by `scripts/install-skills.sh`, tested in `tests/test_install_skills.py`. The committed `skills-lock.json` is the one record of each library's commit. Dependabot watches the CLI's version; a bump merges only after the CLI passes the `skill-vetting` provenance and dependency checks again. CI's `skills-lock` job restores the skills from the lock and runs `skills check --project`, so it fails, naming the skill, when a skill at its locked commit no longer matches the lock's hash, an installed copy has local changes, or a source can't be checked.
 
 The plugin's hooks are declared in `hooks/hooks.json`. `hooks/guard-git.py` blocks git commands that break git-workflow's mechanical rules: each rule is one function in its `RULES` list, tested in `tests/test_guard_git.py`.
 
