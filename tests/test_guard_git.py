@@ -3,155 +3,173 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUARD = ROOT / "hooks" / "guard-git.py"
 
 
-def payload(command):
-    return json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(ROOT)})
+def payload(command, directory):
+    return json.dumps({"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": command}, "cwd": str(directory)})
 
 
-def run_guard(command):
-    return subprocess.run([sys.executable, str(GUARD)], input=payload(command), capture_output=True, text=True)
+def git(directory, *arguments):
+    subprocess.run(["git", "-C", str(directory), *arguments], check=True, capture_output=True)
 
 
-def run_declared_bash_hook(command):
+def make_repository(test, branch="feature"):
+    directory = tempfile.TemporaryDirectory()
+    test.addCleanup(directory.cleanup)
+    git(directory.name, "init", "--initial-branch", "main")
+    git(directory.name, "checkout", "-B", branch)
+    return pathlib.Path(directory.name)
+
+
+def run_guard_in(directory, command):
+    return subprocess.run([sys.executable, str(GUARD)], input=payload(command, directory), capture_output=True, text=True)
+
+
+def run_declared_bash_hook(directory, command):
     declared = json.loads((ROOT / "hooks" / "hooks.json").read_text())
     entry = next(entry for entry in declared["hooks"]["PreToolUse"] if entry["matcher"] == "Bash")
     hook_command = entry["hooks"][0]["command"]
     environment = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT)}
-    return subprocess.run(hook_command, shell=True, env=environment, input=payload(command), capture_output=True, text=True)
+    return subprocess.run(hook_command, shell=True, env=environment, input=payload(command, directory), capture_output=True, text=True)
+
+
+class GuardTestCase(unittest.TestCase):
+    def run_guard(self, command):
+        return run_guard_in(make_repository(self), command)
 
 
 class PluginDeclaration(unittest.TestCase):
     def test_the_plugin_runs_the_guard_before_each_bash_command(self):
-        result = run_declared_bash_hook("git push --no-verify")
+        result = run_declared_bash_hook(make_repository(self), "git push --no-verify")
 
         self.assertEqual(result.returncode, 2)
 
 
-class GuardGit(unittest.TestCase):
+class GuardGit(GuardTestCase):
     def test_an_ordinary_commit_is_allowed(self):
-        result = run_guard('git commit -m "Add a thing"')
+        result = self.run_guard('git commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_commit_that_skips_hooks_is_blocked(self):
-        result = run_guard('git commit --no-verify -m "Add a thing"')
+        result = self.run_guard('git commit --no-verify -m "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
 
     def test_the_block_message_says_hooks_are_never_skipped(self):
-        result = run_guard("git push --no-verify")
+        result = self.run_guard("git push --no-verify")
 
         self.assertRegex(result.stderr, r"(?i)never skipped")
 
     def test_the_block_message_says_to_run_the_failing_check_directly(self):
-        result = run_guard("git push --no-verify")
+        result = self.run_guard("git push --no-verify")
 
         self.assertRegex(result.stderr, r"(?i)failing check directly")
 
     def test_the_block_message_says_to_fix_the_cause(self):
-        result = run_guard("git push --no-verify")
+        result = self.run_guard("git push --no-verify")
 
         self.assertRegex(result.stderr, r"(?i)fix its cause")
 
     def test_a_chained_command_that_skips_hooks_is_blocked(self):
-        result = run_guard("git add . && git -C sub commit --no-verify")
+        result = self.run_guard("git add . && git -C sub commit --no-verify")
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_command_that_only_mentions_the_flag_is_allowed(self):
-        result = run_guard('echo "git --no-verify is never used here"')
+        result = self.run_guard('echo "git --no-verify is never used here"')
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_commit_message_that_starts_with_a_dash_is_allowed(self):
-        result = run_guard('git commit -m "-nothing changes"')
+        result = self.run_guard('git commit -m "-nothing changes"')
 
         self.assertEqual(result.returncode, 0)
 
     def test_the_short_flag_inside_a_cluster_is_blocked(self):
-        result = run_guard('git commit -anm "Add a thing"')
+        result = self.run_guard('git commit -anm "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_dry_run_push_is_allowed(self):
-        result = run_guard("git push -n origin feature")
+        result = self.run_guard("git push -n origin feature")
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_commit_that_skips_hooks_by_the_short_flag_is_blocked(self):
-        result = run_guard('git commit -n -m "Add a thing"')
+        result = self.run_guard('git commit -n -m "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
 
 
-class GuardForcePush(unittest.TestCase):
+class GuardForcePush(GuardTestCase):
     def test_an_ordinary_push_is_allowed(self):
-        result = run_guard("git push origin feature")
+        result = self.run_guard("git push origin feature")
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_push_with_the_long_force_flag_is_blocked(self):
-        result = run_guard("git push --force origin feature")
+        result = self.run_guard("git push --force origin feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_the_block_message_says_the_user_force_pushes_themselves(self):
-        result = run_guard("git push --force origin feature")
+        result = self.run_guard("git push --force origin feature")
 
         self.assertRegex(result.stderr, r"(?i)force-push.*user.*themselves")
 
     def test_a_push_with_force_with_lease_is_blocked(self):
-        result = run_guard("git push --force-with-lease origin feature")
+        result = self.run_guard("git push --force-with-lease origin feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_push_with_force_with_lease_and_its_expected_value_is_blocked(self):
-        result = run_guard("git push --force-with-lease=feature:abc123 origin feature")
+        result = self.run_guard("git push --force-with-lease=feature:abc123 origin feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_push_with_an_abbreviated_force_with_lease_is_blocked(self):
-        result = run_guard("git push --force-w origin feature")
+        result = self.run_guard("git push --force-w origin feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_push_with_the_short_force_flag_is_blocked(self):
-        result = run_guard("git push -f origin feature")
+        result = self.run_guard("git push -f origin feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_the_short_force_flag_inside_a_cluster_is_blocked(self):
-        result = run_guard("git push -uf origin feature")
+        result = self.run_guard("git push -uf origin feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_push_option_value_that_starts_with_a_dash_is_allowed(self):
-        result = run_guard("git push -o -fast-lane origin feature")
+        result = self.run_guard("git push -o -fast-lane origin feature")
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_push_with_a_plus_refspec_is_blocked(self):
-        result = run_guard("git push origin +feature")
+        result = self.run_guard("git push origin +feature")
 
         self.assertEqual(result.returncode, 2)
 
     def test_a_push_option_value_that_starts_with_a_plus_is_allowed(self):
-        result = run_guard("git push -o +ci origin feature")
+        result = self.run_guard("git push -o +ci origin feature")
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_long_push_option_value_that_starts_with_a_plus_is_allowed(self):
-        result = run_guard("git push --push-option +ci origin feature")
+        result = self.run_guard("git push --push-option +ci origin feature")
 
         self.assertEqual(result.returncode, 0)
 
     def test_a_plus_refspec_after_the_double_dash_is_blocked(self):
-        result = run_guard("git push -- origin +feature")
+        result = self.run_guard("git push -- origin +feature")
 
         self.assertEqual(result.returncode, 2)
 
