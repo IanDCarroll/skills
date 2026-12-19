@@ -11,18 +11,20 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py` and the scan is `vetting.py`, both beside this file. They need Python 3 and three outside tools:
+The provenance checks are `provenance.py`, the scan is `vetting.py` and the reference baseline is built by `baseline.py`, all beside this file. They need Python 3 and four outside tools:
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
-- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` runs `skillspector` from the `PATH`, or else the user-level install below.
+- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` runs `skillspector` from the `PATH`, or else `~/.local/bin/skillspector`.
+- uv ([source](https://github.com/astral-sh/uv)): installs SkillSpector with a Python 3.13 that uv manages, so no system Python is needed.
 
-SkillSpector is pinned in `requirements.txt` beside this file: SkillSpector itself at the release commit its own provenance check approved, and every dependency at an exact version. It needs Python 3.12 or 3.13. Install it into a user-level virtual environment, never into the repo being worked on:
+SkillSpector is pinned in `requirements.txt` beside this file: SkillSpector itself at the release commit its own provenance check approved, and every dependency at an exact version. It needs Python 3.12 or 3.13. Install it with SkillSpector's documented uv route, as a user-level tool, never into the repo being worked on:
 
 ```bash
-python3.13 -m venv ~/.local/share/skill-vetting/venv
-~/.local/share/skill-vetting/venv/bin/pip install -r <this skill's folder>/requirements.txt
+uv tool install --managed-python --python 3.13 --constraints <this skill's folder>/requirements.txt 'skillspector @ git+https://github.com/NVIDIA/SkillSpector.git@507556b02a3025923859f9e6bc3b539d46ef8c4e'
 ```
+
+`--managed-python` keeps uv from picking up another Python 3.13 already on the machine, and `--constraints` holds every dependency to its pin. Check it with `skillspector --version`.
 
 Follow detect, ask, fall back from `AGENTS.md`: use the tools if they are installed; if one is missing, ask once before fetching it; if the answer is no or the fetch fails, say only "Tools not used to analyze; proceeding with manual alone." and run each step below by hand, with the code host's web pages and a fresh clone.
 
