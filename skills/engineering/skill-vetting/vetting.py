@@ -2,6 +2,7 @@
 
 vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion]"""
 import argparse
+import collections
 import json
 import os
 import pathlib
@@ -10,7 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 import provenance
 
@@ -20,6 +21,7 @@ FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
 DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
+NAMED_SKILL = re.compile(r"skills?/(?P<name>[^/\s]+)/SKILL\.md", re.IGNORECASE)
 
 
 def scan_command(executable, tree, second_opinion, environment):
@@ -36,13 +38,20 @@ def split_findings(report):
     return dependency, skill
 
 
-def unrecorded_findings(findings, records, repo, folder=None):
+def names_a_skill_in_library(issue, records, library_skills):
+    """A reviewed condition passes its rule's finding when the skill path it flags names a skill inside the scanned library."""
+    ruled = {entry["rule"] for entry in records["conditions"] if entry["condition"] == "named_skill_in_library"}
+    named = NAMED_SKILL.search(issue["finding"])
+    return issue["id"] in ruled and named is not None and named["name"] in library_skills
+
+
+def unrecorded_findings(findings, records, repo, folder=None, library_skills=frozenset()):
     """A recorded finding is matched by library, rule, file and evidence, so it survives a moved line;
     the library is its repo and the folder it lives in, so a record cannot match the same path in another folder.
     A reviewed category passes its rule in every library."""
     recorded = {(match["rule"], match["file"], match["finding"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
     allowed = {entry["rule"] for entry in records["categories"] if "rule" in entry}
-    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["finding"]) not in recorded]
+    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["finding"]) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
 
 
 def skipped_files(report):
@@ -70,6 +79,12 @@ def finding_lines(findings):
 class Scan:
     exit_code: int
     report: dict
+    library_skills: frozenset = field(default_factory=frozenset)
+
+
+def library_skills(tree):
+    """The name of each folder holding a SKILL.md, anywhere in the scanned tree."""
+    return frozenset(path.parent.name for path in tree.rglob("SKILL.md"))
 
 
 def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commit=None, declared_fork=False, second_opinion=False, folder=None):
@@ -86,7 +101,7 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
-    return results, scans
+    return results, [replace(scan, library_skills=library_skills(tree)) for scan in scans]
 
 
 class SkillSpectorCli:
@@ -106,7 +121,7 @@ class SkillSpectorCli:
 
 def untriaged(scan, records, repo, folder):
     """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone."""
-    return unrecorded_findings(split_findings(scan.report)[1], records, repo, folder), unrecorded_skips(skipped_files(scan.report), records, repo, folder)
+    return unrecorded_findings(split_findings(scan.report)[1], records, repo, folder, scan.library_skills), unrecorded_skips(skipped_files(scan.report), records, repo, folder)
 
 
 def held_reasons(scan, records, repo, folder):
@@ -124,6 +139,9 @@ def held_reasons(scan, records, repo, folder):
 
 
 def report_untriaged(name, scan, records, repo, folder):
+    passed = collections.Counter(issue["id"] for issue in split_findings(scan.report)[1] if names_a_skill_in_library(issue, records, scan.library_skills))
+    for rule, count in sorted(passed.items()):
+        print(f"{name}, passed by a reviewed condition: {count} {rule} findings name a skill inside the library")
     findings, skips = untriaged(scan, records, repo, folder)
     if findings or skips:
         print(f"{name}, not yet triaged:")

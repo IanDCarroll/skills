@@ -12,6 +12,14 @@
     }
   ],
   "categories": [],
+  "conditions": [
+    {
+      "rule": "AS3",
+      "condition": "named_skill_in_library",
+      "reason": "Skills in one library depending on each other is how a library is built, so a path to a sibling skill is not a concern. The flag matters only for an unexpected link: a skill outside the library, which still holds.",
+      "reviewed_by": "the user"
+    }
+  ],
   "reviewed_findings": [
     {
       "repo": "mattpocock/skills",

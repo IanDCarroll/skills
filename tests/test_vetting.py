@@ -103,8 +103,8 @@ class DependencyFindings(unittest.TestCase):
         self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
-def records(reviewed_findings=(), reviewed_skips=(), categories=()):
-    return {"libraries": [], "reviewed_findings": list(reviewed_findings), "reviewed_skips": list(reviewed_skips), "categories": list(categories)}
+def records(reviewed_findings=(), reviewed_skips=(), categories=(), conditions=()):
+    return {"libraries": [], "reviewed_findings": list(reviewed_findings), "reviewed_skips": list(reviewed_skips), "categories": list(categories), "conditions": list(conditions)}
 
 
 def false_positive(repo, rule, file, finding, folder=None):
@@ -133,6 +133,47 @@ class UnrecordedFindings(unittest.TestCase):
         unrecorded = vetting.unrecorded_findings(findings, records(categories=[category(rule="RP1")]), "example/skills")
 
         self.assertEqual(unrecorded, [])
+
+
+def in_library_condition(rule="AS3"):
+    return {"rule": rule, "condition": "named_skill_in_library", "reason": "skills in one library build on each other", "reviewed_by": "the user"}
+
+
+class NamedSkillInLibrary(unittest.TestCase):
+    def test_a_finding_naming_a_skill_in_the_library_passes_by_the_reviewed_condition(self):
+        findings = [issue("AS3", "MEDIUM", "README.md", 3, "skills/sibling/SKILL.md", "docs")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records(conditions=[in_library_condition()]), "example/skills", library_skills={"sibling"})
+
+        self.assertEqual(unrecorded, [])
+
+    def test_a_finding_naming_a_skill_outside_the_library_is_unrecorded(self):
+        findings = [issue("AS3", "MEDIUM", "README.md", 3, "skills/stranger/SKILL.md", "docs")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records(conditions=[in_library_condition()]), "example/skills", library_skills={"sibling"})
+
+        self.assertEqual(len(unrecorded), 1)
+
+    def test_a_finding_naming_a_skill_in_the_library_without_the_reviewed_condition_is_unrecorded(self):
+        findings = [issue("AS3", "MEDIUM", "README.md", 3, "skills/sibling/SKILL.md", "docs")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records(), "example/skills", library_skills={"sibling"})
+
+        self.assertEqual(len(unrecorded), 1)
+
+    def test_a_finding_naming_a_skill_in_the_library_under_another_condition_is_unrecorded(self):
+        findings = [issue("AS3", "MEDIUM", "README.md", 3, "skills/sibling/SKILL.md", "docs")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records(conditions=[in_library_condition() | {"condition": "another"}]), "example/skills", library_skills={"sibling"})
+
+        self.assertEqual(len(unrecorded), 1)
+
+    def test_another_rule_s_finding_naming_a_skill_in_the_library_is_unrecorded(self):
+        findings = [issue("TM1", "HIGH", "README.md", 3, "skills/sibling/SKILL.md", "docs")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records(conditions=[in_library_condition()]), "example/skills", library_skills={"sibling"})
+
+        self.assertEqual(len(unrecorded), 1)
 
 
 def category(rule=None, skip_kind=None):
@@ -281,6 +322,33 @@ class VetAFolderCommand(unittest.TestCase):
         status, output = self.run_command(None)
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+
+class VetNamedSkillCommand(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "library\n", "skills/sibling/SKILL.md": "sibling\n"})
+
+    def run_command(self, named):
+        scanner = RecordingScanner(1, report(issue("AS3", "MEDIUM", "README.md", 3, f"skills/{named}/SKILL.md", "docs")))
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = vetting.main(["example/skills", self.release], provenance_tests.StubHost(self.upstream, "example/skills"), scanner, records(conditions=[in_library_condition()]))
+        return status, output.getvalue()
+
+    def test_a_finding_naming_a_skill_in_the_scanned_tree_is_vetted(self):
+        status, output = self.run_command("sibling")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_finding_naming_a_skill_outside_the_scanned_tree_holds(self):
+        status, output = self.run_command("stranger")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_the_run_counts_the_findings_passed_by_naming_a_skill_in_the_library(self):
+        _, output = self.run_command("sibling")
+
+        self.assertIn("1 AS3 findings name a skill inside the library", output)
 
 
 def triage_list(output):
