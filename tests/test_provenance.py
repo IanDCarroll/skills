@@ -416,6 +416,13 @@ class ReleasesCommand(unittest.TestCase):
 
         self.assertIn(f"example/skills {'a' * 40}: v1.1.0", output)
 
+    def test_a_newer_release_exits_zero(self):
+        host = StubHost(None, "example/skills", listing=tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40}))
+
+        status, _ = run_command(host, "releases", "example/skills", "a" * 40)
+
+        self.assertEqual(status, 0)
+
     def test_a_commit_on_the_newest_release_is_reported_as_having_none_newer(self):
         host = StubHost(None, "example/skills", listing=tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40}))
 
