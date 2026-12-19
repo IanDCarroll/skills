@@ -49,3 +49,7 @@ Say **change request** for the general idea. When naming the code host's feature
 - **Change requests stand alone**: each targets the main branch, so it merges on its own, never on top of another open change request.
 - **Change requests open as drafts**: the person decides when one is ready for review and marks it ready themselves; the agent leaves it in draft.
 - **Commit messages are one line**: a capital letter, then a present-tense verb, short and descriptive, such as `Add retry to the download step`.
+
+## Rules the hook holds
+
+The plugin's git hook (`hooks/guard-git.py`) holds the mechanical rules: hooks always run, force-pushes are the user's, and the main branch changes only in a clone that opts in. When it blocks a command, its message says what to do instead; do that.
