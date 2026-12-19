@@ -109,6 +109,22 @@ class HalvingLoop(unittest.TestCase):
         self.assertEqual(reading.halves, [read_in_pieces.LineRange(1, 5), read_in_pieces.LineRange(6, 10)])
 
 
+    def test_a_finding_in_a_half_is_new_at_its_line_in_the_whole_file(self):
+        lines = code(10).split("\n")
+        lines[7] = "danger"
+
+        reading = read_in_pieces.read("run.ts", "\n".join(lines), lookahead_parser)
+
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 8)])
+
+    def test_a_parse_limit_in_a_half_is_cut_at_its_span(self):
+        lines = code(10).split("\n")
+        lines[7] = "<<x"
+
+        reading = read_in_pieces.read("run.ts", "\n".join(lines), lookahead_parser)
+
+        self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(8, "<<x")])
+
     def test_a_piece_of_the_minimum_size_still_reporting_obfuscated_instruction_text_is_a_lead(self):
         text = "\n".join(["x = 1", "x = 1", "HIDDEN"] + ["x = 1"] * 17) + "\n"
 
