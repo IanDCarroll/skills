@@ -10,6 +10,8 @@ Every `SKILL.md` starts with front matter holding `name` (the folder's name), a 
 
 `.claude-plugin/` is a stub: the plugin is not published. Keep `plugin.json`'s `skills` array in step with the skills that are `draft` or `ready`.
 
+`pins.txt` pins each third-party skills library, one line each: the repo, its release tag and the commit that tag points to. Upgrading is a change to that line, made only after both `skill-vetting` stages pass on the new commit. `marketplace.json` installs the library from the same `ref` and `sha`, and `scripts/check-pins.py` checks that they match; CI runs it.
+
 The plugin's hooks are declared in `hooks/hooks.json`. `hooks/guard-git.py` blocks git commands that break git-workflow's mechanical rules: each rule is one function in its `RULES` list, tested in `tests/test_guard_git.py`.
 
 ## Generic by design
