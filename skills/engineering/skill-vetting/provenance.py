@@ -1,6 +1,13 @@
-"""Checks that a skills library comes from its maintainer, before it is vetted."""
+"""Checks that a skills library comes from its maintainer, before it is vetted.
+
+check REPO COMMIT [--maintainer OWNER] [--marketplace-commit COMMIT] runs steps 2 to 5.
+compare REPO COMMIT INSTALLED runs step 6, after an install."""
+import argparse
+import json
 import pathlib
 import subprocess
+import sys
+import tempfile
 from dataclasses import dataclass, replace
 
 
@@ -97,3 +104,59 @@ def compare_installed(host, repo, commit, installed, workdir):
     if found:
         return Result("installed copy", False, f"differs from {repo} at {commit}: " + "; ".join(found))
     return Result("installed copy", True, f"matches {repo} at {commit}")
+
+
+class CodeHostCli:
+    """The code host, reached through its CLI, gh."""
+
+    def api(self, path):
+        return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True, text=True).stdout)
+
+    def repo(self, name):
+        return self.api(f"repos/{name}")
+
+    def commit(self, name, sha):
+        return self.api(f"repos/{name}/commits/{sha}")
+
+    def clone_url(self, name):
+        return f"https://github.com/{name}.git"
+
+
+def report(result):
+    print(f"{'PASS' if result.passed else 'FAIL'} {result.check}: {result.message}")
+
+
+def parse(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    check = commands.add_parser("check", help="steps 2 to 5: repo, ancestry, signature, a marketplace's commit")
+    check.add_argument("repo", help="owner/name")
+    check.add_argument("commit")
+    check.add_argument("--maintainer", help="the owner found in step 1; defaults to the repo's owner")
+    check.add_argument("--marketplace-commit", help="the commit a marketplace picked")
+    compare = commands.add_parser("compare", help="step 6: the upstream tree at the commit against an installed copy")
+    compare.add_argument("repo", help="owner/name")
+    compare.add_argument("commit")
+    compare.add_argument("installed", help="the installed copy's folder")
+    return parser.parse_args(argv)
+
+
+def main(argv, host):
+    arguments = parse(argv)
+    with tempfile.TemporaryDirectory() as workdir:
+        if arguments.command == "compare":
+            result = compare_installed(host, arguments.repo, arguments.commit, arguments.installed, pathlib.Path(workdir))
+            report(result)
+            return 0 if result.passed else 1
+        results = run_checks(host, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit)
+    for result in results:
+        report(result)
+    if not results[-1].passed:
+        print("STOPPED: provenance failed, do not vet this library")
+        return 1
+    print(f"APPROVED {arguments.repo} {arguments.commit}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:], CodeHostCli()))

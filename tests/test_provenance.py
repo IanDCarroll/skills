@@ -1,4 +1,6 @@
+import contextlib
 import importlib.util
+import io
 import pathlib
 import subprocess
 import tempfile
@@ -263,6 +265,71 @@ class InstalledCopyComparison(unittest.TestCase):
         result = self.compare({"README.md": "readme\n"})
 
         self.assertFalse(result.passed)
+
+
+def run_command(host, *arguments):
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        status = provenance.main(list(arguments), host)
+    return status, output.getvalue()
+
+
+class CheckCommand(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.commits = make_upstream(self)
+
+    def test_a_passing_library_exits_zero(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        status, _ = run_command(host, "check", "example/skills", self.commits["latest"])
+
+        self.assertEqual(status, 0)
+
+    def test_a_passing_library_is_reported_approved_with_its_commit(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        _, output = run_command(host, "check", "example/skills", self.commits["latest"])
+
+        self.assertIn(f"APPROVED example/skills {self.commits['latest']}", output)
+
+    def test_each_check_s_result_is_reported(self):
+        host = StubHost(self.upstream, "example/skills")
+
+        _, output = run_command(host, "check", "example/skills", self.commits["latest"], "--marketplace-commit", self.commits["hotfix"])
+
+        self.assertEqual(output.count("PASS"), 5)
+
+    def test_a_failing_library_exits_non_zero(self):
+        host = StubHost(self.upstream, "examp1e/skills")
+
+        status, _ = run_command(host, "check", "examp1e/skills", self.commits["latest"], "--maintainer", "example")
+
+        self.assertEqual(status, 1)
+
+    def test_a_failing_library_is_reported_as_not_ready_to_vet(self):
+        host = StubHost(self.upstream, "examp1e/skills")
+
+        _, output = run_command(host, "check", "examp1e/skills", self.commits["latest"], "--maintainer", "example")
+
+        self.assertIn("do not vet", output)
+
+
+class CompareCommand(unittest.TestCase):
+    def test_a_differing_installed_copy_exits_non_zero(self):
+        upstream, release = make_upstream_with_files(self, UPSTREAM_FILES)
+        installed = install(self, {"README.md": "readme\n"})
+
+        status, _ = run_command(StubHost(upstream, "example/skills"), "compare", "example/skills", release, str(installed))
+
+        self.assertEqual(status, 1)
+
+    def test_a_matching_installed_copy_exits_zero(self):
+        upstream, release = make_upstream_with_files(self, UPSTREAM_FILES)
+        installed = install(self, UPSTREAM_FILES)
+
+        status, _ = run_command(StubHost(upstream, "example/skills"), "compare", "example/skills", release, str(installed))
+
+        self.assertEqual(status, 0)
 
 
 if __name__ == "__main__":
