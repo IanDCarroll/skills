@@ -149,6 +149,14 @@ class ScannerPath(unittest.TestCase):
 
         self.assertEqual(result.stdout, f'export PATH="{repo.bin}:$PATH"\n')
 
+    def test_no_scanner_environment_prints_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=False)
+
+            result = repo.scanner_path()
+
+        self.assertEqual(result.stdout, "")
+
 
 if __name__ == "__main__":
     unittest.main()
