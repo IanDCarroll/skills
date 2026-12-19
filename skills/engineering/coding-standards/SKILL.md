@@ -2,7 +2,7 @@
 name: coding-standards
 description: A default set of coding standards, drafted into a repo that has none, or compared with a repo's own and a winner chosen for each rule. Use when writing, testing, reviewing or documenting code, or when a repo's coding standards are missing or differ from the defaults.
 metadata:
-  status: draft
+  status: ready
 ---
 
 # coding-standards
