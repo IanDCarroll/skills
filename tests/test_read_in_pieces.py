@@ -109,6 +109,14 @@ class HalvingLoop(unittest.TestCase):
         self.assertEqual(reading.halves, [read_in_pieces.LineRange(1, 5), read_in_pieces.LineRange(6, 10)])
 
 
+    def test_a_piece_of_the_minimum_size_still_reporting_obfuscated_instruction_text_is_a_lead(self):
+        text = "\n".join(["x = 1", "x = 1", "HIDDEN"] + ["x = 1"] * 17) + "\n"
+
+        reading = read_in_pieces.read("run.ts", text, lookahead_parser)
+
+        self.assertEqual(reading.obfuscated_leads, [read_in_pieces.LineRange(1, 5)])
+
+
 class PieceName(unittest.TestCase):
     def test_a_piece_keeps_the_file_s_own_name(self):
         name = read_in_pieces.piece_name("skills/a/SKILL.md", as_text=False)

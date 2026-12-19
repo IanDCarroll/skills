@@ -12,6 +12,10 @@ from typing import NamedTuple
 
 import vetting
 
+LEAD_LINES = 8
+"""A hidden directive is local, so it keeps tripping the skip as its piece shrinks. At this size a person reads the piece at a glance,
+and halving further would only risk splitting the directive across two pieces."""
+
 
 class Finding(NamedTuple):
     rule: str
@@ -40,6 +44,7 @@ class Reading(NamedTuple):
     new_findings: list
     unread_lines: list
     halves: list = []
+    obfuscated_leads: list = []
 
 
 def line_number(text, offset):
@@ -73,24 +78,28 @@ def read(name, text, scanner):
     findings = {}
     unread = set()
     halves = set()
+    leads = set()
     while pieces:
         start, end, scan, halved = pieces.pop()
-        first_line = line_number(text, start)
-        findings |= {(finding.rule, finding.line + first_line - 1): finding._replace(line=finding.line + first_line - 1) for finding in scan.findings}
-        if halved and not scan.obfuscated:
-            halves.add(LineRange(first_line, line_number(text, end - 1)))
+        lines_read = LineRange(line_number(text, start), line_number(text, end - 1))
+        findings |= {(finding.rule, finding.line + lines_read.first - 1): finding._replace(line=finding.line + lines_read.first - 1) for finding in scan.findings}
+        if scan.obfuscated and lines_read.last - lines_read.first + 1 <= LEAD_LINES:
+            leads.add(lines_read)
+            continue
         if scan.obfuscated:
             pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end]), True) for piece_start, piece_end in in_halves(text, start, end)]
             continue
+        if halved:
+            halves.add(lines_read)
         if 0 in scan.parse_limits:
-            unread.add(UnreadLine(first_line, lines[first_line - 1]))
+            unread.add(UnreadLine(lines_read.first, lines[lines_read.first - 1]))
             following = after_line(text, start, end)
         else:
             following = between_cuts(start, end, scan.parse_limits) if scan.parse_limits else []
         pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end]), False) for piece_start, piece_end in following]
     known = {(finding.rule, finding.line) for finding in whole.findings}
     new = [finding for key, finding in findings.items() if key not in known]
-    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves))
+    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves), sorted(leads))
 
 
 def piece_name(path, as_text):
