@@ -37,14 +37,6 @@ def installed(project):
     return json.loads(listing.stdout)
 
 
-def personal_skills_warnings(home):
-    folder = home / ".claude" / "skills"
-    names = sorted(path.name for path in folder.glob("*") if not path.name.startswith(".")) if folder.is_dir() else []
-    if not names:
-        return []
-    return [f"Personal skills in {folder}: {', '.join(names)}. A personal skill shadows a project skill of the same name, and the policy is project installs only. Install them per project as {THIS_REPO / 'docs' / 'adopting-skills.md'} says, then remove the personal copies once every repo you use has its own."]
-
-
 def drift_warnings(listed):
     warnings = []
     differing = [skill for skill in listed if skill["status"] in ("modified", "missing")]
@@ -86,7 +78,7 @@ def locked_skills_warnings(project):
 
 def main():
     project = pathlib.Path(json.load(sys.stdin)["cwd"])
-    report(personal_skills_warnings(pathlib.Path.home()) + project_warnings(project))
+    report(project_warnings(project))
 
 
 main()
