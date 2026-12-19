@@ -437,6 +437,20 @@ class ReleasesCommand(unittest.TestCase):
 
         self.assertIn(f"NO NEWER RELEASE example/skills {'b' * 40}", output)
 
+    def test_a_commit_on_no_tag_is_reported_with_the_source_the_commit_and_the_newest_tag(self):
+        host = StubHost(None, "example/skills", listing=tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40}))
+
+        _, output = run_command(host, "releases", "example/skills", "c" * 40)
+
+        self.assertRegex(output, f"ON NO TAG example/skills {'c' * 40}.*v1.1.0")
+
+    def test_a_commit_on_no_tag_exits_zero(self):
+        host = StubHost(None, "example/skills", listing=tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40}))
+
+        status, _ = run_command(host, "releases", "example/skills", "c" * 40)
+
+        self.assertEqual(status, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

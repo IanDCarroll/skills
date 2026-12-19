@@ -186,7 +186,11 @@ def parse(argv):
 def main(argv, host):
     arguments = parse(argv)
     if arguments.command == "releases":
-        newer = newer_release_tags(arguments.commit, host.tags(arguments.repo))
+        listing = host.tags(arguments.repo)
+        newer = newer_release_tags(arguments.commit, listing)
+        if newer is None:
+            print(f"ON NO TAG {arguments.repo} {arguments.commit}: the newest tag is {list(release_tags(listing))[-1]}")
+            return 0
         for tag in newer:
             print(f"NEWER RELEASE {arguments.repo} {arguments.commit}: {tag}")
         if not newer:
