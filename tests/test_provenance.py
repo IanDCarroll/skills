@@ -149,6 +149,13 @@ class NewerReleaseTags(unittest.TestCase):
 
         self.assertEqual(newer, ["v1.2.0"])
 
+    def test_an_annotated_tag_is_matched_by_its_peeled_commit(self):
+        listing = tag_lines({"v1.0.0": "1" * 40, "v1.0.0^{}": "a" * 40, "v1.1.0": "2" * 40, "v1.1.0^{}": "b" * 40})
+
+        newer = provenance.newer_release_tags("a" * 40, listing)
+
+        self.assertEqual(newer, ["v1.1.0"])
+
 
 def commit_answer(verified, committer_login, reason="valid"):
     return {"commit": {"verification": {"verified": verified, "reason": reason}}, "committer": {"login": committer_login}}

@@ -56,10 +56,15 @@ def check_ancestry(clone, commit, default_branch):
 
 
 def newer_release_tags(commit, listing):
-    """Each release tag after the locked commit's own tag, in the order the code host lists them."""
-    tags = [line.split("\trefs/tags/") for line in listing.splitlines()]
-    locked = [sha for sha, _ in tags].index(commit)
-    return [name for _, name in tags[locked + 1:]]
+    """Each release tag after the locked commit's own tag, in the order the code host lists them.
+    An annotated tag's commit is on its peeled line, the one ending ^{}."""
+    tags = {}
+    for line in listing.splitlines():
+        sha, name = line.split("\trefs/tags/")
+        tags[name.removesuffix("^{}")] = sha
+    names = list(tags)
+    locked = list(tags.values()).index(commit)
+    return names[locked + 1:]
 
 
 def record_signature(answer):
