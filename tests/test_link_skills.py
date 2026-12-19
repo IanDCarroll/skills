@@ -86,6 +86,15 @@ class LinkSkills(unittest.TestCase):
 
         self.assertEqual(result.returncode, 1)
 
+    def test_a_stale_link_it_made_is_pointed_at_the_skill(self):
+        stale = self.home / ".claude/skills/git-workflow"
+        stale.parent.mkdir(parents=True)
+        stale.symlink_to(ROOT / "skills" / "tools" / "git-workflow")
+
+        link_skills(self.home)
+
+        self.assertEqual(os.readlink(stale), str(GIT_WORKFLOW))
+
     def test_a_clear_run_succeeds(self):
         result = link_skills(self.home)
 
