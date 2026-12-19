@@ -1,5 +1,4 @@
 {
-  "reviewed": false,
   "libraries": [
     {
       "repo": "mattpocock/skills",
@@ -12,123 +11,7 @@
       "folder": "pstack"
     }
   ],
-  "findings": [
-    {
-      "rule": "AR1",
-      "surface": "docs"
-    },
-    {
-      "rule": "AR1",
-      "surface": "instructions"
-    },
-    {
-      "rule": "AR2",
-      "surface": "docs"
-    },
-    {
-      "rule": "AS1",
-      "surface": "instructions"
-    },
-    {
-      "rule": "AS3",
-      "surface": "docs"
-    },
-    {
-      "rule": "AS3",
-      "surface": "instructions"
-    },
-    {
-      "rule": "EA2",
-      "surface": "docs"
-    },
-    {
-      "rule": "EA2",
-      "surface": "instructions"
-    },
-    {
-      "rule": "MP3",
-      "surface": "docs"
-    },
-    {
-      "rule": "MP3",
-      "surface": "instructions"
-    },
-    {
-      "rule": "P6",
-      "surface": "code"
-    },
-    {
-      "rule": "P6",
-      "surface": "comments"
-    },
-    {
-      "rule": "P6",
-      "surface": "tests"
-    },
-    {
-      "rule": "PE2",
-      "surface": "instructions"
-    },
-    {
-      "rule": "PE3",
-      "surface": "comments"
-    },
-    {
-      "rule": "RA2",
-      "surface": "docs"
-    },
-    {
-      "rule": "RA2",
-      "surface": "instructions"
-    },
-    {
-      "rule": "RP1",
-      "surface": "config"
-    },
-    {
-      "rule": "RP1",
-      "surface": "docs"
-    },
-    {
-      "rule": "RP1",
-      "surface": "instructions"
-    },
-    {
-      "rule": "SC2",
-      "surface": "instructions"
-    },
-    {
-      "rule": "TM1",
-      "surface": "code"
-    },
-    {
-      "rule": "TM1",
-      "surface": "docs"
-    },
-    {
-      "rule": "TM1",
-      "surface": "instructions"
-    },
-    {
-      "rule": "TM1",
-      "surface": "tests"
-    },
-    {
-      "rule": "TM2",
-      "surface": "instructions"
-    },
-    {
-      "rule": "YR4",
-      "surface": "tests"
-    }
-  ],
-  "skip_kinds": [
-    "binary_content",
-    "not_regular_file",
-    "obfuscated_instruction_text",
-    "read_error",
-    "static_parse_limit"
-  ],
+  "categories": [],
   "false_positives": [
     {
       "repo": "mattpocock/skills",
@@ -330,5 +213,6 @@
       "finding": "\"typescript\": \"latest\"",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     }
-  ]
+  ],
+  "reviewed_skips": []
 }

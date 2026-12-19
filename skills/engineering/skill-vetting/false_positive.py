@@ -1,6 +1,6 @@
-"""Records a finding the user judged a false positive against the reference baseline, so it stops holding that library.
+"""Records a finding the user judged a false positive, so it stops holding that library.
 
-false_positive.py OWNER/NAME RULE FILE FINDING --reason TEXT [--folder FOLDER] [--baseline FILE]"""
+false_positive.py OWNER/NAME RULE FILE FINDING --reason TEXT [--folder FOLDER] [--records FILE]"""
 import argparse
 import json
 import pathlib
@@ -17,12 +17,12 @@ def main(argv):
     parser.add_argument("finding", help="the flagged evidence, exactly as the scan reports it")
     parser.add_argument("--folder", help="the folder the library lives in, when it shares its repo")
     parser.add_argument("--reason", required=True, help="why the user judged it a false positive")
-    parser.add_argument("--baseline", type=pathlib.Path, default=vetting.REFERENCE_BASELINE)
+    parser.add_argument("--records", type=pathlib.Path, default=vetting.RECORDS)
     arguments = parser.parse_args(argv)
-    baseline = json.loads(arguments.baseline.read_text())
+    records = json.loads(arguments.records.read_text())
     record = {"repo": arguments.repo, "folder": arguments.folder, "rule": arguments.rule, "file": arguments.file, "finding": arguments.finding, "reason": arguments.reason}
-    baseline["false_positives"] = baseline.get("false_positives", []) + [record]
-    arguments.baseline.write_text(json.dumps(baseline, indent=2) + "\n")
+    records["false_positives"].append(record)
+    arguments.records.write_text(json.dumps(records, indent=2) + "\n")
     print(f"RECORDED {arguments.repo} {arguments.rule} {arguments.file}: {arguments.reason}")
     return 0
 

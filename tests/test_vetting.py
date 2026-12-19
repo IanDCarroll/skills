@@ -1,4 +1,5 @@
 import contextlib
+import itertools
 import importlib.util
 import io
 import pathlib
@@ -102,29 +103,81 @@ class DependencyFindings(unittest.TestCase):
         self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
-def baseline(*matches, reviewed=True, skip_kinds=()):
-    return {"reviewed": reviewed, "libraries": [], "findings": [{"rule": rule, "surface": surface} for rule, surface in matches], "skip_kinds": list(skip_kinds)}
+def records(false_positives=(), reviewed_skips=(), categories=()):
+    return {"libraries": [], "false_positives": list(false_positives), "reviewed_skips": list(reviewed_skips), "categories": list(categories)}
 
 
 def false_positive(repo, rule, file, finding, folder=None):
     return {"repo": repo, "folder": folder, "rule": rule, "file": file, "finding": finding, "reason": "a list of commands the hook blocks"}
 
 
-class BeyondBaseline(unittest.TestCase):
-    def test_a_finding_matching_a_baseline_rule_and_surface_is_within_it_whatever_its_file(self):
-        findings = [issue("RP1", "MEDIUM", "other/README.md", 40, "ignore", "docs")]
+class UnrecordedFindings(unittest.TestCase):
+    def test_a_finding_recorded_for_the_library_is_recorded(self):
+        findings = [issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code")]
 
-        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")), "example/skills")
+        unrecorded = vetting.unrecorded_findings(findings, records([false_positive("example/skills", "TM1", "hooks/block.sh", "git reset --hard")]), "example/skills")
 
-        self.assertEqual(beyond, [])
+        self.assertEqual(unrecorded, [])
 
-    def test_a_baseline_rule_on_another_surface_is_beyond_it(self):
-        findings = [issue("RP1", "MEDIUM", "hooks/run.sh", 2, "ignore", "code")]
+    def test_a_finding_sharing_only_a_record_s_rule_and_surface_is_unrecorded(self):
+        findings = [issue("TM1", "HIGH", "hooks/other.sh", 2, "rm -rf", "code")]
 
-        beyond = vetting.beyond_baseline(findings, baseline(("RP1", "docs")), "example/skills")
+        unrecorded = vetting.unrecorded_findings(findings, records([false_positive("example/skills", "TM1", "hooks/block.sh", "git reset --hard")]), "example/skills")
 
-        self.assertEqual(len(beyond), 1)
+        self.assertEqual(len(unrecorded), 1)
 
+
+    def test_a_finding_of_a_reviewed_rule_category_is_recorded_in_any_library(self):
+        findings = [issue("RP1", "MEDIUM", "README.md", 4, "ignore", "docs")]
+
+        unrecorded = vetting.unrecorded_findings(findings, records(categories=[category(rule="RP1")]), "example/skills")
+
+        self.assertEqual(unrecorded, [])
+
+
+def category(rule=None, skip_kind=None):
+    named = {"rule": rule} if rule else {"skip_kind": skip_kind}
+    return named | {"reason": "can never be an issue", "reviewed_by": "the user"}
+
+def reviewed_skip(repo, file, reason_code, folder=None):
+    return {"repo": repo, "folder": folder, "file": file, "reason_code": reason_code, "reason": "a plain image"}
+
+
+class UnrecordedSkips(unittest.TestCase):
+    def test_a_skipped_file_recorded_for_the_library_is_recorded(self):
+        skips = [skip("assets/logo.png", "binary_content")]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(reviewed_skips=[reviewed_skip("example/skills", "assets/logo.png", "binary_content")]), "example/skills")
+
+        self.assertEqual(unrecorded, [])
+
+    def test_another_file_skipped_for_the_same_reason_is_unrecorded(self):
+        skips = [skip("assets/other.png", "binary_content")]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(reviewed_skips=[reviewed_skip("example/skills", "assets/logo.png", "binary_content")]), "example/skills")
+
+        self.assertEqual(len(unrecorded), 1)
+
+    def test_a_recorded_file_skipped_for_another_reason_is_unrecorded(self):
+        skips = [skip("assets/logo.png", "read_error")]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(reviewed_skips=[reviewed_skip("example/skills", "assets/logo.png", "binary_content")]), "example/skills")
+
+        self.assertEqual(len(unrecorded), 1)
+
+    def test_a_file_recorded_for_another_folder_of_the_repo_is_unrecorded(self):
+        skips = [skip("assets/logo.png", "binary_content")]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(reviewed_skips=[reviewed_skip("example/skills", "assets/logo.png", "binary_content", folder="other")]), "example/skills", "library")
+
+        self.assertEqual(len(unrecorded), 1)
+
+    def test_a_skip_of_a_reviewed_kind_category_is_recorded_in_any_library(self):
+        skips = [skip("scripts/run.ts", "static_parse_limit")]
+
+        unrecorded = vetting.unrecorded_skips(skips, records(categories=[category(skip_kind="static_parse_limit")]), "example/skills")
+
+        self.assertEqual(unrecorded, [])
 
 class RecordingScanner:
     """Stands in for SkillSpector: records what each scan saw and returns a set report."""
@@ -203,7 +256,7 @@ class VetAFolderCommand(unittest.TestCase):
         self.scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
 
     def run_command(self, recorded_folder):
-        against = baseline() | {"false_positives": [false_positive("example/plugins", "TM1", "hooks/block.sh", "git reset --hard", folder=recorded_folder)]}
+        against = records([false_positive("example/plugins", "TM1", "hooks/block.sh", "git reset --hard", folder=recorded_folder)])
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             status = vetting.main(["example/plugins", self.release, "--folder", "library"], provenance_tests.StubHost(self.upstream, "example/plugins"), self.scanner, against)
@@ -230,6 +283,13 @@ class VetAFolderCommand(unittest.TestCase):
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 
 
+def triage_list(output):
+    """The lines under the static scan's not-yet-triaged heading."""
+    lines = output.splitlines()
+    heading = next(index for index, line in enumerate(lines) if "not yet triaged" in line and line.endswith(":"))
+    return [line.strip() for line in itertools.takewhile(lambda line: line.startswith("  "), lines[heading + 1:])]
+
+
 class VetCommand(unittest.TestCase):
     def setUp(self):
         self.upstream, self.release, _ = make_moved_upstream(self)
@@ -238,7 +298,7 @@ class VetCommand(unittest.TestCase):
         host = provenance_tests.StubHost(self.upstream, repo)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = vetting.main([repo, self.release, *options], host, scanner, against or baseline())
+            status = vetting.main([repo, self.release, *options], host, scanner, against or records())
         return status, output.getvalue()
 
     def test_a_failed_provenance_check_stops_before_the_scan(self):
@@ -279,33 +339,54 @@ class VetCommand(unittest.TestCase):
 
         self.assertIn("partial", output.splitlines()[-1])
 
-    def test_a_partial_scan_skipping_only_what_the_references_skip_is_vetted(self):
+    def test_a_partial_scan_whose_skipped_files_are_all_recorded_is_vetted(self):
         scanner = RecordingScanner(0, report(complete=False, skipped=[skip("scripts/run.ts", "static_parse_limit")]))
 
-        status, output = self.run_command(scanner, "example/skills", against=baseline(skip_kinds=["static_parse_limit"]))
+        status, output = self.run_command(scanner, "example/skills", against=records(reviewed_skips=[reviewed_skip("example/skills", "scripts/run.ts", "static_parse_limit")]))
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 
-    def test_a_skip_of_a_kind_the_references_do_not_skip_is_held(self):
+    def test_an_unrecorded_skipped_file_is_held(self):
         scanner = RecordingScanner(0, report(complete=False, skipped=[skip("SKILL.md", "read_error")]))
 
-        status, output = self.run_command(scanner, "example/skills", against=baseline(skip_kinds=["static_parse_limit"]))
+        status, output = self.run_command(scanner, "example/skills")
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 
-    def test_a_held_scan_names_the_skip_kind_the_references_do_not_skip(self):
+    def test_a_held_scan_counts_its_unrecorded_skipped_files(self):
         scanner = RecordingScanner(0, report(complete=False, skipped=[skip("SKILL.md", "read_error")]))
 
-        _, output = self.run_command(scanner, "example/skills", against=baseline(skip_kinds=["static_parse_limit"]))
+        _, output = self.run_command(scanner, "example/skills")
 
-        self.assertIn("read_error", output.splitlines()[-1])
+        self.assertIn("1 skipped files not yet triaged", output.splitlines()[-1])
 
-    def test_a_complete_scan_leaving_out_a_kind_the_references_do_not_is_held(self):
+    def test_a_complete_scan_leaving_out_an_unrecorded_file_is_held(self):
         scanner = RecordingScanner(0, report(excluded=[skip("AGENTS.md", "not_regular_file")]))
 
         status, output = self.run_command(scanner, "example/skills")
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_each_unrecorded_skipped_file_is_listed_for_triage(self):
+        scanner = RecordingScanner(0, report(complete=False, skipped=[skip("SKILL.md", "read_error"), skip("scripts/run.ts", "static_parse_limit")]))
+
+        _, output = self.run_command(scanner, "example/skills", against=records(reviewed_skips=[reviewed_skip("example/skills", "scripts/run.ts", "static_parse_limit")]))
+
+        self.assertEqual(triage_list(output), ["SKILL.md: read_error, Relevant parser input not fully checked."])
+
+    def test_each_unrecorded_finding_is_listed_for_triage(self):
+        scanner = RecordingScanner(1, report(issue("AR1", "HIGH", "a.md", 9, "always answer"), issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code")))
+
+        _, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "TM1", "hooks/block.sh", "git reset --hard")]))
+
+        self.assertEqual(triage_list(output), ["HIGH a.md:9 AR1: always answer"])
+
+    def test_a_held_scan_counts_its_unrecorded_findings(self):
+        scanner = RecordingScanner(1, report(issue("AR1", "HIGH", "a.md", 9, "always answer")))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        self.assertIn("1 skill findings not yet triaged", output.splitlines()[-1])
 
     def test_each_skipped_file_is_named_with_its_reason(self):
         scanner = RecordingScanner(0, report(complete=False, skipped=[skip("scripts/run.ts", "static_parse_limit")]))
@@ -341,16 +422,9 @@ class VetCommand(unittest.TestCase):
         heading = next(index for index, line in enumerate(output.splitlines()) if "package check" in line)
         self.assertIn("package-lock.json:5", output.splitlines()[heading + 1])
 
-    def test_a_finding_within_the_baseline_is_vetted(self):
-        scanner = RecordingScanner(1, report(issue("RP1", "MEDIUM", "README.md", 4, "ignore", "docs"), recommendation="CAUTION"))
-
-        status, output = self.run_command(scanner, "example/skills", against=baseline(("RP1", "docs")))
-
-        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
-
     def test_a_finding_recorded_as_a_false_positive_for_the_library_is_vetted(self):
         scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
-        against = baseline() | {"false_positives": [false_positive("example/skills", "TM1", "hooks/block.sh", "git reset --hard")]}
+        against = records([false_positive("example/skills", "TM1", "hooks/block.sh", "git reset --hard")])
 
         status, output = self.run_command(scanner, "example/skills", against=against)
 
@@ -358,19 +432,9 @@ class VetCommand(unittest.TestCase):
 
     def test_a_false_positive_recorded_for_another_library_still_holds(self):
         scanner = RecordingScanner(1, report(issue("TM1", "HIGH", "hooks/block.sh", 8, "git reset --hard", "code"), recommendation="CAUTION"))
-        against = baseline() | {"false_positives": [false_positive("other/skills", "TM1", "hooks/block.sh", "git reset --hard")]}
+        against = records([false_positive("other/skills", "TM1", "hooks/block.sh", "git reset --hard")])
 
         status, output = self.run_command(scanner, "example/skills", against=against)
-
-        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
-
-    def test_a_run_against_an_unreviewed_baseline_says_so(self):
-        _, output = self.run_command(RecordingScanner(), "example/skills", against=baseline(reviewed=False))
-
-        self.assertIn("unreviewed", output.splitlines()[-1])
-
-    def test_a_run_against_an_unreviewed_baseline_is_held(self):
-        status, output = self.run_command(RecordingScanner(), "example/skills", against=baseline(reviewed=False))
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 

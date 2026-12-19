@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import provenance
 
 USER_LEVEL_INSTALL = pathlib.Path.home() / ".local" / "bin" / "skillspector"
-REFERENCE_BASELINE = pathlib.Path(__file__).resolve().parent / "reference-baseline.json"
+RECORDS = pathlib.Path(__file__).resolve().parent / "triage-records.json"
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
@@ -36,19 +36,26 @@ def split_findings(report):
     return dependency, skill
 
 
-def beyond_baseline(findings, baseline, repo, folder=None):
-    """Matched by rule and surface, never by file and line, so another library's findings can be compared.
-    A false positive the user recorded is matched by library, rule, file and evidence, so it survives a moved line;
-    the library is its repo and the folder it lives in, so a record cannot match the same path in another folder."""
-    known = {(match["rule"], match["surface"]) for match in baseline["findings"]}
-    dismissed = {(match["rule"], match["file"], match["finding"]) for match in baseline.get("false_positives", []) if (match["repo"], match["folder"]) == (repo, folder)}
-    return [issue for issue in findings if (issue["id"], issue["surface"]) not in known and (issue["id"], issue["location"]["file"], issue["finding"]) not in dismissed]
+def unrecorded_findings(findings, records, repo, folder=None):
+    """A recorded finding is matched by library, rule, file and evidence, so it survives a moved line;
+    the library is its repo and the folder it lives in, so a record cannot match the same path in another folder.
+    A reviewed category passes its rule in every library."""
+    recorded = {(match["rule"], match["file"], match["finding"]) for match in records["false_positives"] if (match["repo"], match["folder"]) == (repo, folder)}
+    allowed = {entry["rule"] for entry in records["categories"] if "rule" in entry}
+    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["finding"]) not in recorded]
 
 
 def skipped_files(report):
     """SkillSpector's own record of each file it could not fully inspect or left out of its scope, with its reason."""
     completeness = report["analysis_completeness"]
     return completeness["ledger_exceptions"] + completeness["scope_exclusions"]
+
+
+def unrecorded_skips(skips, records, repo, folder=None):
+    """A recorded skip is matched by library, file and SkillSpector's reason; a reviewed category passes its kind in every library."""
+    recorded = {(match["file"], match["reason_code"]) for match in records["reviewed_skips"] if (match["repo"], match["folder"]) == (repo, folder)}
+    allowed = {entry["skip_kind"] for entry in records["categories"] if "skip_kind" in entry}
+    return [skip for skip in skips if skip["reason_code"] not in allowed and (skip["path"], skip["reason_code"]) not in recorded]
 
 
 def skip_lines(skips):
@@ -97,21 +104,31 @@ class SkillSpectorCli:
         return Scan(finished.returncode, json.loads(finished.stdout))
 
 
-def held_reasons(scan, baseline, repo, folder):
-    """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone.
-    Partial coverage passes when every skipped file is of a kind the reference scans also skip; a partial scan that names no skipped file holds."""
+def untriaged(scan, records, repo, folder):
+    """SkillSpector's recommendation counts dependency findings, so the verdict rests on the skill findings alone."""
+    return unrecorded_findings(split_findings(scan.report)[1], records, repo, folder), unrecorded_skips(skipped_files(scan.report), records, repo, folder)
+
+
+def held_reasons(scan, records, repo, folder):
+    """Every finding and skipped file holds until a reviewed record names it; a partial scan that names no skipped file holds."""
     reasons = []
-    beyond = beyond_baseline(split_findings(scan.report)[1], baseline, repo, folder)
-    if beyond:
-        reasons.append(f"{len(beyond)} skill findings beyond the baseline")
+    findings, skips = untriaged(scan, records, repo, folder)
+    if findings:
+        reasons.append(f"{len(findings)} skill findings not yet triaged")
+    if skips:
+        reasons.append(f"{len(skips)} skipped files not yet triaged")
     completeness = scan.report["analysis_completeness"]
-    skips = skipped_files(scan.report)
-    unknown = sorted({skip["reason_code"] for skip in skips} - set(baseline["skip_kinds"]))
-    if unknown:
-        reasons.append(f"skipped files of a kind the references do not skip: {', '.join(unknown)}")
-    elif not completeness["is_complete"] and not skips:
+    if not completeness["is_complete"] and not skipped_files(scan.report):
         reasons.append(f"{completeness['status']} coverage with no skipped file named")
     return reasons
+
+
+def report_untriaged(name, scan, records, repo, folder):
+    findings, skips = untriaged(scan, records, repo, folder)
+    if findings or skips:
+        print(f"{name}, not yet triaged:")
+        for line in finding_lines(findings) + skip_lines(skips):
+            print(f"  {line}")
 
 
 def report_scan(name, scan):
@@ -144,7 +161,7 @@ def parse(argv):
     return parser.parse_args(argv)
 
 
-def main(argv, host, scanner, baseline):
+def main(argv, host, scanner, records):
     arguments = parse(argv)
     with tempfile.TemporaryDirectory() as workdir:
         results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion, arguments.folder)
@@ -160,9 +177,8 @@ def main(argv, host, scanner, baseline):
     reasons = []
     for name, scan in zip(("static scan", "second opinion (claude_cli)"), scans):
         report_scan(name, scan)
-        reasons += held_reasons(scan, baseline, arguments.repo, arguments.folder)
-    if not baseline["reviewed"]:
-        reasons.append("the reference baseline is unreviewed")
+        report_untriaged(name, scan, records, arguments.repo, arguments.folder)
+        reasons += held_reasons(scan, records, arguments.repo, arguments.folder)
     if reasons:
         print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
         return 1
@@ -171,4 +187,4 @@ def main(argv, host, scanner, baseline):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL)), json.loads(REFERENCE_BASELINE.read_text())))
+    sys.exit(main(sys.argv[1:], provenance.CodeHostCli(), SkillSpectorCli(shutil.which("skillspector") or str(USER_LEVEL_INSTALL)), json.loads(RECORDS.read_text())))
