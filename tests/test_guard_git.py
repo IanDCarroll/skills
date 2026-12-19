@@ -120,6 +120,16 @@ class GuardForcePush(unittest.TestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_push_with_the_short_force_flag_is_blocked(self):
+        result = run_guard("git push -f origin feature")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_the_short_force_flag_inside_a_cluster_is_blocked(self):
+        result = run_guard("git push -uf origin feature")
+
+        self.assertEqual(result.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()
