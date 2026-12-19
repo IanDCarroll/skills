@@ -11,6 +11,10 @@ set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 DESTS=("$HOME/.claude/skills" "$HOME/.agents/skills")
 
+skip() {
+  echo "skipped $1: this script didn't make it, so it is left alone" >&2
+}
+
 # Collect the repo's skills once, then link them into every destination.
 names=()
 srcs=()
@@ -45,9 +49,10 @@ for DEST in "${DESTS[@]}"; do
     if [ -L "$target" ]; then
       case "$(readlink "$target")" in
         "$REPO/skills/"*) ;;
-        *) continue ;;
+        *) skip "$target"; continue ;;
       esac
     elif [ -e "$target" ]; then
+      skip "$target"
       continue
     fi
 
