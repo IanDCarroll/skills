@@ -51,24 +51,18 @@ pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It instal
    DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill teach --rename pstack-teach --agent claude-code universal --yes
    ```
 
-   The lock records each renamed skill's original name, so a restore keeps the new names. The install script refuses a library that publishes a name another source already installs, unless the script declares a rename for it.
+   The lock records each renamed skill's original name, so a restore keeps the new names. The install script refuses a library that publishes a name another source already installs, unless the script declares a rename for it. It reads the names from the skill list the CLI resolves at that commit, `skills add <source>#<commit> --list`, before it installs anything.
 
-2. **Agents and docs.** The CLI installs no agents. Copy pstack's `agents/*.md` into `.claude/agents/`, and its `README.md`, `docs/guide/` and `docs/harness/claude-code.md` into `.agents/pstack/`, all at the same commit:
+2. **Agents and docs.** The CLI installs no agents. From the root of the adopting repo, run this repo's `scripts/copy-pstack-glue.sh` at the same commit. It fetches each file pstack's glue needs by its exact path at that commit, no tarball and no clone: its two agents into `.claude/agents/`, and `README.md`, the pages of `docs/guide/` and `docs/harness/claude-code.md` into `.agents/pstack/`. The list of files is in the script; an upgrade that adds or drops one updates it.
 
    ```bash
-   TOP="plugins-$COMMIT/pstack"
-   EXTRACTED=$(mktemp -d)
-   curl -fsSL "https://codeload.github.com/cursor/plugins/tar.gz/$COMMIT" \
-     | tar -xz -C "$EXTRACTED" --strip-components=2 "$TOP/agents" "$TOP/README.md" "$TOP/docs/guide" "$TOP/docs/harness/claude-code.md"
-   mkdir -p .claude/agents .agents
-   mv "$EXTRACTED"/agents/*.md .claude/agents/ && rmdir "$EXTRACTED/agents"
-   rm -rf .agents/pstack && mv "$EXTRACTED" .agents/pstack
+   bash /path/to/this/repo/scripts/copy-pstack-glue.sh "$COMMIT"
    printf '.agents/pstack/\n.claude/agents/comment-sicko.md\n.claude/agents/poteto-agent.md\n' >> .gitignore
    ```
 
-   A restore from the lock does not copy them; run this step again after one.
+   With `--missing`, the script fetches only the files the repo lacks. The session hook below runs it that way, at the commit the lock records.
 
-3. **The project rule.** Copy this repo's `.claude/rules/pstack.md` into the adopting repo's `.claude/rules/` and commit it. It tells the agent to read pstack's Claude Code harness guide before running a pstack skill, says that `<pstack>` is `.agents/pstack`, and maps `tdd` and `teach` to their new names.
+3. **The project instructions.** Copy the pstack section of this repo's `CLAUDE.md` into the adopting repo's `CLAUDE.md` or `AGENTS.md`, so any agent tool reads it. It says that `<pstack>` is `.agents/pstack` and maps `tdd` and `teach` to their new names. For Claude Code, also copy `.claude/rules/pstack.md` into the adopting repo's `.claude/rules/` and commit it. It tells Claude Code to read pstack's Claude Code harness guide before running a pstack skill and maps pstack's agent and command names. It is Claude Code only, since pstack ships a harness guide for Claude Code alone.
 
 ### The poteto-agent model
 
@@ -84,6 +78,12 @@ A fresh clone, worktree or cloud session restores exactly what the lock records,
 
 ```bash
 DO_NOT_TRACK=1 "$SKILLS" install --frozen-lockfile --agent claude-code universal
+```
+
+With pstack in the lock, also restore its agents and docs, at the commit the lock records for `cursor/plugins`:
+
+```bash
+bash /path/to/this/repo/scripts/copy-pstack-glue.sh --missing "$COMMIT"
 ```
 
 ## Session start
@@ -109,6 +109,7 @@ Declare this repo's SessionStart hooks in the adopting repo's `.claude/settings.
 At each session start it:
 
 - restores skills the lock records but the repo lacks, as the restore above does, for a fresh worktree or cloud session;
+- restores pstack's agents and docs the repo lacks, at the commit the lock records for `cursor/plugins`;
 - warns, naming each one, about skills that differ from the lock or that the lock does not record.
 
 Each warning says how to fix it. The check never blocks a session. It runs the CLI from this repo's clone, so the clone, with step 1's `npm ci` done, must be on the machine the session runs on.
