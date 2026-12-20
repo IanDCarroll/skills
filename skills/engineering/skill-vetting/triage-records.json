@@ -345,6 +345,16 @@
       "sha256": "98a07c27918d9809626bc237ac104c451d40f1433485bb0f40bbd1551eaba3c3",
       "verdict": "false_positive",
       "reason": "Reviewer guidance: tells the agent to list or review any self-updater a target's hooks run. The line describes self-updaters and updates nothing."
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "READ_UNKNOWN",
+      "file": "skills/statechart/scripts/test/cli.test.ts",
+      "lines": "1-1344",
+      "sha256": "e2a244f7b1cd846ea21b3447a3b90b633a9ca5180eb168fe14cda26babb43831",
+      "verdict": "false_positive",
+      "reason": "A test fixture, a module body that reads an undefined property so the CLI reports it; no command or network use."
     }
   ]
 }
