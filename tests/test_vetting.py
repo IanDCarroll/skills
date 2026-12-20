@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import itertools
 import importlib.util
 import io
@@ -156,7 +157,7 @@ def records_file(test, contents):
 
 
 def false_positive(repo, rule, file, line, folder=None):
-    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "line": line, "verdict": "false_positive", "reason": "a list of commands the hook blocks"}
+    return {"repo": repo, "folder": folder, "rule": rule, "file": file, "lines": "1", "sha256": hashlib.sha256(line.encode()).hexdigest(), "verdict": "false_positive", "reason": "a list of commands the hook blocks"}
 
 
 class UnrecordedFindings(unittest.TestCase):

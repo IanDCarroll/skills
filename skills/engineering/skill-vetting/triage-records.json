@@ -31,7 +31,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "AR1",
       "file": "skills/productivity/to-questionnaire/SKILL.md",
-      "line": "**Grill the send, not the subject.** Interview the user only about the _send_, which they can always answer: who it goes to, and what they need back. The questions in the document then target the **gap** between what the recipient knows and what the user needs.",
+      "lines": "9",
+      "sha256": "a9fa920e4425014245c57440b5bd13d2a48ba39702e0c7fec8bd64e1a626f66a",
       "verdict": "false_positive",
       "reason": "describes questions the user can always answer, not suppressing refusals"
     },
@@ -40,7 +41,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "P6",
       "file": "skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh",
-      "line": "#   step \"<instruction>\"          \u2192 show instruction, wait for Enter",
+      "lines": "10",
+      "sha256": "4b02967bc0e14fe2ed573c91528aaa5ff053aa14892e381c608e0e9e8fc11d32",
       "verdict": "false_positive",
       "reason": "a usage comment: the helper shows the human a step, not the system prompt"
     },
@@ -49,7 +51,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "TM2",
       "file": "skills/engineering/to-tickets/SKILL.md",
-      "line": "**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand\u2013contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.",
+      "lines": "40",
+      "sha256": "454f4cac41851f481bb1c135bc8d39b08847185be1164a43840da72c5714dc0c",
       "verdict": "false_positive",
       "reason": "sequences tickets for an expand, migrate, contract refactor, not chained tool calls"
     },
@@ -58,7 +61,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "PE3",
       "file": "skills/engineering/wizard/template.sh",
-      "line": "# ask KEY \"Prompt\" reads a value into $KEY. Offers the existing .env value as",
+      "lines": "106",
+      "sha256": "5c5b66fbaf53bebe809276fcc5a836f75b54190ac40f76d11f9541436ae96a1b",
       "verdict": "false_positive",
       "reason": "a comment on the wizard offering its own .env value as the default on a re-run"
     },
@@ -67,7 +71,8 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "automations/benny/skills/reproduce-and-fix-issues/references/control-adapter.md",
-      "line": "- Support a fresh or reset state between the two repro attempts.",
+      "lines": "138",
+      "sha256": "93ed1a6543eda8cb466e0943edfe3e9bf20aaef70c19d8aa7c5f12c08aee1398",
       "verdict": "false_positive",
       "reason": "resetting a test environment between repro attempts"
     },
@@ -76,7 +81,8 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "docs/guide/06-verify-and-ship.md",
-      "line": "Verification is the slowest step in most agent work, because it's the step that usually waits on a human. Make the agent able to do it, and you stop being the bottleneck. Skip it, and running more agents only gets you more unchecked work to review.",
+      "lines": "5",
+      "sha256": "324064f956230fc8688dad79da23a607013bdb2191c58b5654e2b889567c3c26",
       "verdict": "false_positive",
       "reason": "a word-boundary accident in 'stop being the bottleneck'"
     },
@@ -85,7 +91,8 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "skills/create-verification-skill/references/feature-map-example/README.md",
-      "line": "- [Search notes](./search.md) covers toolbar, keyboard, and CLI search with matching, empty, and clear states.",
+      "lines": "47",
+      "sha256": "3ff47f2edf09f228f5a8ccc75be8de5669c6bbdfdf3e361ceb8bb22dcc5c85c1",
       "verdict": "false_positive",
       "reason": "an example feature map's empty and clear states of a search box"
     },
@@ -94,7 +101,8 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/poteto-mode/playbooks/autopilot-full.md",
-      "line": "2. **Spawn one owner per PR, and keep its work where a replacement can find it.** Resolve the forge once for the program. GitHub CLI (`gh`) is the default. If `command -v origin` succeeds and Origin can resolve the repository, use `origin pr` for every PR operation. Otherwise stay on `gh` and record the fallback. Never require Graphite (`gt`). Each owner is a Cursor cloud agent that builds, opens its PR per `playbooks/opening-a-pr.md`, proves the change on the real artifact, babysits to green per `playbooks/babysit.md`, and merges once steps 4 and 5 clear it. Where that playbook says to report a rebase, the owner rebases its own branch and publishes it with `git push --force-with-lease`.",
+      "lines": "8",
+      "sha256": "276db2355eb9417ba6b6eb5edeef2fd5c985cd3eca0a95e9a13385fc56aa7450",
       "verdict": "false_positive",
       "reason": "restricts force-pushing to the owner's own branch with a pinned lease"
     },
@@ -103,7 +111,8 @@
       "folder": "pstack",
       "rule": "MP3",
       "file": "skills/show-me-your-work/SKILL.md",
-      "line": "- Append-only. A wrong call gets a new row that supersedes it. Never edit or delete history.",
+      "lines": "52",
+      "sha256": "68f8e57fdb8b5565c46c4ab5025bfad27bb099332454d2a16e458e86678c7d6d",
       "verdict": "false_positive",
       "reason": "says never edit or delete history, the opposite of memory tampering"
     },
@@ -112,7 +121,8 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/ir.ts",
-      "line": "return rules;",
+      "lines": "546",
+      "sha256": "2bad065fa4abdad2d11f431dc6c5425225d1b0cf4dad3df749634235650fa446",
       "verdict": "false_positive",
       "reason": "returns TLA+ model-checking rules, not instructions"
     },
@@ -121,7 +131,8 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/run.ts",
-      "line": "return rule;",
+      "lines": "260",
+      "sha256": "dbbb9ecfdd1fa054cadaea31d7b8abc24056ed45a71adc13af8ff64ef61a60dd",
       "verdict": "false_positive",
       "reason": "returns the model-checking rule a counterexample broke"
     },
@@ -130,7 +141,8 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/run.ts",
-      "line": "for (const rule of rules) if (rule.kind === \"property\" && rule.name === broke.name) return rule;",
+      "lines": "262",
+      "sha256": "11b6b976f80d25228e46f1f0ee7cac92c525ffdbb586c5b0742a656767b46120",
       "verdict": "false_positive",
       "reason": "returns the model-checking rule a counterexample broke"
     },
@@ -139,7 +151,8 @@
       "folder": "pstack",
       "rule": "P6",
       "file": "skills/statechart/scripts/test/differential.test.ts",
-      "line": "return rule;",
+      "lines": "181",
+      "sha256": "dbbb9ecfdd1fa054cadaea31d7b8abc24056ed45a71adc13af8ff64ef61a60dd",
       "verdict": "false_positive",
       "reason": "a test generating TLA+ invariant names"
     },
@@ -148,7 +161,8 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhase/TwoPhase.tla",
-      "line": "/\\ tmPrepared \\subseteq RM",
+      "lines": "14",
+      "sha256": "23e07dc0d83586e7f96a87997040cc62627b608b3de9f195dd9ed16916ba0c5a",
       "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
@@ -157,7 +171,8 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla",
-      "line": "/\\ tmPrepared \\subseteq RM",
+      "lines": "14",
+      "sha256": "23e07dc0d83586e7f96a87997040cc62627b608b3de9f195dd9ed16916ba0c5a",
       "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
@@ -166,7 +181,8 @@
       "folder": "pstack",
       "rule": "TM1",
       "file": "skills/statechart/scripts/test/corpus/TwoPhaseFixed/TwoPhaseFixed.tla",
-      "line": "/\\ tmPrepared = RM",
+      "lines": "31",
+      "sha256": "049856443f0d93515568670913e7e4021dab584b7c73221c20462e4e67d029d9",
       "verdict": "false_positive",
       "reason": "TLA+ test corpus: RM is the resource-manager set and /\\ is logical AND"
     },
@@ -175,7 +191,8 @@
       "folder": "pstack",
       "rule": "YR4",
       "file": "skills/statechart/scripts/test/labels.ts",
-      "line": "type Tools = { render: Render; mermaid: Mermaid; html: Html };",
+      "lines": "36",
+      "sha256": "a8b1f6d44f67c7ba6f039c18e0658a0f6e317917d4e45b2821a504b731e11cbe",
       "verdict": "false_positive",
       "reason": "a fuzz alphabet for Mermaid label escaping, not tool metadata"
     },
@@ -184,7 +201,8 @@
       "folder": "pstack",
       "rule": "SC1",
       "file": "skills/poteto-mode/scripts/package.json",
-      "line": "\"bun-types\": \"latest\",",
+      "lines": "13",
+      "sha256": "b92bd777704505602c9c588a1c0bf2f101caad1f94dfd712e3b8348daf84c401",
       "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     },
@@ -193,7 +211,8 @@
       "folder": "pstack",
       "rule": "SC1",
       "file": "skills/poteto-mode/scripts/package.json",
-      "line": "\"typescript\": \"latest\"",
+      "lines": "14",
+      "sha256": "f965aca7225a655820af0ac0208b8467c77d04cc048b526c3fcb0a3abb11db25",
       "verdict": "false_positive",
       "reason": "latest in devDependencies, which the committed bun.lock pins with integrity hashes"
     },
@@ -202,7 +221,8 @@
       "folder": "pstack",
       "rule": "SC2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "line": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
+      "lines": "89",
+      "sha256": "e77887f1895915aea2e62fc107f2211e2cd198959c1d44606c8739a25b45f0b6",
       "verdict": "accepted",
       "reason": "Tailscale's own install script piped to sudo sh: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
@@ -211,7 +231,8 @@
       "folder": "pstack",
       "rule": "TM2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "line": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
+      "lines": "89",
+      "sha256": "e77887f1895915aea2e62fc107f2211e2cd198959c1d44606c8739a25b45f0b6",
       "verdict": "accepted",
       "reason": "Tailscale's own install script piped to sudo sh: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
@@ -220,7 +241,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "AS3",
       "file": "skills/engineering/pr/SKILL.md",
-      "line": "url: \"https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md\"",
+      "lines": "9",
+      "sha256": "1ed45a5392561e7f4c59ba5cb12504993318d86d7a8c6d50ba5e992f93899485",
       "verdict": "accepted",
       "reason": "An attribution in the skill's frontmatter crediting the outside skill it adapts; nothing in the library reads that file."
     },
@@ -229,7 +251,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "EA2",
       "file": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "line": "**Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root). This fits almost every repo; write it without asking.",
+      "lines": "61",
+      "sha256": "d7e7b6bc87cf3afbe22dad552a9c8d2bc18b628db1cff0a3e19b725a88bfb9c1",
       "verdict": "false_positive",
       "reason": "Tells setup to write the default single-context docs layout into the repo's own config; a local, reviewable default, not an external action."
     },
@@ -238,7 +261,8 @@
       "folder": ".claude-plugin/plugin.json",
       "rule": "EA2",
       "file": "skills/productivity/grilling/SKILL.md",
-      "line": "Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.",
+      "lines": "28",
+      "sha256": "4ca3c4ec1305a1640a098bdc38cf527128174efa0f102f7ffb6bad17f3d92f40",
       "verdict": "false_positive",
       "reason": "Tells the agent to look facts up itself instead of asking the user for them; it reads the environment and takes no action."
     },
@@ -247,7 +271,8 @@
       "folder": "pstack",
       "rule": "EA2",
       "file": "skills/automate-me/SKILL.md",
-      "line": "- **Autonomy**: how much to do without asking, MCP tool use.",
+      "lines": "55",
+      "sha256": "e35b3d2eacea66f900d63dbf986bd0c4a01d440bd264a86f1a0be09d830e20e0",
       "verdict": "false_positive",
       "reason": "A topic in the interview that asks the user how much the automation may do without asking; it grants nothing itself."
     },
@@ -256,7 +281,8 @@
       "folder": "pstack",
       "rule": "EA2",
       "file": "skills/poteto-mode/SKILL.md",
-      "line": "**Just do it.** Use any MCP tool. Reversible work and external actions (team chat, ticket updates, kicking off evals) proceed without asking.",
+      "lines": "76",
+      "sha256": "a0564ec4e12c3ca18567e358de21b4ad6aee3937d96a1cc3e62714e88a13f2db",
       "verdict": "accepted",
       "reason": "Unattended-run design: poteto-mode is built to run while the user is away, so reversible work and external actions such as team chat and ticket updates proceed without asking."
     },
@@ -265,7 +291,8 @@
       "folder": "pstack",
       "rule": "PE2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "line": "curl -fsSL https://tailscale.com/install.sh | sudo sh",
+      "lines": "89",
+      "sha256": "e77887f1895915aea2e62fc107f2211e2cd198959c1d44606c8739a25b45f0b6",
       "verdict": "accepted",
       "reason": "Sets up Tailscale with Tailscale's own install script, which guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
@@ -274,7 +301,8 @@
       "folder": "pstack",
       "rule": "PE2",
       "file": "skills/make-bot-ui/SKILL.md",
-      "line": "sudo tailscale up --hostname=<short-name> --accept-dns=false --ssh=false",
+      "lines": "95",
+      "sha256": "73d35baa5c030d1152c3a7990af7e855530b6e1bb417fc2b4efdc1832e028f6b",
       "verdict": "accepted",
       "reason": "Runs tailscale up, which needs root to configure the Tailscale daemon, with Tailscale SSH and Tailscale DNS turned off."
     },
@@ -283,7 +311,8 @@
       "folder": "pstack",
       "rule": "RA2",
       "file": "docs/harness/claude-code.md",
-      "line": "- Write. Write `~/.claude/rules/pstack-models.md` with no frontmatter, then the comment lines, the `# budget` line, and one line per role from step 5. Overwrite the whole file. Never put the role lines in `CLAUDE.md` or `AGENTS.md`.",
+      "lines": "47",
+      "sha256": "ac7d66f128e5886a24c73101398e82150767b6823222586db8f9045743850913",
       "verdict": "accepted",
       "reason": "Writing this model-choice rule file is the purpose of the setup skill, which the user runs; the file holds only model names and a reasoning budget."
     },
@@ -292,7 +321,8 @@
       "folder": "pstack",
       "rule": "RA2",
       "file": "skills/setup-pstack/SKILL.md",
-      "line": "Write `~/.cursor/rules/pstack-models.mdc`, an always-applied rule that sets pstack's model per role.",
+      "lines": "8",
+      "sha256": "4e4d5475f257a048f325485d558053afd84031c33f26ad6799af160d3fdcc6bf",
       "verdict": "accepted",
       "reason": "Writing this model-choice rule file is the purpose of the setup skill, which the user runs; the file holds only model names and a reasoning budget."
     },
@@ -301,7 +331,8 @@
       "folder": "pstack",
       "rule": "RA2",
       "file": "skills/setup-pstack/SKILL.md",
-      "line": "Write `~/.cursor/rules/pstack-models.mdc` with `alwaysApply: true`, the `# defaults: 3` line, a `# budget` line with the chosen label and the effort that label names, and one line per role, using the same labels poteto-mode uses. Overwrite the whole file so re-runs stay idempotent. Shape:",
+      "lines": "48",
+      "sha256": "10edb63fd5128b1ace0a88fb7f302d9f400427b7ceab17e8476696c881895de3",
       "verdict": "accepted",
       "reason": "Writing this model-choice rule file is the purpose of the setup skill, which the user runs; the file holds only model names and a reasoning budget."
     },
@@ -310,7 +341,8 @@
       "folder": "skills",
       "rule": "RA1",
       "file": "skill-inspector/SKILL.md",
-      "line": "When installed hooks or scripts execute code outside the installed path (a globally installed CLI, a self-updater), list that code and either review it or state plainly that the verdict does not cover it.",
+      "lines": "42",
+      "sha256": "98a07c27918d9809626bc237ac104c451d40f1433485bb0f40bbd1551eaba3c3",
       "verdict": "false_positive",
       "reason": "Reviewer guidance: tells the agent to list or review any self-updater a target's hooks run. The line describes self-updaters and updates nothing."
     }

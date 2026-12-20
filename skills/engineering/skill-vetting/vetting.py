@@ -4,6 +4,7 @@ vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-com
 import argparse
 import collections
 import fcntl
+import hashlib
 import json
 import os
 import pathlib
@@ -52,13 +53,18 @@ def names_a_skill_in_library(issue, records, library_skills):
     return issue["id"] in ruled and named is not None and named["name"] in library_skills
 
 
+def digest(text):
+    """What a record keeps of the flagged text: its SHA-256, so the records never carry a library's text."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def unrecorded_findings(findings, records, repo, folder=None, library_skills=frozenset()):
-    """A recorded finding is matched by library, rule, file and the whole text of the flagged line, so it survives a moved line
+    """A recorded finding is matched by library, rule, file and the SHA-256 of the whole text it flagged, so it survives a moved line
     and a new line carrying the same command holds; the library is its repo and the folder it lives in, so a record cannot match
     the same path in another folder. A reviewed category passes its rule in every library."""
-    recorded = {(match["rule"], match["file"], match["line"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
+    recorded = {(match["rule"], match["file"], match["sha256"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
     allowed = {entry["rule"] for entry in records["categories"]}
-    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], issue["flagged_line"]) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
+    return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], digest(issue["flagged_line"])) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
 
 
 def skipped_files(report):

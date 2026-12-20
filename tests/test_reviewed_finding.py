@@ -1,4 +1,5 @@
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -15,6 +16,14 @@ sys.path.insert(0, str(SKILL))
 spec = importlib.util.spec_from_file_location("reviewed_finding", SKILL / "reviewed_finding.py")
 reviewed_finding = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reviewed_finding)
+
+
+BLOCKED_LINE_SHA256 = "48a99c11da3f221d021e38db088dde3d423f1d21b0671a4e11e4ec8ac7b71d6d"
+ONE_TWO_SHA256 = "21066d108d5319ecb5a1fc4454f42ef22fc5f1c7df49c31d90294950e0ea8b2c"
+
+
+def vetting_digest(text):
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 class RecordCommand(unittest.TestCase):
@@ -38,7 +47,12 @@ class RecordCommand(unittest.TestCase):
 
         recorded = json.loads(self.records.read_text())["reviewed_findings"]
 
-        self.assertEqual(recorded, [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "line": "blocked='git reset --hard'", "verdict": "false_positive", "reason": "a list of commands the hook blocks"}])
+        self.assertEqual(recorded, [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "lines": "2", "sha256": BLOCKED_LINE_SHA256, "verdict": "false_positive", "reason": "a list of commands the hook blocks"}])
+
+    def test_a_reviewed_finding_never_keeps_the_flagged_text(self):
+        self.record()
+
+        self.assertNotIn("git reset", self.records.read_text())
 
     def test_a_reviewed_finding_names_the_folder_its_library_lives_in(self):
         self.record("--folder", "library")
@@ -62,16 +76,16 @@ class RecordCommand(unittest.TestCase):
     def test_a_finding_over_a_range_of_lines_is_recorded_with_their_text(self):
         (self.tree / "hooks" / "block.sh").write_text("#!/bin/sh\n  one  \ntwo\nthree\n")
 
-        self.record(finding=("UNREAD_PIECE", "hooks/block.sh", "2-3"))
+        self.record(finding=("READ_UNKNOWN", "hooks/block.sh", "2-3"))
 
-        self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["line"], "one\ntwo")
+        self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["sha256"], ONE_TWO_SHA256)
 
-    def test_an_image_finding_is_recorded_with_the_text_of_its_numbered_part(self):
+    def test_an_image_finding_is_recorded_by_the_text_of_its_numbered_part(self):
         (self.tree / "logo.png").write_bytes(png_with_text(b"made with a drawing tool"))
 
         self.record(finding=("IMAGE_TEXT", "logo.png", "1"))
 
-        self.assertIn("made with a drawing tool", json.loads(self.records.read_text())["reviewed_findings"][0]["line"])
+        self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["sha256"], vetting_digest("tEXt chunk Comment: made with a drawing tool"))
 
 
 def png_with_text(text):
