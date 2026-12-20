@@ -1,6 +1,7 @@
 """Reads the text of a file by its type, with the type's real boundaries, so SkillSpector's rules can run over each piece of text
 alone: an XML file's text nodes, comments, CDATA sections and attribute values, and a JavaScript or TypeScript file's string,
-template-literal and comment bodies. Static reading only: nothing here runs or evaluates the file."""
+template-literal and comment bodies, and a Markdown file's prose lines and fenced code blocks, each block by the reader for its
+language. Static reading only: nothing here runs or evaluates the file."""
 import html
 import pathlib
 import re
@@ -118,11 +119,55 @@ def typescript_units(text):
 
 TYPESCRIPT_SUFFIXES = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"})
 
+FENCE_OPENING = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})\s*(?P<language>[^\s`]*)\s*(?P<rest>.*)")
+FENCE_READERS = {name: typescript_units for name in ("ts", "typescript", "tsx", "js", "javascript", "jsx", "mjs", "cjs", "mts", "cts")} | {"xml": xml_units}
+
+
+def fence_opening(line):
+    """A backtick fence's info string holds no backtick; a line that has one is prose with inline code."""
+    opening = FENCE_OPENING.fullmatch(line)
+    return None if opening and opening["fence"][0] == "`" and "`" in opening["rest"] else opening
+
+
+def closes(line, fence):
+    stripped = line.strip()
+    return stripped.startswith(fence) and set(stripped) == {fence[0]}
+
+
+def fenced_block_units(lines, first_line, language):
+    """A fenced block's units by the reader for its language; in a language with no reader, the block is one unit."""
+    text = "\n".join(lines)
+    reader = FENCE_READERS.get(language.lower())
+    if reader:
+        return [Unit(first_line + unit.line - 1, unit.text) for unit in reader(text)]
+    return [Unit(first_line, text)] if text.strip() else []
+
+
+def markdown_units(text):
+    """Each prose line alone, and each fenced code block by the reader for its language; a block left open runs to the end."""
+    lines = text.split("\n")
+    units, number = [], 0
+    while number < len(lines):
+        opening = fence_opening(lines[number])
+        if not opening:
+            if lines[number].strip():
+                units.append(Unit(number + 1, lines[number]))
+            number += 1
+            continue
+        if opening["rest"]:
+            units.append(Unit(number + 1, opening["rest"]))
+        end = next((index for index in range(number + 1, len(lines)) if closes(lines[index], opening["fence"])), len(lines))
+        units += fenced_block_units(lines[number + 1:end], number + 2, opening["language"])
+        number = end + 1
+    return units
+
 
 def reader_for(path, text):
     """Our reader for a file's type, by its name and its reading function; an XML file is known by its suffix or its declaration."""
     if pathlib.PurePath(path).suffix in TYPESCRIPT_SUFFIXES:
         return "TypeScript", typescript_units
+    if pathlib.PurePath(path).suffix in (".md", ".markdown"):
+        return "Markdown", markdown_units
     if pathlib.PurePath(path).suffix == ".xml" or text.startswith("<?xml"):
         return "XML", xml_units
     return "", None

@@ -373,12 +373,12 @@ class ReadSkippedFiles(unittest.TestCase):
         self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "chart.xml", "2")])
 
     def test_a_give_up_in_a_file_type_with_no_reader_is_unknown_over_its_span(self):
-        issues = self.issues({"notes.md": "intro\n<<x\nok\n"}, report(complete=False, skipped=[spanned_skip("notes.md", 6, 12)]))
+        issues = self.issues({"notes.rs": "intro\n<<x\nok\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 6, 12)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.md", "2-3")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "2-3")])
 
     def test_a_span_with_no_reader_is_read_as_its_whole_lines(self):
-        self.issues({"notes.md": 'intro\njoined with "`n" here\nok\n'}, report(complete=False, skipped=[spanned_skip("notes.md", 19, 22)]))
+        self.issues({"notes.rs": 'intro\njoined with "`n" here\nok\n'}, report(complete=False, skipped=[spanned_skip("notes.rs", 19, 22)]))
 
         self.assertEqual(self.scanner.unit_texts, ["joined with      here"])
 
@@ -634,7 +634,7 @@ class VetCommand(unittest.TestCase):
         self.assertIn("partial", output.splitlines()[-1])
 
     def test_a_skipped_file_s_reading_holds_until_recorded(self):
-        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("a.md", 0, 2)]))
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("hooks/block.sh", 0, 2)]))
 
         status, output = self.run_command(scanner, "example/skills")
 
@@ -665,16 +665,16 @@ class VetCommand(unittest.TestCase):
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 
     def test_a_skipped_file_whose_reading_is_recorded_is_vetted(self):
-        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("a.md", 0, 2)]))
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("hooks/block.sh", 0, 2)]))
 
-        status, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "READ_UNKNOWN", "a.md", "\n")]))
+        status, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "READ_UNKNOWN", "hooks/block.sh", "\n")]))
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 
     def test_a_skipped_file_whose_text_changed_since_its_reading_was_recorded_holds(self):
-        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("a.md", 0, 2)]))
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("hooks/block.sh", 0, 2)]))
 
-        status, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "READ_UNKNOWN", "a.md", "changed\n")]))
+        status, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "READ_UNKNOWN", "hooks/block.sh", "changed\n")]))
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
 

@@ -98,6 +98,43 @@ class TypeScriptUnits(unittest.TestCase):
         self.assertEqual(units, [Unit(1, "open")])
 
 
+class MarkdownUnits(unittest.TestCase):
+    def test_each_prose_line_is_a_unit_at_its_line(self):
+        units = extract_units.markdown_units("# Title\n\n*\"Is this right?\"* it asks.\n")
+
+        self.assertEqual(units, [Unit(1, "# Title"), Unit(3, '*"Is this right?"* it asks.')])
+
+    def test_a_fenced_block_goes_to_the_reader_for_its_language(self):
+        units = extract_units.markdown_units('Intro\n```ts\nconst a = 1;\nconst b = "two";\n```\n')
+
+        self.assertEqual(units, [Unit(1, "Intro"), Unit(4, "two")])
+
+    def test_a_fenced_block_in_a_language_with_no_reader_is_one_unit(self):
+        units = extract_units.markdown_units("```bash\nset -e\nmake\n```\nAfter\n")
+
+        self.assertEqual(units, [Unit(2, "set -e\nmake"), Unit(5, "After")])
+
+    def test_a_tilde_fence_closes_only_at_a_tilde_fence(self):
+        units = extract_units.markdown_units("~~~\none\n```\ntwo\n~~~\n")
+
+        self.assertEqual(units, [Unit(2, "one\n```\ntwo")])
+
+    def test_a_fenced_block_left_open_runs_to_the_end_of_the_file(self):
+        units = extract_units.markdown_units("```xml\n<a>one</a>\n<a>two</a>\n")
+
+        self.assertEqual(units, [Unit(2, "one"), Unit(3, "two")])
+
+    def test_a_line_with_backticks_after_its_opening_backticks_is_prose(self):
+        units = extract_units.markdown_units("```run``` this\nnext\n")
+
+        self.assertEqual(units, [Unit(1, "```run``` this"), Unit(2, "next")])
+
+    def test_words_after_a_fence_s_language_are_a_unit(self):
+        units = extract_units.markdown_units("```bash title=run this\nmake\n```\n")
+
+        self.assertEqual(units, [Unit(1, "title=run this"), Unit(2, "make")])
+
+
 class ReaderFor(unittest.TestCase):
     def test_an_xml_file_is_read_by_the_xml_reader(self):
         name, _ = extract_units.reader_for("data/chart.xml", "<a/>")
@@ -114,8 +151,13 @@ class ReaderFor(unittest.TestCase):
 
         self.assertEqual(names, {"TypeScript"})
 
-    def test_a_markdown_file_has_no_reader(self):
-        reader = extract_units.reader_for("SKILL.md", "# Title")
+    def test_a_markdown_file_is_read_by_the_markdown_reader(self):
+        names = {extract_units.reader_for(path, "# Title")[0] for path in ("SKILL.md", "notes.markdown")}
+
+        self.assertEqual(names, {"Markdown"})
+
+    def test_a_rust_file_has_no_reader(self):
+        reader = extract_units.reader_for("lib.rs", "fn main() {}")
 
         self.assertEqual(reader, ("", None))
 
