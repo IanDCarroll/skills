@@ -8,6 +8,8 @@ on:
       - skills/engineering/skill-vetting/**
       - scripts/install-scanner.sh
       - scripts/vet-locked-libraries.sh
+      - tests/canary_*.py
+      - tests/fixed_at_the_source.py
       - ci/requirements.txt
       - .github/workflows/vet-locked-libraries.yml
   pull_request:
@@ -16,6 +18,8 @@ on:
       - skills/engineering/skill-vetting/**
       - scripts/install-scanner.sh
       - scripts/vet-locked-libraries.sh
+      - tests/canary_*.py
+      - tests/fixed_at_the_source.py
       - ci/requirements.txt
       - .github/workflows/vet-locked-libraries.yml
   schedule:
@@ -39,6 +43,9 @@ jobs:
       - name: Install the locked scanner
         continue-on-error: true
         run: scripts/install-scanner.sh
+      - name: Run the canaries for the locked scanner
+        continue-on-error: true
+        run: python3 -m unittest discover -s tests -p 'canary_*.py' -v
       - name: Vet each locked library and report newer releases
         continue-on-error: true
         run: scripts/vet-locked-libraries.sh
