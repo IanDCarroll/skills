@@ -44,7 +44,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install the locked skills
+      - name: Install the locked skills and check their references to other libraries
         run: scripts/install-skills.sh
       - name: Check the installed skills against the lock
         run: npx --no-install skills check --project
