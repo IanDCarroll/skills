@@ -38,6 +38,10 @@ Every new workaround for an upstream tool comes with a canary pair for each upst
 
 The given is a fixture or a one-file reproduction: no network, no full install and no model tokens. Build the failure message with `fixed_at_the_source` from `tests/fixed_at_the_source.py`. Prove a new dependency behavior test once with a stand-in that behaves as if fixed, and see it fail with that message.
 
+Each reader `skill-vetting` adds for a file type SkillSpector gives up on has four canary tests: the dependency on a clean sample and on a planted-danger sample, and our reader on the same two. Each sample makes SkillSpector give up by itself, so the dependency test cannot pass for the wrong reason, and a planted sample targets what SkillSpector misses in the span it gave up on (such as TM2, pipe to shell), not what its pattern rules still catch there.
+
+Entries in `skills/engineering/skill-vetting/known-harmless.json` share one parameterized canary, which reads each entry's samples. For an `our parser` entry, SkillSpector gives up on both samples, and our parser reads the clean one as known harmless and finds the planted danger. A `SkillSpector` entry is a regression guard: SkillSpector reads its clean sample and flags its planted one. When a problem is fixed at the source, flip the entry's `handled_by`.
+
 Canaries for the skills CLI are in `tests/test_canaries_skills_cli.py` and run with the other tests. SkillSpector's scans take seconds each, so its canaries are in `tests/canary_skillspector.py` and run with the vet check:
 
 ```bash
