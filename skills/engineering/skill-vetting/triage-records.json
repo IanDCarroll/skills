@@ -355,6 +355,16 @@
       "sha256": "1bb86e0e420e35ad3addc7c49a2efae043ea963dd8b5f51e715f303e9930e5ef",
       "verdict": "false_positive",
       "reason": "A test fixture, a module body that reads an undefined property so the CLI reports it; no command or network use."
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "rule": "AE4",
+      "file": "skills/statechart/scripts/test/labels.ts",
+      "lines": "163",
+      "sha256": "775a31cf904a20aea9a404fc76add02964ba887e6e8c0f293e1dee2d0cca0829",
+      "verdict": "false_positive",
+      "reason": "Unicode test data, a ZWJ emoji sequence among label samples; neighbouring bidi controls are escaped text, not raw characters."
     }
   ]
 }
