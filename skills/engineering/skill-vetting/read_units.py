@@ -136,6 +136,8 @@ def summary(span, readings):
         harmless.update(reading.harmless)
     read_fully = sum(1 for reading in readings if not reading.unknown and not reading.findings and not reading.harmless)
     parts = [f"read by our {span.reader} reader" if span.reader else "no reader for this file type"]
+    if not readings:
+        parts.append("the span holds no text units, so no text the rules apply to")
     if read_fully:
         parts.append(f"{read_fully} units read fully; no rule matched")
     if harmless:

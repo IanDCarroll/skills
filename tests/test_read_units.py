@@ -60,6 +60,11 @@ class ReadSpans(unittest.TestCase):
 
         self.assertIn("2 units read fully; no rule matched", found.evidence)
 
+    def test_a_span_with_no_units_says_it_holds_nothing_the_rules_apply_to(self):
+        [[found]] = read(read_units.Span("TypeScript", 3, []))
+
+        self.assertIn("no text the rules apply to", found.evidence)
+
     def test_a_unit_where_a_rule_matches_is_a_finding_at_its_line_in_the_file(self):
         found = outcome(read_units.Span("XML", 1, [Unit(1, "a"), Unit(7, "ok\ndanger")]))
 
