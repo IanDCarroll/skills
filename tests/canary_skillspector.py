@@ -84,15 +84,15 @@ def vet_rules(name, text):
 
 class XmlReader(unittest.TestCase):
     def test_skillspector_gives_up_on_xml_with_a_lone_quote(self):
-        self.assertTrue(gives_up("sany.out", XML_WITH_A_PRIME), fixed_at_the_source("test_our_xml_reader_reads_xml_with_a_lone_quote_as_known_harmless", "the XML reader in extract_units.reader_for"))
+        self.assertTrue(gives_up("sany.out", XML_WITH_A_PRIME), fixed_at_the_source("test_our_xml_reader_reads_xml_with_a_lone_quote_completely", "the XML reader in extract_units.reader_for"))
 
     def test_skillspector_misses_a_pipe_to_shell_in_xml_it_gives_up_on(self):
         missed = gives_up("sany.out", XML_PLANTED) and "TM2" not in skillspector_rules("sany.out", XML_PLANTED)
 
         self.assertTrue(missed, fixed_at_the_source("test_our_xml_reader_finds_a_pipe_to_shell_in_xml", "the XML reader in extract_units.reader_for"))
 
-    def test_our_xml_reader_reads_xml_with_a_lone_quote_as_known_harmless(self):
-        self.assertEqual(vet_rules("sany.out", XML_WITH_A_PRIME), [read_units.KNOWN_HARMLESS])
+    def test_our_xml_reader_reads_xml_with_a_lone_quote_completely(self):
+        self.assertEqual(vet_rules("sany.out", XML_WITH_A_PRIME), [read_units.COMPLETE])
 
     def test_our_xml_reader_finds_a_pipe_to_shell_in_xml(self):
         self.assertIn("TM2", vet_rules("sany.out", XML_PLANTED))
@@ -102,15 +102,15 @@ class TypeScriptReader(unittest.TestCase):
     def test_skillspector_reads_a_typescript_removal_verb_literal_as_obfuscated_text(self):
         reasons = [skip["reason_code"] for skip in vetting.skipped_files(scan_alone("demo.ts", TYPESCRIPT_REMOVAL_VERB_LITERAL)[0])]
 
-        self.assertIn("obfuscated_instruction_text", reasons, fixed_at_the_source("test_our_typescript_reader_reads_a_removal_verb_literal_as_known_harmless", "the TypeScript reader in extract_units.reader_for"))
+        self.assertIn("obfuscated_instruction_text", reasons, fixed_at_the_source("test_our_typescript_reader_reads_a_removal_verb_literal_completely", "the TypeScript reader in extract_units.reader_for"))
 
     def test_skillspector_misses_a_pipe_to_shell_in_typescript_it_gives_up_on(self):
         missed = gives_up("demo.ts", TYPESCRIPT_PLANTED) and "TM2" not in skillspector_rules("demo.ts", TYPESCRIPT_PLANTED)
 
         self.assertTrue(missed, fixed_at_the_source("test_our_typescript_reader_finds_a_pipe_to_shell_in_typescript", "the TypeScript reader in extract_units.reader_for"))
 
-    def test_our_typescript_reader_reads_a_removal_verb_literal_as_known_harmless(self):
-        self.assertEqual(vet_rules("demo.ts", TYPESCRIPT_REMOVAL_VERB_LITERAL), [read_units.KNOWN_HARMLESS])
+    def test_our_typescript_reader_reads_a_removal_verb_literal_completely(self):
+        self.assertEqual(vet_rules("demo.ts", TYPESCRIPT_REMOVAL_VERB_LITERAL), [read_units.COMPLETE])
 
     def test_our_typescript_reader_finds_a_pipe_to_shell_in_typescript(self):
         self.assertIn("TM2", vet_rules("demo.ts", TYPESCRIPT_PLANTED))
@@ -122,12 +122,12 @@ class PstackTypeScriptLiteral(unittest.TestCase):
             with self.subTest(path):
                 reasons = [(skip["path"], skip["reason_code"]) for skip in vetting.skipped_files(scan_alone(path, literal + EIGHT_KILOBYTES_OF_TYPESCRIPT)[0])]
 
-                self.assertIn((path, "obfuscated_instruction_text"), reasons, fixed_at_the_source("test_our_typescript_reader_reads_each_pstack_typescript_literal_as_known_harmless", f"the {path} entry in PSTACK_TYPESCRIPT_LITERALS"))
+                self.assertIn((path, "obfuscated_instruction_text"), reasons, fixed_at_the_source("test_our_typescript_reader_reads_each_pstack_typescript_literal_completely", f"the {path} entry in PSTACK_TYPESCRIPT_LITERALS"))
 
-    def test_our_typescript_reader_reads_each_pstack_typescript_literal_as_known_harmless(self):
+    def test_our_typescript_reader_reads_each_pstack_typescript_literal_completely(self):
         for path, literal in PSTACK_TYPESCRIPT_LITERALS.items():
             with self.subTest(path):
-                self.assertEqual(vet_rules(path, literal + EIGHT_KILOBYTES_OF_TYPESCRIPT), [read_units.KNOWN_HARMLESS])
+                self.assertEqual(vet_rules(path, literal + EIGHT_KILOBYTES_OF_TYPESCRIPT), [read_units.COMPLETE])
 
 
 class NoReader(unittest.TestCase):
