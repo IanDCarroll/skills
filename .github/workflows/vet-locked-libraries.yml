@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install uv from its hashed wheels
-        run: python -m pip install --require-hashes --only-binary :all: -r ci/requirements.txt
+        run: python -m pip install --require-hashes --only-binary ':all:' -r ci/requirements.txt
       - name: Install the locked scanner
         continue-on-error: true
         run: scripts/install-scanner.sh

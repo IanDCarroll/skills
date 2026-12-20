@@ -23,6 +23,18 @@ jobs:
       - name: Tests
         run: python3 -m unittest discover -s tests -v
 
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install actionlint at its pinned version
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Lint the workflow files
+        run: "$(go env GOPATH)/bin/actionlint"
+
   skills-lock:
     runs-on: ubuntu-latest
     env:
