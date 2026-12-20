@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,7 @@ FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
 DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
+PLUGIN_LIST = ".claude-plugin/plugin.json"
 NAMED_SKILL = re.compile(r"skills?/(?P<name>[^/\s]+)/SKILL\.md", re.IGNORECASE)
 
 
@@ -121,6 +123,16 @@ def library_skills(tree):
     return frozenset(path.parent.name for path in tree.rglob("SKILL.md"))
 
 
+def library_tree(checkout, folder, workdir):
+    """A library built from plugin.json is the skill folders it publishes, copied at their paths in the repo; any other library is its folder."""
+    if folder != PLUGIN_LIST:
+        return checkout / (folder or "")
+    published = workdir / "published"
+    for path in json.loads((checkout / folder).read_text())["skills"]:
+        shutil.copytree(checkout / path, published / path, symlinks=True)
+    return published
+
+
 def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commit=None, declared_fork=False, second_opinion=False, folder=None):
     """The installed commit is the marketplace's when a marketplace picks it, so that is the one scanned."""
     moving = [name for name in (commit, marketplace_commit) if name and not FULL_COMMIT.fullmatch(name)]
@@ -131,7 +143,7 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
         return results, []
     scanned = workdir / "scan"
     scanned.mkdir()
-    tree = provenance.tree_at(host, repo, marketplace_commit or commit, scanned) / (folder or "")
+    tree = library_tree(provenance.tree_at(host, repo, marketplace_commit or commit, scanned), folder, workdir)
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))

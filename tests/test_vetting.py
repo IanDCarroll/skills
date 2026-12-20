@@ -370,6 +370,35 @@ class VetAFolder(unittest.TestCase):
         self.assertEqual(scanner.calls[0]["skill"], "library\n")
 
 
+PUBLISHED_FILES = {
+    ".claude-plugin/plugin.json": json.dumps({"name": "example", "skills": ["./skills/ready/listed", "./skills/ready/sibling"]}),
+    "skills/ready/listed/SKILL.md": "listed\n",
+    "skills/ready/listed/scripts/run.sh": "echo listed\n",
+    "skills/ready/sibling/SKILL.md": "sibling\n",
+    "skills/in-progress/unlisted/SKILL.md": "unlisted\n",
+    "docs/listed.md": "docs\n",
+    "README.md": "readme\n",
+}
+
+
+class FileListingScanner(RecordingScanner):
+    """Records every file path each scan saw, relative to the scanned tree."""
+
+    def __call__(self, tree, second_opinion):
+        self.calls.append(sorted(str(path.relative_to(tree)) for path in tree.rglob("*") if path.is_file()))
+        return self.scan
+
+
+class VetAPluginLibrary(unittest.TestCase):
+    def test_a_library_built_from_plugin_json_is_scanned_as_only_its_listed_skill_folders(self):
+        upstream, release = provenance_tests.make_upstream_with_files(self, PUBLISHED_FILES)
+        scanner = FileListingScanner()
+
+        vetting.vet(provenance_tests.StubHost(upstream, "example/skills"), scanner, "example/skills", release, provenance_tests.temporary_directory(self), folder=".claude-plugin/plugin.json")
+
+        self.assertEqual(scanner.calls[0], ["skills/ready/listed/SKILL.md", "skills/ready/listed/scripts/run.sh", "skills/ready/sibling/SKILL.md"])
+
+
 def at_line(number, text):
     return "\n" * (number - 1) + text + "\n"
 
