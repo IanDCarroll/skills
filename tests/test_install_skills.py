@@ -15,6 +15,7 @@ SKILL_VETTING = ROOT / "skills" / "engineering" / "skill-vetting"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
 SKILLSPECTOR = "NVIDIA/SkillSpector"
+PSTACK = "cursor/plugins"
 STUB = """#!/usr/bin/env bash
 echo "{name} $*"
 echo "{name} ran in $PWD"
@@ -215,6 +216,38 @@ class CollisionGuard(unittest.TestCase):
             result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector",))
 
         self.assertEqual(result.returncode, 0)
+
+
+class InstallPstack(unittest.TestCase):
+    def install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK), "teach": locked(MATT_POCOCK)})
+            return repo.install(PSTACK, COMMIT, listing=("tdd", "teach", "why"))
+
+    def test_pstack_skills_are_listed_at_that_commit(self):
+        result = self.install()
+
+        self.assertIn(f"https://api.github.com/repos/cursor/plugins/contents/pstack/skills?ref={COMMIT}", result.stderr)
+
+    def test_a_declared_rename_is_not_a_clash(self):
+        result = self.install()
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_pstack_adds_every_skill_but_the_renamed_ones_at_that_commit_for_claude_code_and_universal(self):
+        result = self.install()
+
+        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --skill * --exclude tdd teach --agent claude-code universal --yes", result.stdout)
+
+    def test_pstack_adds_its_tdd_as_pstack_tdd(self):
+        result = self.install()
+
+        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --skill tdd --rename pstack-tdd --agent claude-code universal --yes", result.stdout)
+
+    def test_pstack_adds_its_teach_as_pstack_teach(self):
+        result = self.install()
+
+        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --skill teach --rename pstack-teach --agent claude-code universal --yes", result.stdout)
 
 
 class InstallScanner(unittest.TestCase):

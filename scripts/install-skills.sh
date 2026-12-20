@@ -17,8 +17,9 @@ if [ $# -gt 0 ]; then
   case "$1" in
     mattpocock/skills) ;;
     NVIDIA/SkillSpector) folders=(skills) listed=skills ;;
+    cursor/plugins) folders=(pstack) listed=pstack/skills renames=(tdd:pstack-tdd teach:pstack-teach) ;;
     *)
-      echo "install-skills: '$1' has no ready folders listed; this script installs mattpocock/skills and NVIDIA/SkillSpector" >&2
+      echo "install-skills: '$1' has no ready folders listed; this script installs mattpocock/skills, NVIDIA/SkillSpector and cursor/plugins" >&2
       exit 1
       ;;
   esac
@@ -64,8 +65,13 @@ npm ci --ignore-scripts --no-fund
 export DO_NOT_TRACK=1
 if [ $# -eq 0 ]; then
   npx --no-install skills install --frozen-lockfile --agent claude-code universal
-else
+elif [ ${#renames[@]} -eq 0 ]; then
   for folder in "${folders[@]}"; do
     npx --no-install skills add "$1/$folder#$2" --skill '*' --agent claude-code universal --yes
+  done
+else
+  npx --no-install skills add "$1/${folders[0]}#$2" --skill '*' --exclude "${renames[@]%%:*}" --agent claude-code universal --yes
+  for rename in "${renames[@]}"; do
+    npx --no-install skills add "$1/${folders[0]}#$2" --skill "${rename%%:*}" --rename "${rename#*:}" --agent claude-code universal --yes
   done
 fi
