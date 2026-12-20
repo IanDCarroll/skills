@@ -34,12 +34,42 @@ VISIBLE_CONTROLS = frozenset("\n\r\t")
 
 
 def evidence(rule, finding, text):
-    """SkillSpector's evidence, or for a hidden-character finding with none, the codepoint of each hidden character in the text:
-    a format or control character other than a newline, carriage return or tab."""
+    """SkillSpector's evidence, or for a hidden-character finding with none, what in the text it found: its hidden characters, or
+    with none, its mixed scripts."""
     if rule != HIDDEN_CHARACTER_RULE or finding:
         return finding
+    return hidden_characters(text) or mixed_scripts(text)
+
+
+def hidden_characters(text):
+    """The codepoint of each hidden character in the text, a format or control character other than a newline, carriage return or
+    tab, or nothing when it has none."""
     hidden = dict.fromkeys(f"U+{ord(character):04X}" for character in text if unicodedata.category(character) in ("Cf", "Cc") and character not in VISIBLE_CONTROLS)
-    return f"hidden characters: {', '.join(hidden) or 'none'}"
+    return f"hidden characters: {', '.join(hidden)}" if hidden else ""
+
+
+def letter_script(character):
+    """The script SkillSpector tells apart for a letter: Latin for an ASCII letter, Cyrillic or Greek by its Unicode name, or None."""
+    if character.isascii() and character.isalpha():
+        return "Latin"
+    name = unicodedata.name(character, "") if character.isalpha() else ""
+    return next((script.title() for script in ("CYRILLIC", "GREEK") if script in name), None)
+
+
+def mixed_scripts(text):
+    """The scripts of the words SkillSpector counts as mixed, a run of letters, digits, underscores and hyphens holding Latin and
+    Cyrillic or Greek, most letters first, then the codepoint and column of each letter not in the script with the most."""
+    letters = []
+    for line in text.split("\n"):
+        for word in re.finditer(r"[\w-]+", line):
+            scripts = [(letter_script(character), column) for column, character in enumerate(word.group(), word.start() + 1)]
+            named = {script for script, _ in scripts if script}
+            if "Latin" in named and len(named) > 1:
+                letters += [(script, line[column - 1], column) for script, column in scripts if script]
+    counts = collections.Counter(script for script, _, _ in letters)
+    ordered = sorted(counts, key=lambda script: (-counts[script], script != "Latin"))
+    minority = ", ".join(f"U+{ord(character):04X} at col {column}" for script, character, column in letters if script != ordered[0])
+    return f"mixed scripts: {', '.join(ordered)} ({minority})"
 
 
 class KnownHarmless(NamedTuple):

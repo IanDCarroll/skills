@@ -185,6 +185,11 @@ class ReadSpans(unittest.TestCase):
 
         self.assertIn("U+200D", found.evidence)
 
+    def test_a_hidden_character_finding_on_mixed_script_text_gives_its_mixed_script_evidence(self):
+        [[found]] = read(read_units.Span("TypeScript", 1, [Unit(1, "line\u0430r")]), scanner=HiddenCharacterScanner())
+
+        self.assertTrue(found.evidence.startswith("mixed scripts: Latin, Cyrillic (U+0430 at col 5)"))
+
     def test_the_units_of_every_span_are_scanned_together(self):
         scanner = UnitScanner()
 
