@@ -102,10 +102,12 @@ class Span(NamedTuple):
 
 
 class Outcome(NamedTuple):
+    """A reading's outcome at its line; an unknown carries the text of the unit it holds, which its record is keyed to."""
     rule: str
     severity: str
     line: int
     evidence: str
+    text: str = ""
 
 
 class UnitReading(NamedTuple):
@@ -151,22 +153,31 @@ def summary(span, readings):
 
 
 def outcomes(span, readings):
-    """The outcome needing the most attention: a finding, then unknown, then known harmless, then complete, with the whole reading
-    listed."""
+    """The outcome needing the most attention: a finding, then unknown, one for each unit held, then known harmless, then complete,
+    with the whole reading listed."""
     said = summary(span, readings)
     found = [Outcome(finding.rule, finding.severity, reading.unit.line + finding.line - 1, f"{finding.evidence} ({said})") for reading in readings for finding in reading.findings]
     if found:
         return found
-    if any(reading.unknown for reading in readings):
-        rule = UNKNOWN
-    else:
-        rule = KNOWN_HARMLESS if any(reading.harmless for reading in readings) else COMPLETE
+    held = [reading.unit for reading in readings if reading.unknown]
+    if held:
+        return [Outcome(UNKNOWN, OUTCOME_SEVERITY[UNKNOWN], unit.line, said, unit.text) for unit in held]
+    rule = KNOWN_HARMLESS if any(reading.harmless for reading in readings) else COMPLETE
     return [Outcome(rule, OUTCOME_SEVERITY[rule], span.line, said)]
 
 
-def read_spans(spans, scanner, entries):
+def readings(spans, scanner, entries):
     """Every span's units go to SkillSpector together; units it gave up on that a known-harmless entry matches go again, together."""
     first = scan_texts([unit.text for span in spans if span.reader for unit in span.units], scanner)
     again = [neutralized(unit.text, entries) for span in spans for unit in span.units if not span.reader or first[unit.text].gave_up]
     second = scan_texts([text for text, harmless in again if harmless], scanner)
-    return [outcomes(span, [read_unit(unit, span.reader, first, second, entries) for unit in span.units]) for span in spans]
+    return [[read_unit(unit, span.reader, first, second, entries) for unit in span.units] for span in spans]
+
+
+def read_spans(spans, scanner, entries):
+    return [outcomes(span, read) for span, read in zip(spans, readings(spans, scanner, entries))]
+
+
+def held_units(spans, scanner, entries):
+    """The units of each span that SkillSpector still gives up on and no known-harmless entry clears."""
+    return [[reading.unit for reading in read if reading.unknown] for read in readings(spans, scanner, entries)]

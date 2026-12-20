@@ -125,7 +125,7 @@ SkillSpector skips a file it cannot fully inspect, so the vet reads each skipped
 Each file is read once and gets one outcome, however many spans SkillSpector gave up on in it. Each reading is one review finding, printed over the file's lines as `FILE:FIRST-LAST`, and it takes the outcome that needs the most attention, listing the whole reading:
 
 - **A finding**: a SkillSpector rule matched in a unit. It is reported under that rule and severity at its line in the file, noting which of our readers read it, unless the library scan already reported it.
-- **`READ_UNKNOWN`**: SkillSpector still gave up on a unit, or the file's type has no reader. It names each such unit by its line, is `HIGH`, and holds the run until a record names it.
+- **`READ_UNKNOWN`**: SkillSpector still gave up on a unit, or the file's type has no reader. Each unit held is its own `READ_UNKNOWN` at the unit's line, keyed to the unit's text: in a file with no reader, the whole file at line 1. It is `HIGH`, and holds the run until a record names it.
 - **`READ_KNOWN_HARMLESS`**: what SkillSpector gave up on matched an entry in `known-harmless.json`, and nothing else in the span held. It names each entry with its count. It passes, with no severity.
 - **`READ_COMPLETE`**: every unit read fully and no rule matched. It says how many units read fully. It passes, with no severity and no record.
 

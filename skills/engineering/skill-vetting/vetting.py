@@ -160,6 +160,13 @@ def text_span(tree, path):
     return read_units.Span(reader, 1, units(text) if units else [extract_units.Unit(1, text)])
 
 
+def held_unit_texts(tree, path, line, scanner):
+    """The text of each unit found at a line that SkillSpector still gives up on: what an unknown reading's record is keyed to."""
+    span = text_span(tree, path)
+    [held] = read_units.held_units([span._replace(units=[unit for unit in span.units if unit.line == line])], scanner, read_units.load_known_harmless())
+    return [unit.text for unit in held]
+
+
 def read_texts(tree, skips, scanner):
     """Every span SkillSpector gave up on, read in one batched scan of their units; each outcome is a finding the vet reports."""
     paths = list(dict.fromkeys(skip["path"] for skip in skips))
@@ -168,8 +175,8 @@ def read_texts(tree, skips, scanner):
     for path, outcomes in zip(paths, read):
         lines = whole_file(tree, path)
         for outcome in outcomes:
-            at = lines if outcome.rule in read_units.OUTCOME_SEVERITY else LineRange(outcome.line, outcome.line)
-            issues.append(vet_issue(outcome.rule, outcome.severity, path, at, outcome.evidence, flagged_lines(tree, path, at)))
+            at = lines if outcome.rule in read_units.PASSING else LineRange(outcome.line, outcome.line)
+            issues.append(vet_issue(outcome.rule, outcome.severity, path, at, outcome.evidence, outcome.text if outcome.rule == read_units.UNKNOWN else flagged_lines(tree, path, at)))
     return issues
 
 

@@ -39,7 +39,7 @@ class RecordCommand(unittest.TestCase):
     def record(self, *options, finding=("TM1", "hooks/block.sh", "2")):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
-            status = reviewed_finding.main(["example/skills", *finding, "--tree", str(self.tree), "--verdict", "false_positive", "--reason", "a list of commands the hook blocks", "--records", str(self.records), *options])
+            status = reviewed_finding.main(["example/skills", *finding, "--tree", str(self.tree), "--verdict", "false_positive", "--reason", "a list of commands the hook blocks", "--records", str(self.records), *options], UnitScanner())
         return status, output.getvalue()
 
     def test_a_reviewed_finding_is_recorded(self):
@@ -76,9 +76,22 @@ class RecordCommand(unittest.TestCase):
     def test_a_finding_over_a_range_of_lines_is_recorded_with_their_text(self):
         (self.tree / "hooks" / "block.sh").write_text("#!/bin/sh\n  one  \ntwo\nthree\n")
 
-        self.record(finding=("READ_UNKNOWN", "hooks/block.sh", "2-3"))
+        self.record(finding=("TM1", "hooks/block.sh", "2-3"))
 
         self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["sha256"], ONE_TWO_SHA256)
+
+    def test_an_unknown_reading_is_recorded_by_the_text_of_the_unit_it_holds(self):
+        (self.tree / "run.ts").write_text('const a = "ok", b = "<<x";\n')
+
+        self.record(finding=("READ_UNKNOWN", "run.ts", "1"))
+
+        self.assertEqual([found["sha256"] for found in json.loads(self.records.read_text())["reviewed_findings"]], [vetting_digest("<<x")])
+
+    def test_an_unknown_reading_at_a_line_holding_no_unit_given_up_on_is_refused(self):
+        (self.tree / "run.ts").write_text('const a = "ok";\n')
+
+        with self.assertRaises(SystemExit):
+            self.record(finding=("READ_UNKNOWN", "run.ts", "1"))
 
     def test_an_image_finding_is_recorded_by_the_text_of_its_numbered_part(self):
         (self.tree / "logo.png").write_bytes(png_with_text(b"made with a drawing tool"))
@@ -86,6 +99,20 @@ class RecordCommand(unittest.TestCase):
         self.record(finding=("IMAGE_TEXT", "logo.png", "1"))
 
         self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["sha256"], vetting_digest("tEXt chunk Comment: made with a drawing tool"))
+
+
+class UnitScanner:
+    """Stands in for SkillSpector on a folder of extracted units: it gives up on a unit holding <<."""
+
+    def __call__(self, folder, second_opinion):
+        given_up = [{"path": path.name, "reason_code": "static_parse_limit"} for path in sorted(folder.iterdir()) if "<<" in path.read_text()]
+        return Scan({"analysis_completeness": {"ledger_exceptions": given_up, "scope_exclusions": []}, "issues": []})
+
+
+class Scan:
+    def __init__(self, report):
+        self.exit_code = 1
+        self.report = report
 
 
 def png_with_text(text):

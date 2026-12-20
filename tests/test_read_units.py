@@ -90,10 +90,25 @@ class ReadSpans(unittest.TestCase):
 
         self.assertIn("read by our TypeScript reader", found.evidence)
 
-    def test_a_unit_skillspector_still_gives_up_on_is_unknown(self):
+    def test_a_unit_skillspector_still_gives_up_on_is_unknown_at_its_line(self):
         found = outcome(read_units.Span("XML", 2, [Unit(2, "a"), Unit(5, "<<x")]))
 
-        self.assertEqual(found, [(read_units.UNKNOWN, 2)])
+        self.assertEqual(found, [(read_units.UNKNOWN, 5)])
+
+    def test_each_unit_skillspector_still_gives_up_on_is_its_own_unknown(self):
+        found = outcome(read_units.Span("XML", 1, [Unit(3, "<<a"), Unit(5, "<<b")]))
+
+        self.assertEqual(found, [(read_units.UNKNOWN, 3), (read_units.UNKNOWN, 5)])
+
+    def test_an_unknown_carries_its_unit_s_text(self):
+        [[found]] = read(read_units.Span("XML", 2, [Unit(5, "<<x")]))
+
+        self.assertEqual(found.text, "<<x")
+
+    def test_the_held_units_are_those_skillspector_still_gives_up_on(self):
+        held = read_units.held_units([read_units.Span("XML", 1, [Unit(1, "a"), Unit(1, "<<x")])], UnitScanner(), [SPACES])
+
+        self.assertEqual(held, [[Unit(1, "<<x")]])
 
     def test_an_unknown_is_high(self):
         [[found]] = read(read_units.Span("XML", 2, [Unit(5, "<<x")]))
@@ -130,7 +145,7 @@ class ReadSpans(unittest.TestCase):
 
         found = outcome(read_units.Span("XML", 2, [Unit(5, "<<  >>")]), entries=[entry])
 
-        self.assertEqual(found, [(read_units.UNKNOWN, 2)])
+        self.assertEqual(found, [(read_units.UNKNOWN, 5)])
 
     def test_a_span_in_a_file_type_with_no_reader_is_unknown(self):
         found = outcome(read_units.Span("", 4, [Unit(4, "plain")]))

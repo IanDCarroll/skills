@@ -7,10 +7,21 @@ import json
 import pathlib
 import sys
 
+import read_units
 import vetting
 
 
-def main(argv):
+def flagged_texts(arguments, scanner):
+    """An unknown reading is recorded by each unit it holds at its line; any other finding by its flagged text."""
+    if arguments.rule != read_units.UNKNOWN:
+        return [vetting.flagged_text(arguments.tree, arguments.rule, arguments.file, vetting.line_range(arguments.lines))]
+    held = vetting.held_unit_texts(arguments.tree, arguments.file, vetting.line_range(arguments.lines).first, scanner)
+    if not held:
+        sys.exit(f"{arguments.file}:{arguments.lines} holds no unit SkillSpector gives up on; check the line the scan printed")
+    return held
+
+
+def main(argv, scanner):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", help="owner/name of the library the finding is in")
     parser.add_argument("rule", help="SkillSpector's rule, such as TM1")
@@ -23,12 +34,11 @@ def main(argv):
     parser.add_argument("--records", type=pathlib.Path, default=vetting.RECORDS)
     arguments = parser.parse_args(argv)
     records = json.loads(arguments.records.read_text())
-    record = {"repo": arguments.repo, "folder": arguments.folder, "rule": arguments.rule, "file": arguments.file, "lines": arguments.lines, "sha256": vetting.digest(vetting.flagged_text(arguments.tree, arguments.rule, arguments.file, vetting.line_range(arguments.lines))), "verdict": arguments.verdict, "reason": arguments.reason}
-    records["reviewed_findings"].append(record)
+    records["reviewed_findings"] += [{"repo": arguments.repo, "folder": arguments.folder, "rule": arguments.rule, "file": arguments.file, "lines": arguments.lines, "sha256": vetting.digest(text), "verdict": arguments.verdict, "reason": arguments.reason} for text in flagged_texts(arguments, scanner)]
     arguments.records.write_text(json.dumps(records, indent=2) + "\n")
     print(f"RECORDED {arguments.repo} {arguments.rule} {arguments.file} {arguments.verdict}: {arguments.reason}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], vetting.SkillSpectorCli()))

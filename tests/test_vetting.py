@@ -370,17 +370,27 @@ class ReadSkippedFiles(unittest.TestCase):
     def test_a_unit_skillspector_still_gives_up_on_is_unknown(self):
         issues = self.issues({"chart.xml": "<a>\n<b>&lt;&lt;x</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 4, 10)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "chart.xml", "1-3")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "chart.xml", "2")])
+
+    def test_an_unknown_is_keyed_to_the_text_of_the_unit_it_holds(self):
+        issues = self.issues({"chart.xml": "<a>\n<b>&lt;&lt;x</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 4, 10)]))
+
+        self.assertEqual([found[3] for found in issues], ["<<x"])
+
+    def test_an_unknown_in_a_file_with_no_reader_is_keyed_to_the_file_s_whole_text(self):
+        issues = self.issues({"notes.rs": "intro\n<<x\nok\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 6, 12)]))
+
+        self.assertEqual([found[3] for found in issues], ["intro\n<<x\nok\n"])
 
     def test_a_give_up_in_a_file_type_with_no_reader_is_unknown_at_the_file_s_first_line(self):
         issues = self.issues({"notes.rs": "intro\n<<x\nok\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 6, 12)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "1-3")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "1")])
 
     def test_spans_apart_in_a_file_with_no_reader_give_one_reading_of_the_whole_file(self):
         issues = self.issues({"notes.rs": "one\ntwo\nthree\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 0, 3), spanned_skip("notes.rs", 8, 13)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "1-3")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "1")])
 
     def test_a_whole_file_skip_and_a_span_in_the_same_file_give_one_reading_of_the_whole_file(self):
         issues = self.issues({"run.ts": 'const a = "one";\nconst b = "two";\n'}, report(complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text"), spanned_skip("run.ts", 17, 33)]))
@@ -657,7 +667,7 @@ class VetCommand(unittest.TestCase):
     def test_a_skipped_file_whose_reading_is_recorded_is_vetted(self):
         scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("hooks/block.sh", 0, 2)]))
 
-        status, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "READ_UNKNOWN", "hooks/block.sh", "\n" * 7 + "git reset --hard")]))
+        status, output = self.run_command(scanner, "example/skills", against=records([false_positive("example/skills", "READ_UNKNOWN", "hooks/block.sh", "\n" * 7 + "git reset --hard\n")]))
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 

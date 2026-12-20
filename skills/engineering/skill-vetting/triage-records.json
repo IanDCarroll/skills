@@ -351,8 +351,8 @@
       "folder": "pstack",
       "rule": "READ_UNKNOWN",
       "file": "skills/statechart/scripts/test/cli.test.ts",
-      "lines": "1-1344",
-      "sha256": "e2a244f7b1cd846ea21b3447a3b90b633a9ca5180eb168fe14cda26babb43831",
+      "lines": "779",
+      "sha256": "1bb86e0e420e35ad3addc7c49a2efae043ea963dd8b5f51e715f303e9930e5ef",
       "verdict": "false_positive",
       "reason": "A test fixture, a module body that reads an undefined property so the CLI reports it; no command or network use."
     }
