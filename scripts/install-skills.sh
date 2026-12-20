@@ -8,9 +8,23 @@ set -euo pipefail
 # mattpocock/skills, each skill its .claude-plugin/plugin.json publishes at
 # that commit. Without arguments, restores exactly what skills-lock.json
 # records. A skill another source already installs under the same name is
-# refused unless the library declares a rename for it.
+# refused unless the library declares a rename for it. pstack's agents go into
+# .claude/agents and its README, guide and Claude Code harness guide into
+# .agents/pstack, at the commit the skills come from.
 
 cd "$(dirname "$0")/.."
+
+copy_pstack_extras() {
+  local commit="$1" top="plugins-$1/pstack" extracted
+  extracted="$(mktemp -d)"
+  curl -fsSL "https://codeload.github.com/cursor/plugins/tar.gz/$commit" \
+    | tar -xz -C "$extracted" --strip-components=2 "$top/agents" "$top/README.md" "$top/docs/guide" "$top/docs/harness/claude-code.md"
+  mkdir -p .claude/agents .agents
+  mv "$extracted"/agents/*.md .claude/agents/
+  rmdir "$extracted/agents"
+  rm -rf .agents/pstack
+  mv "$extracted" .agents/pstack
+}
 
 if [ $# -gt 0 ]; then
   renames=()
@@ -65,6 +79,10 @@ npm ci --ignore-scripts --no-fund
 export DO_NOT_TRACK=1
 if [ $# -eq 0 ]; then
   npx --no-install skills install --frozen-lockfile --agent claude-code universal
+  pstack_commit="$(python3 -c 'import json, sys; sys.stdout.writelines({entry["commit"] + "\n" for entry in json.load(open("skills-lock.json"))["skills"].values() if entry["source"] == "cursor/plugins"})')"
+  if [ -n "$pstack_commit" ]; then
+    copy_pstack_extras "$pstack_commit"
+  fi
 elif [ ${#renames[@]} -eq 0 ]; then
   for folder in "${folders[@]}"; do
     npx --no-install skills add "$1/$folder#$2" --skill '*' --agent claude-code universal --yes
@@ -74,4 +92,7 @@ else
   for rename in "${renames[@]}"; do
     npx --no-install skills add "$1/${folders[0]}#$2" --skill "${rename%%:*}" --rename "${rename#*:}" --agent claude-code universal --yes
   done
+fi
+if [ "${1:-}" = cursor/plugins ]; then
+  copy_pstack_extras "$2"
 fi

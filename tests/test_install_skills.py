@@ -1,8 +1,10 @@
+import io
 import json
 import os
 import pathlib
 import shutil
 import subprocess
+import tarfile
 import tempfile
 import unittest
 
@@ -16,6 +18,14 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
 SKILLSPECTOR = "NVIDIA/SkillSpector"
 PSTACK = "cursor/plugins"
+PSTACK_FILES = (
+    "agents/poteto-agent.md",
+    "README.md",
+    "docs/guide/01-setup.md",
+    "docs/harness/claude-code.md",
+    "docs/harness/cursor.md",
+    "skills/why/SKILL.md",
+)
 STUB = """#!/usr/bin/env bash
 echo "{name} $*"
 echo "{name} ran in $PWD"
@@ -26,6 +36,7 @@ CURL_STUB = """#!/usr/bin/env bash
 echo "curl $*" >&2
 case "$*" in
   *plugin.json*) printf '%s' '{plugin}' ;;
+  *codeload.github.com*) cat '{tarball}' ;;
   *) printf '%s' '{listing}' ;;
 esac
 """
@@ -51,8 +62,8 @@ def run_with_stubs(script, names, *arguments, stubbed=None):
         )
 
 
-def curl_stub(plugin=PLUGIN, listing=()):
-    return CURL_STUB.format(plugin=plugin, listing=json.dumps([{"name": name, "type": "dir"} for name in listing]))
+def curl_stub(plugin=PLUGIN, listing=(), tarball="/dev/null"):
+    return CURL_STUB.format(plugin=plugin, listing=json.dumps([{"name": name, "type": "dir"} for name in listing]), tarball=tarball)
 
 
 def install_skills(*arguments, plugin=PLUGIN):
@@ -175,9 +186,20 @@ class InstallRepo:
         (self.root / "scripts").mkdir()
         shutil.copy(SCRIPT, self.root / "scripts")
         (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
+        self.tarball = self.root / "pstack.tar.gz"
+        with tarfile.open(self.tarball, "w:gz") as archive:
+            for path in PSTACK_FILES:
+                content = f"{path} at {COMMIT}".encode()
+                entry = tarfile.TarInfo(f"plugins-{COMMIT}/pstack/{path}")
+                entry.size = len(content)
+                archive.addfile(entry, io.BytesIO(content))
 
     def install(self, *arguments, listing=()):
-        return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm", "npx"), *arguments, stubbed={"curl": curl_stub(listing=listing)})
+        curl = curl_stub(listing=listing, tarball=self.tarball)
+        return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm", "npx"), *arguments, stubbed={"curl": curl})
+
+    def read(self, path):
+        return (self.root / path).read_text()
 
 
 def locked(source):
@@ -223,6 +245,58 @@ class InstallPstack(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK), "teach": locked(MATT_POCOCK)})
             return repo.install(PSTACK, COMMIT, listing=("tdd", "teach", "why"))
+
+    def installed(self, path, *arguments):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"why": locked(PSTACK)})
+            repo.install(*arguments, listing=("why",))
+            return repo.read(path)
+
+    def test_pstack_is_fetched_at_that_commit(self):
+        result = self.install()
+
+        self.assertIn(f"https://codeload.github.com/cursor/plugins/tar.gz/{COMMIT}", result.stderr)
+
+    def test_pstack_agents_are_copied_into_the_claude_code_agents_folder(self):
+        content = self.installed(".claude/agents/poteto-agent.md", PSTACK, COMMIT)
+
+        self.assertEqual(content, f"agents/poteto-agent.md at {COMMIT}")
+
+    def test_pstack_readme_is_copied_into_the_pstack_folder(self):
+        content = self.installed(".agents/pstack/README.md", PSTACK, COMMIT)
+
+        self.assertEqual(content, f"README.md at {COMMIT}")
+
+    def test_pstack_guide_is_copied_into_the_pstack_folder(self):
+        content = self.installed(".agents/pstack/docs/guide/01-setup.md", PSTACK, COMMIT)
+
+        self.assertEqual(content, f"docs/guide/01-setup.md at {COMMIT}")
+
+    def test_pstack_claude_code_harness_guide_is_copied_into_the_pstack_folder(self):
+        content = self.installed(".agents/pstack/docs/harness/claude-code.md", PSTACK, COMMIT)
+
+        self.assertEqual(content, f"docs/harness/claude-code.md at {COMMIT}")
+
+    def test_pstack_skills_stay_out_of_the_pstack_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {})
+
+            repo.install(PSTACK, COMMIT, listing=("why",))
+
+            self.assertFalse((repo.root / ".agents" / "pstack" / "skills").exists())
+
+    def test_the_restore_copies_pstack_agents_at_the_commit_the_lock_records(self):
+        content = self.installed(".claude/agents/poteto-agent.md")
+
+        self.assertEqual(content, f"agents/poteto-agent.md at {COMMIT}")
+
+    def test_a_restore_without_pstack_in_the_lock_fetches_nothing_from_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK)})
+
+            result = repo.install()
+
+        self.assertNotIn("codeload", result.stderr)
 
     def test_pstack_skills_are_listed_at_that_commit(self):
         result = self.install()
