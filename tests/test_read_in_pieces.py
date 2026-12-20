@@ -25,25 +25,25 @@ def bounded_parser(name, text):
 
 
 class CuttingLoop(unittest.TestCase):
-    def test_a_finding_past_a_parse_limit_is_new(self):
+    def test_a_finding_past_a_parse_limit_is_read(self):
         reading = read_in_pieces.read("SKILL.md", "intro\n<<x\ndanger\n", bounded_parser)
 
-        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 3)])
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.findings], [("TM1", 3)])
 
-    def test_a_finding_the_whole_file_scan_reports_is_not_new(self):
+    def test_a_finding_the_whole_file_scan_reports_is_read(self):
         reading = read_in_pieces.read("SKILL.md", "danger\n<<x\n", bounded_parser)
 
-        self.assertEqual(reading.new_findings, [])
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.findings], [("TM1", 1)])
 
     def test_the_line_a_piece_s_parse_limit_starts_on_is_unread(self):
         reading = read_in_pieces.read("SKILL.md", "intro\n<<x\ndanger\n", bounded_parser)
 
         self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(2, "<<x")])
 
-    def test_a_finding_two_pieces_report_is_new_once(self):
+    def test_a_finding_two_pieces_report_is_read_once(self):
         reading = read_in_pieces.read("SKILL.md", "<<x\ndanger\n<<y\n", bounded_parser)
 
-        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 2)])
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.findings], [("TM1", 2)])
 
     def test_an_unread_last_line_leaves_no_empty_piece_to_scan(self):
         scanned = []
@@ -117,13 +117,13 @@ class HalvingLoop(unittest.TestCase):
         self.assertEqual(reading.halves, [read_in_pieces.LineRange(1, 5), read_in_pieces.LineRange(2, 10)])
 
 
-    def test_a_finding_in_a_half_is_new_at_its_line_in_the_whole_file(self):
+    def test_a_finding_in_a_half_is_read_at_its_line_in_the_whole_file(self):
         lines = code(10).split("\n")
         lines[7] = "danger"
 
         reading = read_in_pieces.read("run.ts", "\n".join(lines), lookahead_parser)
 
-        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 8)])
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.findings], [("TM1", 8)])
 
     def test_a_parse_limit_in_a_half_is_cut_at_its_span(self):
         lines = code(10).split("\n")
@@ -139,15 +139,15 @@ class HalvingLoop(unittest.TestCase):
 
         reading = read_in_pieces.read("run.ts", "\n".join(lines), split_directive_parser)
 
-        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 5)])
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.findings], [("TM1", 5)])
 
-    def test_a_finding_in_lines_both_halves_read_is_new_once(self):
+    def test_a_finding_in_lines_both_halves_read_is_read_once(self):
         lines = code(10).split("\n")
         lines[6] = "danger"
 
         reading = read_in_pieces.read("run.ts", "\n".join(lines), lookahead_parser)
 
-        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 7)])
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.findings], [("TM1", 7)])
 
     def test_a_piece_of_the_minimum_size_still_reporting_obfuscated_instruction_text_is_a_lead(self):
         text = "\n".join(["HIDDEN"] + ["x = 1"] * 19) + "\n"

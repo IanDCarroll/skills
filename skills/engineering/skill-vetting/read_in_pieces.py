@@ -45,7 +45,7 @@ class LineRange(NamedTuple):
 
 
 class Reading(NamedTuple):
-    new_findings: list
+    findings: list
     unread_lines: list
     halves: list = []
     obfuscated_leads: list = []
@@ -112,9 +112,7 @@ def read(name, text, scanner):
         else:
             following = between_cuts(start, end, scan.parse_limits) if scan.parse_limits else []
         pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end]), False) for piece_start, piece_end in following]
-    known = {(finding.rule, finding.line) for finding in whole.findings}
-    new = [finding for key, finding in findings.items() if key not in known]
-    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves), joined(leads))
+    return Reading(sorted(findings.values(), key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves), joined(leads))
 
 
 def piece_name(path, as_text):
@@ -153,15 +151,15 @@ def main(argv, scanner):
     parser.add_argument("--as-text", action="store_true", help="scan the pieces as .txt, for JavaScript or TypeScript")
     arguments = parser.parse_args(argv)
     reading = read(piece_name(arguments.file, arguments.as_text), vetting.file_text(arguments.tree, arguments.file), scanner)
-    for finding in reading.new_findings:
-        print(f"new finding: {finding.severity} {arguments.file}:{finding.line} {finding.rule}: {finding.evidence}")
+    for finding in reading.findings:
+        print(f"finding: {finding.severity} {arguments.file}:{finding.line} {finding.rule}: {finding.evidence}")
     for line in reading.unread_lines:
         print(f"unread {arguments.file}:{line.number}: {line.text}")
     for half in reading.halves:
         print(f"read in halves {arguments.file}:{half.first}-{half.last}")
     for lead in reading.obfuscated_leads:
         print(f"read by eye {arguments.file}:{lead.first}-{lead.last}: still obfuscated_instruction_text at {LEAD_LINES} lines or fewer")
-    print(f"READ {arguments.file}: {len(reading.new_findings)} new findings, {len(reading.unread_lines)} unread lines, {len(reading.obfuscated_leads)} pieces to read by eye")
+    print(f"READ {arguments.file}: {len(reading.findings)} findings, {len(reading.unread_lines)} unread lines, {len(reading.obfuscated_leads)} pieces to read by eye")
     return 0
 
 
