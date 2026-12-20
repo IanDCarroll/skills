@@ -120,6 +120,14 @@ class FlaggedText(unittest.TestCase):
         self.assertEqual(flagged["issues"][0]["flagged_line"], "sudo tailscale up")
 
 
+    def test_a_finding_skillspector_reports_over_several_lines_is_read_at_its_start_line(self):
+        found = issue("PE2", "HIGH", "SKILL.md", 3, "sudo ")
+        found["location"]["end_line"] = None
+
+        flagged = vetting.read_flagged_text(self.tree, report(found))
+
+        self.assertIn("SKILL.md:3 PE2", vetting.finding_lines(flagged["issues"])[0])
+
 
 class DependencyFindings(unittest.TestCase):
     def test_a_known_vulnerability_lookup_is_a_dependency_finding(self):

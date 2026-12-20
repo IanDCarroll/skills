@@ -91,8 +91,13 @@ def file_text(tree, path):
 
 
 def read_flagged_text(tree, report):
-    """Each finding's whole flagged line, read from the scanned tree before it is gone."""
-    return report | {"issues": [issue | {"flagged_line": flagged_lines(tree, issue["location"]["file"], read_in_pieces.LineRange(issue["location"]["start_line"], issue["location"]["start_line"]))} for issue in report["issues"]]}
+    """Each finding's whole flagged line, read from the scanned tree before it is gone. A finding is read and recorded at its start line,
+    so one SkillSpector reports over several lines, or with no end, ends there too."""
+    def at_start_line(issue):
+        location = issue["location"]
+        lines = read_in_pieces.LineRange(location["start_line"], location["start_line"])
+        return issue | {"location": location | {"end_line": lines.last}, "flagged_line": flagged_lines(tree, location["file"], lines)}
+    return report | {"issues": [at_start_line(issue) for issue in report["issues"]]}
 
 
 def vet_issue(rule, severity, path, lines, evidence, flagged):
