@@ -20,6 +20,10 @@ RUST_COMMENT_WITH_AN_APOSTROPHE = "// SAFETY: `offset` is always included betwee
     f"pub fn value_{number}() -> u32 {{\n    {number}\n}}\n\n" for number in range(200)
 )
 
+EMPHASIS_WRAPPED_QUOTATION = "---\nname: demo\ndescription: Demo skill.\n---\n\n# Demo\n\n*\"Is this right?\"* The skill asks.\n\n" + (
+    "This is an ordinary sentence of plain prose with nothing unusual in it at all.\n" * 52
+)
+
 
 @functools.cache
 def skip_reasons(name, text):
@@ -51,6 +55,22 @@ class ParseLimitOnValidSource(unittest.TestCase):
         unread = unread_line_numbers("lib.rs", RUST_COMMENT_WITH_AN_APOSTROPHE)
 
         self.assertEqual(unread, [1])
+
+
+class EmphasisWrappedQuotation(unittest.TestCase):
+    def test_skillspector_stops_at_an_emphasis_wrapped_quotation_in_markdown(self):
+        reasons = skip_reasons("SKILL.md", EMPHASIS_WRAPPED_QUOTATION)
+
+        self.assertIn(
+            ("SKILL.md", "static_parse_limit"),
+            reasons,
+            fixed_at_the_source("test_reading_an_emphasis_wrapped_quotation_in_pieces_leaves_only_its_line_unread", "the parse limit cuts in read_in_pieces.read"),
+        )
+
+    def test_reading_an_emphasis_wrapped_quotation_in_pieces_leaves_only_its_line_unread(self):
+        unread = unread_line_numbers("SKILL.md", EMPHASIS_WRAPPED_QUOTATION)
+
+        self.assertEqual(unread, [8])
 
 
 if __name__ == "__main__":
