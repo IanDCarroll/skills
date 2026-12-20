@@ -29,6 +29,24 @@ Reasoning goes in the pull request, not the commit.
 2. List it in the bucket's `README.md`.
 3. Run `python3 scripts/check-skills.py`.
 
+## Reviewing references to another library's skills
+
+A skill can refer to another skill by a relative link to its `SKILL.md`, as `/name`, or as "the **name** skill". The reference lands on whatever skill is installed under that name, which may come from another library, as when a renamed library still names its old names. `scripts/cross-library-references.py` finds each reference that reaches another library's skill, by the `skills-lock.json` source of each side, and fails until the reference has a reviewed verdict. `scripts/install-skills.sh` runs it after every install or restore, and so does CI's `skills-lock` job. The installed text is never rewritten, since the skills CLI's hash checks would then report it as modified.
+
+Run it on the current install:
+
+```bash
+python3 scripts/cross-library-references.py
+```
+
+Review each reference it prints, then record the verdict with the command it prints:
+
+```bash
+python3 scripts/cross-library-references.py record poteto-help/SKILL.md 83 --verdict intended --reason "why"
+```
+
+`intended` means the other library's skill is the one meant; `accepted` means it is not, and you accept that. The record goes into `cross-library-references.json` with the reference's file, line, form, target and a SHA-256 of the line, never the text, so a new or changed reference holds until it is reviewed again.
+
 ## Working around an upstream tool
 
 Every new workaround for an upstream tool comes with a canary pair for each upstream problem it answers: two unit-level tests with the same given and a different act.
