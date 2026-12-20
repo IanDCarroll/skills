@@ -125,8 +125,11 @@ SkillSpector skips a file it cannot fully inspect, so the vet reads each skipped
 Each span's reading is one review finding, printed over the span's lines as `FILE:FIRST-LAST`, and it takes the outcome that needs the most attention, listing the whole reading:
 
 - **A finding**: a SkillSpector rule matched in a unit. It is reported under that rule and severity at its line in the file, noting which of our readers read it, unless the library scan already reported it.
-- **`READ_UNKNOWN`**: SkillSpector still gave up on a unit, or the file's type has no reader. It names each such unit by its line.
-- **`READ_KNOWN_HARMLESS`**: every unit read fully and no rule matched, or what SkillSpector gave up on matched an entry in `known-harmless.json`. It says how many units read fully and names each entry with its count.
+- **`READ_UNKNOWN`**: SkillSpector still gave up on a unit, or the file's type has no reader. It names each such unit by its line, is `HIGH`, and holds the run until a record names it.
+- **`READ_KNOWN_HARMLESS`**: what SkillSpector gave up on matched an entry in `known-harmless.json`, and nothing else in the span held. It names each entry with its count. It passes, with no severity.
+- **`READ_COMPLETE`**: every unit read fully and no rule matched. It says how many units read fully. It passes, with no severity and no record.
+
+The readings that pass are listed under their own `read and passed` heading, so each stays visible.
 
 `known-harmless.json` holds each construct known to make SkillSpector give up while being harmless: its name, a tight regular expression, the reason, a clean sample, a planted-danger sample, and `handled_by`, either `our parser` or `SkillSpector`. The vet applies only `our parser` entries: in a unit SkillSpector gave up on, or a span with no reader, it turns each match into spaces and has SkillSpector read the unit again, so a rule still catches anything planted beside the match. A unit that still gives up stays unknown. Each entry's samples are checked against SkillSpector by the canaries (CONTRIBUTING.md, Working around an upstream tool).
 

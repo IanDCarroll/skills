@@ -41,10 +41,15 @@ def scan_command(tree, second_opinion, environment):
 
 
 def split_findings(report):
-    """Unpinned, vulnerable, abandoned, look-alike and redirected packages belong to the separate package check."""
+    """Unpinned, vulnerable, abandoned, look-alike and redirected packages belong to the separate package check, and a skipped
+    file's reading that passes is no finding."""
     dependency = [issue for issue in report["issues"] if issue["id"] in DEPENDENCY_RULES]
-    skill = [issue for issue in report["issues"] if issue["id"] not in DEPENDENCY_RULES]
+    skill = [issue for issue in report["issues"] if issue["id"] not in DEPENDENCY_RULES | read_units.PASSING]
     return dependency, skill
+
+
+def passed_readings(report):
+    return [issue for issue in report["issues"] if issue["id"] in read_units.PASSING]
 
 
 def names_a_skill_in_library(issue, records, library_skills):
@@ -89,7 +94,11 @@ def printed_lines(location):
 
 
 def finding_lines(findings):
-    return [f"{issue['severity']} {issue['location']['file']}:{printed_lines(issue['location'])} {issue['id']}: {issue['finding']}" for issue in findings]
+    return [f"{issue['severity']} {reading_lines([issue])[0]}" for issue in findings]
+
+
+def reading_lines(readings):
+    return [f"{issue['location']['file']}:{printed_lines(issue['location'])} {issue['id']}: {issue['finding']}" for issue in readings]
 
 
 def file_text(tree, path):
@@ -309,6 +318,11 @@ def report_scan(name, scan):
             print(f"  {line}")
         if not unreadable_skips(scan.report):
             print(f"{name}: full coverage, each skipped file read by the vet")
+    passed = passed_readings(scan.report)
+    if passed:
+        print(f"{name}, {len(passed)} skipped spans read and passed:")
+        for line in reading_lines(passed):
+            print(f"  {line}")
     if dependency:
         print(f"{name}, dependency findings for the separate package check:")
         for line in finding_lines(dependency):

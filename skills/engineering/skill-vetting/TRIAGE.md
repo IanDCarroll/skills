@@ -20,7 +20,7 @@ The vet reads every file SkillSpector skipped and reports each reading as a revi
 
 - **A finding our reader read**: judge it like any finding of its rule, at its line.
 - **`READ_UNKNOWN`**: read each unit it names, at its line, by eye. It is safe when nothing in it is text an agent would act on. A construct found safe again and again may be proposed for `known-harmless.json`, with its samples, for the user's review.
-- **`READ_KNOWN_HARMLESS`**: check that the span is the kind of text the reading says (code, data or prose), and that each known-harmless entry it names fits where it matched.
+- **`READ_KNOWN_HARMLESS`** and **`READ_COMPLETE`** pass without a verdict. They stay listed, so a reviewer can check that a span is the kind of text the reading says (code, data or prose), and that each known-harmless entry it names fits where it matched.
 - **`IMAGE_TEXT`** and **`IMAGE_TRAILING_DATA`**: read the text the finding shows. Tool names, dates, color profiles and editing metadata are safe; words an agent could act on are real.
 - **`UNREAD_IMAGE`** and **`UNREAD_BINARY`**: the file could not be read, so say what the library does with it. It is safe only when nothing loads it as text or runs it.
 

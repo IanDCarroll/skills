@@ -1,6 +1,6 @@
 """Completes the reading of each span SkillSpector gave up on. Our reader for the file's type extracts its text units, SkillSpector's
 rules run over every unit of every span in one batched scan, and each span's reading is one outcome: a finding under the rule that
-matched, unknown when a unit still could not be read, or known harmless. Static reading only: no unit is run or shown to a model."""
+matched, unknown when a unit still could not be read, known harmless when an entry matched, or complete. Static reading only: no unit is run or shown to a model."""
 import collections
 import json
 import pathlib
@@ -11,9 +11,12 @@ from typing import NamedTuple
 HERE = pathlib.Path(__file__).resolve().parent
 KNOWN_HARMLESS_FILE = HERE / "known-harmless.json"
 
+COMPLETE = "READ_COMPLETE"
 KNOWN_HARMLESS = "READ_KNOWN_HARMLESS"
 UNKNOWN = "READ_UNKNOWN"
-OUTCOME_SEVERITY = {KNOWN_HARMLESS: "LOW", UNKNOWN: "MEDIUM"}
+OUTCOME_SEVERITY = {COMPLETE: None, KNOWN_HARMLESS: None, UNKNOWN: "HIGH"}
+"""A complete or known-harmless reading passes and carries no severity; an unknown holds until reviewed."""
+PASSING = frozenset({COMPLETE, KNOWN_HARMLESS})
 
 CHUNK = 1000
 """Units per scan, well under SkillSpector's cap of 10,000 artifacts in one scan."""
@@ -147,12 +150,16 @@ def summary(span, readings):
 
 
 def outcomes(span, readings):
-    """The outcome needing the most attention: a finding, then unknown, then known harmless, with the whole reading listed."""
+    """The outcome needing the most attention: a finding, then unknown, then known harmless, then complete, with the whole reading
+    listed."""
     said = summary(span, readings)
     found = [Outcome(finding.rule, finding.severity, reading.unit.line + finding.line - 1, f"{finding.evidence} ({said})") for reading in readings for finding in reading.findings]
     if found:
         return found
-    rule = UNKNOWN if any(reading.unknown for reading in readings) else KNOWN_HARMLESS
+    if any(reading.unknown for reading in readings):
+        rule = UNKNOWN
+    else:
+        rule = KNOWN_HARMLESS if any(reading.harmless for reading in readings) else COMPLETE
     return [Outcome(rule, OUTCOME_SEVERITY[rule], span.line, said)]
 
 

@@ -50,15 +50,25 @@ def outcome(*spans, entries=(SPACES,)):
 
 
 class ReadSpans(unittest.TestCase):
-    def test_a_span_whose_units_all_read_fully_is_known_harmless(self):
+    def test_a_span_whose_units_all_read_fully_is_read_complete(self):
         found = outcome(read_units.Span("XML", 3, [Unit(3, "a"), Unit(4, "b")]))
 
-        self.assertEqual(found, [(read_units.KNOWN_HARMLESS, 3)])
+        self.assertEqual(found, [(read_units.COMPLETE, 3)])
+
+    def test_a_complete_reading_carries_no_severity(self):
+        [[found]] = read(read_units.Span("XML", 3, [Unit(3, "a")]))
+
+        self.assertIsNone(found.severity)
 
     def test_a_span_whose_units_all_read_fully_says_how_many_were_read(self):
         [[found]] = read(read_units.Span("XML", 3, [Unit(3, "a"), Unit(4, "b")]))
 
         self.assertIn("2 units read fully; no rule matched", found.evidence)
+
+    def test_a_span_with_no_units_is_read_complete(self):
+        found = outcome(read_units.Span("TypeScript", 3, []))
+
+        self.assertEqual(found, [(read_units.COMPLETE, 3)])
 
     def test_a_span_with_no_units_says_it_holds_nothing_the_rules_apply_to(self):
         [[found]] = read(read_units.Span("TypeScript", 3, []))
@@ -85,6 +95,11 @@ class ReadSpans(unittest.TestCase):
 
         self.assertEqual(found, [(read_units.UNKNOWN, 2)])
 
+    def test_an_unknown_is_high(self):
+        [[found]] = read(read_units.Span("XML", 2, [Unit(5, "<<x")]))
+
+        self.assertEqual(found.severity, "HIGH")
+
     def test_an_unknown_names_the_unit_s_line(self):
         [[found]] = read(read_units.Span("XML", 2, [Unit(5, "<<x")]))
 
@@ -94,6 +109,11 @@ class ReadSpans(unittest.TestCase):
         found = outcome(read_units.Span("XML", 2, [Unit(5, "<<  >>")]))
 
         self.assertEqual(found, [(read_units.KNOWN_HARMLESS, 2)])
+
+    def test_a_known_harmless_outcome_carries_no_severity(self):
+        [[found]] = read(read_units.Span("XML", 2, [Unit(5, "<<  >>")]))
+
+        self.assertIsNone(found.severity)
 
     def test_a_known_harmless_outcome_names_each_entry_and_its_count(self):
         [[found]] = read(read_units.Span("XML", 2, [Unit(5, "<<  >> << >>")]))

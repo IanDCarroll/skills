@@ -357,15 +357,15 @@ class ReadSkippedFiles(unittest.TestCase):
 
         self.assertIn(("TM1", "run.ts", "3", 'const c = "danger";'), issues)
 
-    def test_a_skipped_file_whose_units_all_read_fully_is_known_harmless_over_its_span(self):
+    def test_a_skipped_file_whose_units_all_read_fully_is_read_complete_over_its_span(self):
         issues = self.issues({"chart.xml": "<a>\n<b>x'</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 7, 16)]))
 
-        self.assertEqual(issues, [("READ_KNOWN_HARMLESS", "chart.xml", "2-3", "<b>x'</b>\n</a>")])
+        self.assertEqual(issues, [("READ_COMPLETE", "chart.xml", "2-3", "<b>x'</b>\n</a>")])
 
     def test_a_file_with_no_span_reported_is_read_over_its_whole_text(self):
         issues = self.issues({"run.ts": "const a = 1;\nconst b = 2;\n"}, report(complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text")]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_KNOWN_HARMLESS", "run.ts", "1-2")])
+        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "run.ts", "1-2")])
 
     def test_a_unit_skillspector_still_gives_up_on_is_unknown(self):
         issues = self.issues({"chart.xml": "<a>\n<b>&lt;&lt;x</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 4, 10)]))
@@ -624,6 +624,30 @@ class VetCommand(unittest.TestCase):
         status, output = self.run_command(scanner, "example/skills")
 
         self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (1, "HELD"))
+
+    def test_a_skipped_file_read_complete_is_vetted(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"chart.xml": "<a>x</a>\n"})
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("chart.xml", 0, 8)]))
+
+        status, output = self.run_command(scanner, "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
+
+    def test_a_skipped_file_read_complete_is_listed_as_passed(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"chart.xml": "<a>x</a>\n"})
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("chart.xml", 0, 8)]))
+
+        _, output = self.run_command(scanner, "example/skills")
+
+        self.assertIn("chart.xml:1 READ_COMPLETE", "\n".join(listed_under("read and passed", output)))
+
+    def test_a_skipped_file_read_known_harmless_is_vetted(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"notes.txt": 'joined with "`n" here\n'})
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("notes.txt", 0, 21)]))
+
+        status, output = self.run_command(scanner, "example/skills")
+
+        self.assertEqual((status, output.splitlines()[-1].split(" ")[0]), (0, "VETTED"))
 
     def test_a_skipped_file_whose_reading_is_recorded_is_vetted(self):
         scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("a.md", 0, 2)]))
