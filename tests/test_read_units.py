@@ -37,6 +37,14 @@ class UnitScanner:
         return Scan(unit_report(folder))
 
 
+class HiddenCharacterScanner:
+    """Stands in for SkillSpector's AE4, which gives no evidence: each unit is flagged with its finding text empty."""
+
+    def __call__(self, folder, second_opinion):
+        issues = [{"id": "AE4", "severity": "MEDIUM", "location": {"file": path.name, "start_line": 1}, "finding": None} for path in sorted(folder.iterdir())]
+        return Scan({"analysis_completeness": {"ledger_exceptions": [], "scope_exclusions": []}, "issues": issues})
+
+
 SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", ".txt", "", "", "our parser")
 
 
@@ -171,6 +179,11 @@ class ReadSpans(unittest.TestCase):
         found = outcome(read_units.Span("XML", 1, [Unit(2, "<<x")]))
 
         self.assertNotIn("AE1", [rule for rule, _ in found])
+
+    def test_a_hidden_character_finding_with_no_evidence_names_the_hidden_characters_codepoints(self):
+        [[found]] = read(read_units.Span("TypeScript", 1, [Unit(1, "a\u200db")]), scanner=HiddenCharacterScanner())
+
+        self.assertIn("U+200D", found.evidence)
 
     def test_the_units_of_every_span_are_scanned_together(self):
         scanner = UnitScanner()

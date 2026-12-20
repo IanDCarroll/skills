@@ -130,6 +130,16 @@ class FlaggedText(unittest.TestCase):
         self.assertIn("SKILL.md:3 PE2", vetting.finding_lines(flagged["issues"])[0])
 
 
+class HiddenCharacters(unittest.TestCase):
+    def test_a_hidden_character_finding_with_no_evidence_names_the_hidden_characters_codepoints(self):
+        tree = provenance_tests.temporary_directory(self)
+        (tree / "labels.ts").write_text('"a\u200bb"\n')
+
+        flagged = vetting.read_flagged_text(tree, report(issue("AE4", "MEDIUM", "labels.ts", 1, None)))
+
+        self.assertIn("U+200B", flagged["issues"][0]["finding"])
+
+
 class DependencyFindings(unittest.TestCase):
     def test_a_known_vulnerability_lookup_is_a_dependency_finding(self):
         scanned = report(issue("SC4", "CRITICAL", "package-lock.json", 5, "cross-spawn", "config"))

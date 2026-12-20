@@ -6,6 +6,7 @@ import json
 import pathlib
 import re
 import tempfile
+import unicodedata
 from typing import NamedTuple
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -26,6 +27,19 @@ UNIT_COVERAGE_RULE = "AE1"
 says nothing more."""
 
 OUR_PARSER = "our parser"
+
+HIDDEN_CHARACTER_RULE = "AE4"
+"""SkillSpector's finding for hidden or mixed-script characters, which it reports with no evidence."""
+VISIBLE_CONTROLS = frozenset("\n\r\t")
+
+
+def evidence(rule, finding, text):
+    """SkillSpector's evidence, or for a hidden-character finding with none, the codepoint of each hidden character in the text:
+    a format or control character other than a newline, carriage return or tab."""
+    if rule != HIDDEN_CHARACTER_RULE or finding:
+        return finding
+    hidden = dict.fromkeys(f"U+{ord(character):04X}" for character in text if unicodedata.category(character) in ("Cf", "Cc") and character not in VISIBLE_CONTROLS)
+    return f"hidden characters: {', '.join(hidden) or 'none'}"
 
 
 class KnownHarmless(NamedTuple):
@@ -72,7 +86,8 @@ def unit_results(report, names):
     findings = collections.defaultdict(list)
     for issue in report["issues"]:
         if issue["id"] != UNIT_COVERAGE_RULE:
-            findings[issue["location"]["file"]].append(Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]))
+            name = issue["location"]["file"]
+            findings[name].append(Finding(issue["id"], issue["location"]["start_line"], issue["severity"], evidence(issue["id"], issue["finding"], names[name])))
     return {text: UnitResult(name in gave_up, findings[name]) for name, text in names.items()}
 
 

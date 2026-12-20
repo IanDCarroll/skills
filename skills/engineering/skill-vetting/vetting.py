@@ -113,7 +113,8 @@ def read_flagged_text(tree, report):
     def at_start_line(issue):
         location = issue["location"]
         lines = LineRange(location["start_line"], location["start_line"])
-        return issue | {"location": location | {"end_line": lines.last}, "flagged_line": flagged_lines(tree, location["file"], lines)}
+        found = read_units.evidence(issue["id"], issue["finding"], file_text(tree, location["file"])) if issue["id"] == read_units.HIDDEN_CHARACTER_RULE else issue["finding"]
+        return issue | {"location": location | {"end_line": lines.last}, "flagged_line": flagged_lines(tree, location["file"], lines), "finding": found}
     return report | {"issues": [at_start_line(issue) for issue in report["issues"]]}
 
 
