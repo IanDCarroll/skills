@@ -1,6 +1,7 @@
 """Canaries for the skills CLI problems scripts/install-skills.sh works around, run against the CLI package-lock.json locks.
 
 Each library is a local fixture: the CLI adds it from a folder, and the install script reaches it through stubs for npx and curl."""
+import importlib.util
 import json
 import os
 import pathlib
@@ -14,6 +15,9 @@ import unittest
 from fixed_at_the_source import fixed_at_the_source
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+spec = importlib.util.spec_from_file_location("cross_library_references", ROOT / "scripts" / "cross-library-references.py")
+cross_library_references = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(cross_library_references)
 SKILLS_CLI = ROOT / "node_modules" / ".bin" / "skills"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 NPX_STUB = """#!/usr/bin/env bash
@@ -244,6 +248,76 @@ class SkillsOutsidePluginJson(CanaryTestCase):
         install_through_the_glue(self.project, self.fixtures, "mattpocock/skills")
 
         self.assertEqual(set(installed_skills(self.project)), {"tdd"})
+
+
+REFERS_TO_TDD = "Run `/tdd`.\nSee [tdd](../tdd/SKILL.md).\nSee the **tdd** skill.\n"
+
+
+def libraries_that_each_publish_tdd(fixtures):
+    """Two libraries that each publish tdd and refer to it in every reference form: one keeps its names, and the other installs its tdd renamed."""
+    for library in ("one", "two"):
+        write_tree(fixtures / library, {
+            "skills/tdd/SKILL.md": skill("tdd", f"Library {library}'s test-driven development."),
+            f"skills/{library}-guide/SKILL.md": skill(f"{library}-guide", f"Library {library}'s guide.", REFERS_TO_TDD),
+        })
+
+
+def rename_with_the_cli(project, fixtures):
+    """The CLI's own add and rename, with no workaround: library one as published, library two with its tdd renamed."""
+    run([SKILLS_CLI, "add", fixtures / "one", "--skill", "*", "--agent", "claude-code", "universal", "--yes"], project, fixtures)
+    run([SKILLS_CLI, "add", fixtures / "two", "--skill", "*", "--exclude", "tdd", "--agent", "claude-code", "universal", "--yes"], project, fixtures)
+    run([SKILLS_CLI, "add", fixtures / "two", "--skill", "tdd", "--rename", "two-tdd", "--agent", "claude-code", "universal", "--yes"], project, fixtures)
+
+
+class ReferencesAfterARename(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        fixtures = pathlib.Path(folder.name) / "fixtures"
+        cls.project = pathlib.Path(folder.name) / "project"
+        (cls.project / "home").mkdir(parents=True)
+        libraries_that_each_publish_tdd(fixtures)
+        rename_with_the_cli(cls.project, fixtures)
+        cls.references = cross_library_references.install_references(cls.project)
+
+    def landing(self, library, form):
+        """Whether each reference in this form from the library's guide reaches a skill of its own library."""
+        return [reference.target_source == reference.source for reference in self.references if reference.file.startswith(f"{library}-guide/") and reference.form == form]
+
+    def held(self, library, form):
+        return [reference for reference in cross_library_references.held(self.references, []) if reference.file.startswith(f"{library}-guide/") and reference.form == form]
+
+    def assert_reaches_the_other_library(self, form):
+        self.assertEqual(
+            self.landing("two", form),
+            [False],
+            fixed_at_the_source(f"test_the_check_holds_a_renamed_library_s_{form}_to_the_other_library", "the renamed library's verdicts in cross-library-references.json"),
+        )
+
+    def test_the_cli_s_rename_leaves_a_link_reaching_the_other_library_s_skill(self):
+        self.assert_reaches_the_other_library("link")
+
+    def test_the_cli_s_rename_leaves_a_slash_name_reaching_the_other_library_s_skill(self):
+        self.assert_reaches_the_other_library("slash")
+
+    def test_the_cli_s_rename_leaves_a_bold_skill_name_reaching_the_other_library_s_skill(self):
+        self.assert_reaches_the_other_library("bold")
+
+    def test_the_cli_leaves_a_library_that_keeps_its_names_reaching_its_own_skills(self):
+        self.assertEqual(self.landing("one", "link") + self.landing("one", "slash") + self.landing("one", "bold"), [True, True, True])
+
+    def test_the_check_holds_a_renamed_library_s_link_to_the_other_library(self):
+        self.assertEqual(len(self.held("two", "link")), 1)
+
+    def test_the_check_holds_a_renamed_library_s_slash_to_the_other_library(self):
+        self.assertEqual(len(self.held("two", "slash")), 1)
+
+    def test_the_check_holds_a_renamed_library_s_bold_to_the_other_library(self):
+        self.assertEqual(len(self.held("two", "bold")), 1)
+
+    def test_the_check_passes_a_library_that_keeps_its_names(self):
+        self.assertEqual(self.held("one", "link") + self.held("one", "slash") + self.held("one", "bold"), [])
 
 
 if __name__ == "__main__":
