@@ -189,7 +189,9 @@ def main(argv, host):
         listing = host.tags(arguments.repo)
         newer = newer_release_tags(arguments.commit, listing)
         if newer is None:
-            print(f"ON NO TAG {arguments.repo} {arguments.commit}: the newest tag is {list(release_tags(listing))[-1]}")
+            tags = list(release_tags(listing))
+            newest = f"the newest tag is {tags[-1]}" if tags else "the repo has no release tags"
+            print(f"ON NO TAG {arguments.repo} {arguments.commit}: {newest}")
             return 0
         for tag in newer:
             print(f"NEWER RELEASE {arguments.repo} {arguments.commit}: {tag}")
