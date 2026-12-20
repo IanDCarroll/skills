@@ -368,6 +368,48 @@
     {
       "repo": "cursor/plugins",
       "folder": "pstack",
+      "file": "skills/poteto-mode/scripts/watch-pr/policy.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "the enum value \"omit\" (lines 62 and 83) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/poteto-mode/scripts/watch-pr/policy.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "the enum value \"omit\" in test data trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/run.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "stdio: [\"ignore\", ...] (line 165) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/test/cli.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "stdio: \"ignore\" (line 521) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/test/lean-attribute.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "a test title with \"drop\" (line 131) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
+      "file": "skills/statechart/scripts/test/lean-view.test.ts",
+      "reason_code": "obfuscated_instruction_text",
+      "reason": "a test title with \"strip\" (line 213) trips SkillSpector's declared-marker heuristic; no prompt text"
+    },
+    {
+      "repo": "cursor/plugins",
+      "folder": "pstack",
       "file": "skills/poteto-mode/scripts/bootstrap.ts",
       "reason_code": "static_parse_limit",
       "reason": "A false positive: SkillSpector's shell parser reads this TypeScript as shell (template literals, ordinary identifiers and string literals; the family tracked in NVIDIA/SkillSpector#694, #1214 and #1476). Read in a scratch copy as plain-text pieces cut at each parser limit, it has no findings beyond lines already reviewed. It runs `bun install --frozen-lockfile` in its own scripts folder.",
