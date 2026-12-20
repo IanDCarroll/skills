@@ -357,10 +357,10 @@ class ReadSkippedFiles(unittest.TestCase):
 
         self.assertIn(("TM1", "run.ts", "3", 'const c = "danger";'), issues)
 
-    def test_a_skipped_file_whose_units_all_read_fully_is_read_complete_over_its_span(self):
+    def test_a_skipped_file_whose_units_all_read_fully_is_read_complete_over_the_whole_file(self):
         issues = self.issues({"chart.xml": "<a>\n<b>x'</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 7, 16)]))
 
-        self.assertEqual(issues, [("READ_COMPLETE", "chart.xml", "2-3", "<b>x'</b>\n</a>")])
+        self.assertEqual(issues, [("READ_COMPLETE", "chart.xml", "1-3", "<a>\n<b>x'</b>\n</a>")])
 
     def test_a_file_with_no_span_reported_is_read_over_its_whole_text(self):
         issues = self.issues({"run.ts": "const a = 1;\nconst b = 2;\n"}, report(complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text")]))
@@ -370,7 +370,7 @@ class ReadSkippedFiles(unittest.TestCase):
     def test_a_unit_skillspector_still_gives_up_on_is_unknown(self):
         issues = self.issues({"chart.xml": "<a>\n<b>&lt;&lt;x</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 4, 10)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "chart.xml", "2")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "chart.xml", "1-3")])
 
     def test_a_give_up_in_a_file_type_with_no_reader_is_unknown_over_its_span(self):
         issues = self.issues({"notes.rs": "intro\n<<x\nok\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 6, 12)]))
@@ -382,25 +382,25 @@ class ReadSkippedFiles(unittest.TestCase):
 
         self.assertEqual(self.scanner.unit_texts, ["joined with      here"])
 
-    def test_overlapping_spans_in_a_file_give_one_reading_over_their_merged_lines(self):
-        issues = self.issues({"chart.xml": "<a>one</a>\n<a>two</a>\n<a>three</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 0, 15), spanned_skip("chart.xml", 11, 34)]))
+    def test_overlapping_spans_in_a_file_with_no_reader_give_one_reading_over_their_merged_lines(self):
+        issues = self.issues({"notes.rs": "one\ntwo\nthree\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 0, 6), spanned_skip("notes.rs", 4, 12)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "chart.xml", "1-3")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "1-3")])
 
     def test_a_whole_file_skip_and_a_span_in_the_same_file_give_one_reading_of_the_whole_file(self):
         issues = self.issues({"run.ts": 'const a = "one";\nconst b = "two";\n'}, report(complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text"), spanned_skip("run.ts", 17, 33)]))
 
         self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "run.ts", "1-2")])
 
-    def test_spans_apart_in_a_file_each_get_their_own_reading(self):
-        issues = self.issues({"chart.xml": "<a>one</a>\n<a>two</a>\n<a>three</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 0, 10), spanned_skip("chart.xml", 22, 34)]))
+    def test_spans_apart_in_a_file_with_no_reader_each_get_their_own_reading(self):
+        issues = self.issues({"notes.rs": "one\ntwo\nthree\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 0, 3), spanned_skip("notes.rs", 8, 13)]))
 
-        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "chart.xml", "1"), ("READ_COMPLETE", "chart.xml", "3")])
+        self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "1"), ("READ_UNKNOWN", "notes.rs", "3")])
 
-    def test_only_units_in_the_span_are_read(self):
-        self.issues({"chart.xml": "<a>one</a>\n<a>two</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 11, 22)]))
+    def test_a_second_give_up_in_a_file_skillspector_reports_only_the_first_of_is_read(self):
+        issues = self.issues({"chart.xml": "<a>&lt;&lt;x</a>\n<a>one</a>\n<a>danger</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 0, 16)]))
 
-        self.assertEqual(self.scanner.unit_texts, ["two"])
+        self.assertIn(("TM1", "chart.xml", "3", "<a>danger</a>"), issues)
 
     def test_a_finding_the_library_scan_reports_is_reported_once(self):
         issues = self.issues({"run.ts": 'const c = "danger";\n'}, report(issue("TM1", "HIGH", "run.ts", 1, "danger"), complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text")]))

@@ -158,8 +158,9 @@ def in_lines(unit, lines):
 
 
 def given_up_lines(tree, skip):
+    """The lines SkillSpector gave up on; a file our reader reads is read whole, since SkillSpector reports only one give-up per file."""
     text = file_text(tree, skip["path"])
-    start, end = span_of(text, skip)
+    start, end = (0, len(text)) if extract_units.reader_for(skip["path"], text)[1] else span_of(text, skip)
     return LineRange(line_at(text, start), line_at(text, max(start, end - 1)))
 
 
