@@ -16,6 +16,10 @@ LEAD_LINES = 8
 """A hidden directive is local, so it keeps tripping the skip as its piece shrinks. At this size a person reads the piece at a glance,
 and halving further would only risk splitting the directive across two pieces."""
 
+OVERLAP_LINES = LEAD_LINES // 2
+"""The second half starts this many lines before the middle, so a directive of up to one line more that crosses the middle is read
+whole in it. Half of LEAD_LINES is the most that still leaves each half of a piece longer than LEAD_LINES shorter than the piece."""
+
 
 class Finding(NamedTuple):
     rule: str
@@ -63,15 +67,26 @@ def between_cuts(start, end, limits):
 
 
 def in_halves(text, start, end):
-    """A piece split at the start of its middle line."""
+    """A piece split at the start of its middle line, the second half starting OVERLAP_LINES lines earlier."""
     line_starts = [offset + 1 for offset in range(start, end - 1) if text[offset] == "\n"]
-    middle = line_starts[len(line_starts) // 2]
-    return [(start, middle), (middle, end)]
+    middle = len(line_starts) // 2
+    return [(start, line_starts[middle]), (line_starts[middle - OVERLAP_LINES], end)]
+
+
+def joined(ranges):
+    """Overlapping halves can leave one directive in several leads; leads that share lines are read once, as one."""
+    merged = []
+    for lines in sorted(ranges):
+        if merged and lines.first <= merged[-1].last:
+            merged[-1] = LineRange(merged[-1].first, max(merged[-1].last, lines.last))
+        else:
+            merged.append(lines)
+    return merged
 
 
 def read(name, text, scanner):
     """Each piece is cut at its parse limits until every piece reads completely; a limit at a piece's first character sets its line aside.
-    A piece that fails closed on obfuscated instruction text is read in halves instead, since that skip names no place to cut."""
+    A piece that fails closed on obfuscated instruction text is read in overlapping halves instead, since that skip names no place to cut."""
     whole = scanner(name, text)
     lines = text.split("\n")
     pieces = [(0, len(text), whole, False)]
@@ -99,7 +114,7 @@ def read(name, text, scanner):
         pieces += [(piece_start, piece_end, scanner(name, text[piece_start:piece_end]), False) for piece_start, piece_end in following]
     known = {(finding.rule, finding.line) for finding in whole.findings}
     new = [finding for key, finding in findings.items() if key not in known]
-    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves), sorted(leads))
+    return Reading(sorted(new, key=lambda finding: (finding.line, finding.rule)), sorted(unread), sorted(halves), joined(leads))
 
 
 def piece_name(path, as_text):

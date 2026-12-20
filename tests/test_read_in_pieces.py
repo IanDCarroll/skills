@@ -95,18 +95,26 @@ def code(lines, first='"omit"'):
     return "\n".join([first] + ["x = 1"] * (lines - 1)) + "\n"
 
 
+def split_directive_parser(name, text):
+    """Flags a directive written across two lines only when a piece holds both of them."""
+    scan = lookahead_parser(name, text)
+    whole = "split\ndirective" in text
+    findings = [read_in_pieces.Finding("TM1", text[:text.find("split\ndirective")].count("\n") + 1, "HIGH", "split directive")] if whole and not scan.obfuscated else []
+    return scan._replace(findings=findings)
+
+
 class HalvingLoop(unittest.TestCase):
-    def test_a_piece_reporting_obfuscated_instruction_text_is_read_in_halves_at_a_line_boundary(self):
+    def test_a_piece_reporting_obfuscated_instruction_text_is_read_in_halves_that_overlap_by_whole_lines(self):
         scanned = []
 
         read_in_pieces.read("run.ts", code(10), lambda name, text: scanned.append(text) or lookahead_parser(name, text))
 
-        self.assertEqual(scanned[1:], [code(5), "x = 1\n" * 5])
+        self.assertEqual(scanned[1:], [code(5), "x = 1\n" * 9])
 
     def test_the_halves_that_read_without_obfuscated_instruction_text_are_reported_by_whole_file_lines(self):
         reading = read_in_pieces.read("run.ts", code(10), lookahead_parser)
 
-        self.assertEqual(reading.halves, [read_in_pieces.LineRange(1, 5), read_in_pieces.LineRange(6, 10)])
+        self.assertEqual(reading.halves, [read_in_pieces.LineRange(1, 5), read_in_pieces.LineRange(2, 10)])
 
 
     def test_a_finding_in_a_half_is_new_at_its_line_in_the_whole_file(self):
@@ -125,12 +133,35 @@ class HalvingLoop(unittest.TestCase):
 
         self.assertEqual(reading.unread_lines, [read_in_pieces.UnreadLine(8, "<<x")])
 
+    def test_a_directive_split_across_the_middle_of_a_piece_is_read_whole_in_a_half(self):
+        lines = code(10).split("\n")
+        lines[4:6] = ["split", "directive"]
+
+        reading = read_in_pieces.read("run.ts", "\n".join(lines), split_directive_parser)
+
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 5)])
+
+    def test_a_finding_in_lines_both_halves_read_is_new_once(self):
+        lines = code(10).split("\n")
+        lines[6] = "danger"
+
+        reading = read_in_pieces.read("run.ts", "\n".join(lines), lookahead_parser)
+
+        self.assertEqual([(finding.rule, finding.line) for finding in reading.new_findings], [("TM1", 7)])
+
     def test_a_piece_of_the_minimum_size_still_reporting_obfuscated_instruction_text_is_a_lead(self):
-        text = "\n".join(["x = 1", "x = 1", "HIDDEN"] + ["x = 1"] * 17) + "\n"
+        text = "\n".join(["HIDDEN"] + ["x = 1"] * 19) + "\n"
 
         reading = read_in_pieces.read("run.ts", text, lookahead_parser)
 
         self.assertEqual(reading.obfuscated_leads, [read_in_pieces.LineRange(1, 5)])
+
+    def test_leads_that_share_lines_are_one_lead(self):
+        text = "\n".join(["x = 1", "x = 1", "HIDDEN"] + ["x = 1"] * 17) + "\n"
+
+        reading = read_in_pieces.read("run.ts", text, lookahead_parser)
+
+        self.assertEqual(reading.obfuscated_leads, [read_in_pieces.LineRange(1, 10)])
 
 
 class PieceName(unittest.TestCase):
@@ -219,7 +250,7 @@ class Command(unittest.TestCase):
 
         output = self.run_command(scanner=lookahead_parser)
 
-        self.assertIn("skills/a/SKILL.md:6-10", output)
+        self.assertIn("skills/a/SKILL.md:2-10", output)
 
     def test_a_lead_is_printed_with_its_lines_for_a_person_to_read(self):
         (self.tree / "skills" / "a" / "SKILL.md").write_text(code(4, first="HIDDEN"))
