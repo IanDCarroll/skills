@@ -20,9 +20,15 @@ RUST_COMMENT_WITH_AN_APOSTROPHE = "// SAFETY: `offset` is always included betwee
     f"pub fn value_{number}() -> u32 {{\n    {number}\n}}\n\n" for number in range(200)
 )
 
-EMPHASIS_WRAPPED_QUOTATION = "---\nname: demo\ndescription: Demo skill.\n---\n\n# Demo\n\n*\"Is this right?\"* The skill asks.\n\n" + (
-    "This is an ordinary sentence of plain prose with nothing unusual in it at all.\n" * 52
-)
+PROSE_LINE = "This is an ordinary sentence of plain prose with nothing unusual in it at all.\n"
+
+EMPHASIS_WRAPPED_QUOTATION = "---\nname: demo\ndescription: Demo skill.\n---\n\n# Demo\n\n*\"Is this right?\"* The skill asks.\n\n" + PROSE_LINE * 52
+
+POWERSHELL_NEWLINE_LINE = 'The lines are joined with "`n" so the report stays one string.\n'
+"""PowerShell's newline escape in prose: SkillSpector gives up from its backtick to the end of the file."""
+
+TWO_GIVE_UPS = EMPHASIS_WRAPPED_QUOTATION.replace(PROSE_LINE * 52, PROSE_LINE * 20 + POWERSHELL_NEWLINE_LINE + PROSE_LINE * 40)
+"""Two give-ups in one file, the quotation's and the newline escape's, each one SkillSpector gives up on alone."""
 
 EIGHT_KILOBYTES_OF_TYPESCRIPT = "".join(f"export const value{number}: number = {number};\n" for number in range(235))
 TYPESCRIPT_REMOVAL_VERB_LITERAL = 'export type Mode = "include" | "omit";\n\n' + EIGHT_KILOBYTES_OF_TYPESCRIPT
@@ -83,6 +89,29 @@ def skillspector_rules(name, text):
 def vet_rules(name, text):
     """The rules our readers report, before the vet leaves out what the library scan already reported."""
     return [found["id"] for found in scan_alone(name, text)[1]]
+
+
+def text_give_ups(name, text):
+    return [skip for skip in vetting.skipped_files(scan_alone(name, text)[0]) if skip["reason_code"] in vetting.TEXT_SKIPS]
+
+
+def read_lines(name, text):
+    """Every line the vet's readings cover."""
+    return {line for found in scan_alone(name, text)[1] for line in range(found["location"]["start_line"], found["location"]["end_line"] + 1)}
+
+
+def line_of(text, line):
+    return text.split("\n").index(line.rstrip("\n")) + 1
+
+
+class TwoGiveUpsInAFile(unittest.TestCase):
+    def test_skillspector_reports_one_give_up_in_a_file_with_two(self):
+        self.assertEqual(len(text_give_ups("SKILL.md", TWO_GIVE_UPS)), 1, fixed_at_the_source("test_the_vet_reads_both_give_ups_in_a_file", "the whole-file reading in vetting.given_up_lines"))
+
+    def test_the_vet_reads_both_give_ups_in_a_file(self):
+        both = {line_of(TWO_GIVE_UPS, '*"Is this right?"* The skill asks.'), line_of(TWO_GIVE_UPS, POWERSHELL_NEWLINE_LINE)}
+
+        self.assertLessEqual(both, read_lines("SKILL.md", TWO_GIVE_UPS))
 
 
 class XmlReader(unittest.TestCase):
