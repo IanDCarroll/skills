@@ -399,6 +399,45 @@ class VetAPluginLibrary(unittest.TestCase):
         self.assertEqual(scanner.calls[0], ["skills/ready/listed/SKILL.md", "skills/ready/listed/scripts/run.sh", "skills/ready/sibling/SKILL.md"])
 
 
+class VetAPluginLibraryCommand(unittest.TestCase):
+    def setUp(self):
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, PUBLISHED_FILES | {"skills/ready/listed/SKILL.md": at_line(3, "See skills/sibling/SKILL.md and skills/unlisted/SKILL.md.")})
+
+    def run_command(self, scanner, against):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = vetting.main(["example/skills", self.release, "--folder", ".claude-plugin/plugin.json", "--records", str(records_file(self, against))], provenance_tests.StubHost(self.upstream, "example/skills"), scanner)
+        return status, output.getvalue().splitlines()[-1].split(" ")[0]
+
+    def test_a_finding_naming_a_published_sibling_skill_is_vetted(self):
+        scanner = FileListingScanner(1, report(issue("AS3", "MEDIUM", "skills/ready/listed/SKILL.md", 3, "skills/sibling/SKILL.md", "docs")))
+
+        result = self.run_command(scanner, records(conditions=[in_library_condition()]))
+
+        self.assertEqual(result, (0, "VETTED"))
+
+    def test_a_finding_naming_an_unpublished_skill_holds(self):
+        scanner = FileListingScanner(1, report(issue("AS3", "MEDIUM", "skills/ready/listed/SKILL.md", 3, "skills/unlisted/SKILL.md", "docs")))
+
+        result = self.run_command(scanner, records(conditions=[in_library_condition()]))
+
+        self.assertEqual(result, (1, "HELD"))
+
+    def test_a_false_positive_recorded_for_the_plugin_json_library_is_vetted(self):
+        scanner = FileListingScanner(1, report(issue("TM1", "HIGH", "skills/ready/listed/scripts/run.sh", 1, "echo listed", "code")))
+
+        result = self.run_command(scanner, records([false_positive("example/skills", "TM1", "skills/ready/listed/scripts/run.sh", "echo listed", folder=".claude-plugin/plugin.json")]))
+
+        self.assertEqual(result, (0, "VETTED"))
+
+    def test_a_false_positive_recorded_for_the_whole_repo_still_holds_the_plugin_json_library(self):
+        scanner = FileListingScanner(1, report(issue("TM1", "HIGH", "skills/ready/listed/scripts/run.sh", 1, "echo listed", "code")))
+
+        result = self.run_command(scanner, records([false_positive("example/skills", "TM1", "skills/ready/listed/scripts/run.sh", "echo listed")]))
+
+        self.assertEqual(result, (1, "HELD"))
+
+
 def at_line(number, text):
     return "\n" * (number - 1) + text + "\n"
 

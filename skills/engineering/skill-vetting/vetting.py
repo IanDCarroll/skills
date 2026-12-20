@@ -221,7 +221,7 @@ def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", help="owner/name")
     parser.add_argument("commit", help="the full commit to install")
-    parser.add_argument("--folder", help="the folder the library lives in, when it shares its repo")
+    parser.add_argument("--folder", help=f"the folder the library lives in, when it shares its repo, or {PLUGIN_LIST} to scan only the skill folders it publishes")
     parser.add_argument("--maintainer", help="the owner found in step 1; defaults to the repo's owner")
     parser.add_argument("--marketplace-commit", help="the full commit a marketplace picked; it is the one scanned")
     parser.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library")
