@@ -11,11 +11,11 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py` and the scan is `vetting.py`. Triage records a reviewed finding with `reviewed_finding.py` and a reviewed skipped file with `reviewed_skip.py`, in `triage-records.json`. Triage reads a file the parser could not finish, or one skipped as obfuscated instruction text, with `read_in_pieces.py`. All are beside this file. They need Python 3 and four outside tools:
+The provenance checks are `provenance.py` and the scan is `vetting.py`. `vetting.py` reads each file SkillSpector skipped with `read_in_pieces.py`, and triage records a reviewed finding with `reviewed_finding.py`, in `triage-records.json`. All are beside this file. They need Python 3 and four outside tools:
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.
-- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` and `read_in_pieces.py` run it from this skill's own environment, `.venv/bin/skillspector` beside this file.
+- SkillSpector ([source](https://github.com/NVIDIA/SkillSpector)): a static scanner for agent skills, used in the vetting stage. `vetting.py` runs it, on the library and on each piece of a skipped file, from this skill's own environment, `.venv/bin/skillspector` beside this file.
 - uv ([source](https://github.com/astral-sh/uv)): builds that environment with a Python 3.13 that uv manages, so no system Python is needed.
 
 SkillSpector is locked in `requirements.txt` beside this file: SkillSpector itself at the release commit its own provenance check approved, and every dependency at an exact version. It needs Python 3.12 or 3.13. Vetting runs in the skills library that holds this skill, so the environment lives there, gitignored, never in a user-level tool folder or the repo being vetted. From that library's root:
@@ -107,23 +107,32 @@ The scan sees exactly the commit that gets installed, checked out from a fresh c
 
 The scan is static (`--no-llm`): no file contents leave the machine. SkillSpector still sends the names and versions of declared dependencies to OSV.dev to look up known vulnerabilities.
 
-It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. Then it names each skipped file with SkillSpector's reason for skipping it, such as `static_parse_limit` (its bounded parser could not fully resolve an expression) or `not_regular_file` (a symlink), and the character offsets of the span the parser reported, when it reported one. The dependency findings follow under their own heading. Then it counts the findings a reviewed condition passed, per rule, and under a `not yet triaged` heading it lists each skill finding and skipped file that no triage record names: the list for step 9. Its last line is one of:
+It prints each skill finding as `SEVERITY file:line RULE: evidence`, then the scan's summary: skill finding count, SkillSpector's recommendation, score, highest severity, coverage and whether the model stage ran. Then it names each skipped file with SkillSpector's reason for skipping it, such as `static_parse_limit` (its bounded parser could not fully resolve an expression) or `not_regular_file` (a symlink), and the character offsets of the span the parser reported, when it reported one, and says `full coverage` when it read every one of them. The dependency findings follow under their own heading. Then it counts the findings a reviewed condition passed, per rule, and under a `not yet triaged` heading it lists each skill finding that no triage record names, the vet's own findings among them: the list for step 9. Under its own heading it lists each skipped file of a kind the vet cannot read. Its last line is one of:
 
-- `VETTED OWNER/NAME COMMIT`, exit 0: a triage record names every skill finding and every skipped file.
-- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's triage. The reasons count the skill findings and the skipped files not yet triaged, or name partial coverage that names no skipped file.
+- `VETTED OWNER/NAME COMMIT`, exit 0: the vet read every skipped file, and a triage record names every skill finding.
+- `HELD OWNER/NAME COMMIT: reasons`, exit 1: the install waits on the user's triage. The reasons count the skill findings not yet triaged, count the skipped files the vet cannot read with their kinds, or name partial coverage that names no skipped file.
 - `STOPPED: ...`, exit 1: provenance failed or SkillSpector could not finish the scan.
 
 SkillSpector's own recommendation is reported but does not decide the verdict, because it counts the dependency findings too.
+
+#### Reading skipped files
+
+SkillSpector skips a file it cannot fully inspect, so the vet reads each skipped file itself, by the kind of skip, and nothing passes as a skip:
+
+- **`static_parse_limit`**: SkillSpector's bounded parser stopped at a quote, expansion or command it could not close, often in text no shell runs. The vet cuts the file at the start of each span the parser reports and scans each piece fresh with the same scanner, statically, until every piece reads completely. JavaScript and TypeScript pieces are scanned as `.txt`, because cutting them breaks their parse. A line a piece still cannot read past its first character is set aside, and the rest of the piece is read.
+- **`obfuscated_instruction_text`**: SkillSpector reports no line or span, so there is no place to cut. Its loose declared-marker check can read a quote right after a removal verb (`omit`, `ignore`, `drop`, `strip`), such as the end of a string literal in code, as the start of a hidden marker, then fail closed when about 8 KB of text follow with no closer ([NVIDIA/SkillSpector#1499](https://github.com/NVIDIA/SkillSpector/issues/1499)). The vet reads the file in halves: it splits it at a line boundary, starts the second half 4 lines before the split so a directive that crosses it is read whole in that half, and keeps halving any piece that still reports the skip. A parse limit inside a half is cut as above. A real hidden directive is local, so the piece holding it keeps tripping the skip as it shrinks, and a piece of 8 lines or fewer is not halved again.
+- **`binary_content`**: the vet checks a PNG or JPEG for anything besides its pixels: text chunks, comments, text in its metadata (eight printable characters in a row) and data after its end marker. A clean image adds nothing.
+
+Each finding a piece has is reported at its line in the whole file, unless the library scan already reported it. What stays unread is a finding of the vet's own, triaged like any other: `UNREAD_LINE` (a line set aside at a parse limit), `UNREAD_PIECE` (a piece of 8 lines or fewer that still fails closed, printed as `FILE:FIRST-LAST`), `IMAGE_TEXT` and `IMAGE_TRAILING_DATA` (each part of an image, numbered as lines are), `UNREAD_IMAGE` (an image that ends early) and `UNREAD_BINARY` (a binary file that is not a PNG or JPEG). Any other kind of skip, such as a symlink, holds the run until the vet has a reader for it.
 
 Judge each finding by what the flagged line does, and lean on scripts, hooks and settings, which run code.
 
 ### Triage records
 
-A well-kept library still has findings: most land on prose in Markdown. So every finding and every skipped file holds the run until the user has triaged it, and `triage-records.json` beside this file keeps what they decided, per library. A library is its repo and the folder it lives in, or `.claude-plugin/plugin.json` when it is built from that list, so a record never matches the same path in another folder of the repo or in a scan of the whole repo. The file holds:
+A well-kept library still has findings: most land on prose in Markdown. So every finding holds the run until the user has triaged it, and `triage-records.json` beside this file keeps what they decided, per library. A library is its repo and the folder it lives in, or `.claude-plugin/plugin.json` when it is built from that list, so a record never matches the same path in another folder of the repo or in a scan of the whole repo. The file holds:
 
 - **`reviewed_findings`**: each finding the user reviewed, by library, SkillSpector's rule, file and the whole text of the flagged line (`line`, stripped of surrounding whitespace), with its `verdict` and the reason: `false_positive`, or `accepted` for a real finding the user chose to live with. Dependency findings are recorded here too, for the package check, though they never count toward the verdict. A record passes only the exact line that was reviewed: it never names the line's number, so the line still passes when it moves, but a new line carrying the same command in the same file holds for review, and so does the reviewed line once its text changes.
-- **`reviewed_skips`**: each skipped file the user reviewed, by library, file and SkillSpector's reason for skipping it (its `reason_code`, from `ledger_exceptions` and `scope_exclusions` under `analysis_completeness`), with the reason it is safe unscanned. When the parser reported the span it could not resolve (`parser_diagnostic`), the record also holds that span's text (`span`) and passes only that exact text, so new text in a skipped file holds again. A skip with no reported span, such as a binary file or a symlink, is matched by file and reason alone.
-- **`categories`**: a rule (`"rule"`) whose findings pass in every library. It is only for a category determined never to be an issue, and each entry carries its reason and who reviewed it (`reviewed_by`). Only the user adds one. It starts empty. No category passes a kind of skip: a skipped file passes only on its own record in `reviewed_skips`.
+- **`categories`**: a rule (`"rule"`) whose findings pass in every library. It is only for a category determined never to be an issue, and each entry carries its reason and who reviewed it (`reviewed_by`). Only the user adds one. It starts empty.
 - **`conditions`**: a rule that passes only under one condition the tool checks for each finding, with its reason and `reviewed_by`. The one condition is `named_skill_in_library`: a skill path finding (AS3) passes when the skill it names is a folder holding a `SKILL.md` anywhere in the scanned tree, since a library's skills build on each other. A path to a skill outside the library still holds. Only the user adds one.
 - **`libraries`**: the libraries the user has triaged, each by repo and folder with the commit it was triaged at. `vetting.py` keeps it: a `VETTED` run records the scanned commit, replacing the library's entry when it has one, and a `HELD` or `STOPPED` run leaves it unchanged.
 
@@ -141,7 +150,7 @@ Done when the user has answered, and on a yes, the second scan's findings are re
 
 ### 9. Triage the findings the user pursues
 
-When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding and skipped file, record the false positives, accepted findings and safe skipped files, link any existing upstream report, and draft the rest for the user's yes.
+When the user wants to pursue findings, whether to clear a `HELD` run or to report them upstream, follow [`TRIAGE.md`](TRIAGE.md) beside this file: judge each finding, record the false positives and accepted findings, link any existing upstream report, and draft the rest for the user's yes.
 
 Done when every finding the user pursued has a verdict and its outcome.
 
