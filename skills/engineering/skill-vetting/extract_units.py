@@ -2,6 +2,7 @@
 alone: an XML file's text nodes, comments, CDATA sections and attribute values, and a JavaScript or TypeScript file's string,
 template-literal and comment bodies. Static reading only: nothing here runs or evaluates the file."""
 import html
+import pathlib
 import re
 from typing import NamedTuple
 
@@ -113,3 +114,15 @@ def typescript_units(text):
     reader = TypeScriptReader(text)
     reader.code(0)
     return reader.units
+
+
+TYPESCRIPT_SUFFIXES = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"})
+
+
+def reader_for(path, text):
+    """Our reader for a file's type, by its name and its reading function; an XML file is known by its suffix or its declaration."""
+    if pathlib.PurePath(path).suffix in TYPESCRIPT_SUFFIXES:
+        return "TypeScript", typescript_units
+    if pathlib.PurePath(path).suffix == ".xml" or text.startswith("<?xml"):
+        return "XML", xml_units
+    return "", None

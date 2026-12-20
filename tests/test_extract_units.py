@@ -98,5 +98,27 @@ class TypeScriptUnits(unittest.TestCase):
         self.assertEqual(units, [Unit(1, "open")])
 
 
+class ReaderFor(unittest.TestCase):
+    def test_an_xml_file_is_read_by_the_xml_reader(self):
+        name, _ = extract_units.reader_for("data/chart.xml", "<a/>")
+
+        self.assertEqual(name, "XML")
+
+    def test_a_file_opening_with_an_xml_declaration_is_read_by_the_xml_reader(self):
+        name, _ = extract_units.reader_for("corpus/sany.out", '<?xml version="1.0"?><a/>')
+
+        self.assertEqual(name, "XML")
+
+    def test_a_javascript_or_typescript_file_is_read_by_the_typescript_reader(self):
+        names = {extract_units.reader_for(path, "x")[0] for path in ("a.ts", "b.tsx", "c.js", "d.mjs")}
+
+        self.assertEqual(names, {"TypeScript"})
+
+    def test_a_markdown_file_has_no_reader(self):
+        reader = extract_units.reader_for("SKILL.md", "# Title")
+
+        self.assertEqual(reader, ("", None))
+
+
 if __name__ == "__main__":
     unittest.main()

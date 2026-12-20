@@ -14,9 +14,12 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field, replace
+from typing import NamedTuple
 
+import extract_units
 import provenance
-import read_in_pieces
+import read_images
+import read_units
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCANNER = HERE / ".venv" / "bin" / "skillspector"
@@ -27,9 +30,7 @@ LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING"
 DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
 PLUGIN_LIST = ".claude-plugin/plugin.json"
 NAMED_SKILL = re.compile(r"skills?/(?P<name>[^/\s]+)/SKILL\.md", re.IGNORECASE)
-READ_AS_TEXT = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"})
-"""Cutting JavaScript or TypeScript breaks its parse, so their pieces are read as text."""
-UNREAD_SEVERITY = "MEDIUM"
+IMAGE_SEVERITY = "MEDIUM"
 
 
 def scan_command(tree, second_opinion, environment):
@@ -102,9 +103,14 @@ def read_flagged_text(tree, report):
     so one SkillSpector reports over several lines, or with no end, ends there too."""
     def at_start_line(issue):
         location = issue["location"]
-        lines = read_in_pieces.LineRange(location["start_line"], location["start_line"])
+        lines = LineRange(location["start_line"], location["start_line"])
         return issue | {"location": location | {"end_line": lines.last}, "flagged_line": flagged_lines(tree, location["file"], lines)}
     return report | {"issues": [at_start_line(issue) for issue in report["issues"]]}
+
+
+class LineRange(NamedTuple):
+    first: int
+    last: int
 
 
 def vet_issue(rule, severity, path, lines, evidence, flagged):
@@ -116,44 +122,78 @@ def flagged_lines(tree, path, lines):
 
 
 def flagged_text(tree, rule, path, lines):
-    """What a record of a finding keeps: its lines' text, or for an image, the text of its numbered part."""
-    if rule in read_in_pieces.IMAGE_RULES:
-        return read_in_pieces.image_parts((tree / path).read_bytes())[lines.first - 1].evidence
+    """The text a record's SHA-256 is taken of: its lines' text, or for an image, the text of its numbered part."""
+    if rule in read_images.IMAGE_RULES:
+        return read_images.image_parts((tree / path).read_bytes())[lines.first - 1].evidence
     return flagged_lines(tree, path, lines)
 
 
 def line_range(lines):
     """A finding's line as the vet prints it: one number, or the first and last of a range."""
     first, _, last = lines.partition("-")
-    return read_in_pieces.LineRange(int(first), int(last or first))
+    return LineRange(int(first), int(last or first))
 
 
-def read_text(tree, path, piece_scanner):
-    """Cut at each parse limit, or halved while it fails closed on obfuscated instruction text; what stays unread is a finding."""
-    name = read_in_pieces.piece_name(path, pathlib.PurePath(path).suffix in READ_AS_TEXT)
-    reading = read_in_pieces.read(name, file_text(tree, path), piece_scanner)
-    at = read_in_pieces.LineRange
-    found = [vet_issue(finding.rule, finding.severity, path, at(finding.line, finding.line), finding.evidence, flagged_lines(tree, path, at(finding.line, finding.line))) for finding in reading.findings]
-    unread = [vet_issue("UNREAD_LINE", UNREAD_SEVERITY, path, at(line.number, line.number), "a line no piece could read past its parse limit", flagged_lines(tree, path, at(line.number, line.number))) for line in reading.unread_lines]
-    pieces = [vet_issue("UNREAD_PIECE", UNREAD_SEVERITY, path, lines, f"a piece of {read_in_pieces.LEAD_LINES} lines or fewer still fails closed on obfuscated instruction text", flagged_lines(tree, path, lines)) for lines in reading.obfuscated_leads]
-    return found + unread + pieces
+def line_at(text, offset):
+    return text.count("\n", 0, offset) + 1
 
 
-def read_image(tree, path, piece_scanner):
+def span_of(text, skip):
+    """The characters SkillSpector gave up on: the span it reported, or the whole file when it reported none."""
+    diagnostic = skip.get("parser_diagnostic")
+    return (diagnostic["source_start_offset"], diagnostic["source_end_offset"]) if diagnostic else (0, len(text))
+
+
+def in_lines(unit, lines):
+    return unit.line <= lines.last and unit.line + unit.text.count("\n") >= lines.first
+
+
+def whole_lines(text, start, end):
+    """The span widened to the start of its first line and the end of its last, so a known-harmless match can see the whole construct."""
+    line_end = text.find("\n", max(start, end - 1))
+    return text[text.rfind("\n", 0, start) + 1:len(text) if line_end == -1 else line_end]
+
+
+def text_span(tree, skip):
+    """The span to read, with our reader's units in it; a file type with no reader gives the span's text as its one unit."""
+    text = file_text(tree, skip["path"])
+    start, end = span_of(text, skip)
+    lines = LineRange(line_at(text, start), line_at(text, max(start, end - 1)))
+    reader, units = extract_units.reader_for(skip["path"], text)
+    span = read_units.Span(reader, lines.first, [unit for unit in units(text) if in_lines(unit, lines)] if units else [extract_units.Unit(lines.first, whole_lines(text, start, end))])
+    return skip["path"], lines, span
+
+
+def read_texts(tree, skips, scanner):
+    """Every span SkillSpector gave up on, read in one batched scan of their units; each outcome is a finding the vet reports."""
+    spans = [text_span(tree, skip) for skip in skips]
+    read = read_units.read_spans([span for _, _, span in spans], scanner, read_units.load_known_harmless())
+    issues = []
+    for (path, lines, _), outcomes in zip(spans, read):
+        for outcome in outcomes:
+            at = lines if outcome.rule in read_units.OUTCOME_SEVERITY else LineRange(outcome.line, outcome.line)
+            issues.append(vet_issue(outcome.rule, outcome.severity, path, at, outcome.evidence, flagged_lines(tree, path, at)))
+    return issues
+
+
+def read_image(tree, path):
     """Each thing an image holds besides its pixels is a finding, numbered in the image as a line is in a file."""
-    parts = read_in_pieces.image_parts((tree / path).read_bytes())
-    return [vet_issue(part.rule, UNREAD_SEVERITY, path, read_in_pieces.LineRange(number, number), part.evidence, part.evidence) for number, part in enumerate(parts, 1)]
+    parts = read_images.image_parts((tree / path).read_bytes())
+    return [vet_issue(part.rule, IMAGE_SEVERITY, path, LineRange(number, number), part.evidence, part.evidence) for number, part in enumerate(parts, 1)]
 
 
-READERS = {"static_parse_limit": read_text, "obfuscated_instruction_text": read_text, "binary_content": read_image}
-"""The vet's reader for each kind of skip SkillSpector reports."""
+TEXT_SKIPS = frozenset({"static_parse_limit", "obfuscated_instruction_text"})
+IMAGE_SKIPS = frozenset({"binary_content"})
+READ_KINDS = TEXT_SKIPS | IMAGE_SKIPS
+"""The kinds of skip the vet reads: text SkillSpector gave up on, by our reader for the file's type, and images by their format."""
 
 
-def read_skipped_files(tree, report, piece_scanner):
-    """Each skipped file is read once by the reader for its kind, and each finding the library scan has not reported is added."""
-    readings = dict.fromkeys((skip["path"], READERS[skip["reason_code"]]) for skip in skipped_files(report) if skip["reason_code"] in READERS)
+def read_skipped_files(tree, report, scanner):
+    """Each skipped file is read by the reader for its kind, and each finding the library scan has not reported is added."""
+    skips = skipped_files(report)
     reported = {(issue["id"], issue["location"]["file"], issue["location"]["start_line"]) for issue in report["issues"]}
-    read = [found for path, reader in readings for found in reader(tree, path, piece_scanner)]
+    read = read_texts(tree, [skip for skip in skips if skip["reason_code"] in TEXT_SKIPS], scanner)
+    read += [found for path in dict.fromkeys(skip["path"] for skip in skips if skip["reason_code"] in IMAGE_SKIPS) for found in read_image(tree, path)]
     return report | {"issues": report["issues"] + [found for found in read if (found["id"], found["location"]["file"], found["location"]["start_line"]) not in reported]}
 
 
@@ -193,8 +233,7 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
-    pieces = read_in_pieces.PieceScanner(scanner)
-    return results, [replace(scan, report=read_skipped_files(tree, read_flagged_text(tree, scan.report), pieces), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
+    return results, [replace(scan, report=read_skipped_files(tree, read_flagged_text(tree, scan.report), scanner), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
 
 
 class SkillSpectorCli:
@@ -216,7 +255,7 @@ def untriaged(scan, records, repo, folder):
 
 def unreadable_skips(report):
     """A skipped file of a kind the vet has no reader for: nothing passes it, so a new kind of skip holds until the vet reads it."""
-    return [skip for skip in skipped_files(report) if skip["reason_code"] not in READERS]
+    return [skip for skip in skipped_files(report) if skip["reason_code"] not in READ_KINDS]
 
 
 def held_reasons(scan, records, repo, folder):
