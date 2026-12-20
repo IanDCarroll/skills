@@ -3,6 +3,7 @@
 vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion] [--records FILE]"""
 import argparse
 import collections
+import fcntl
 import json
 import os
 import pathlib
@@ -271,6 +272,16 @@ def with_triaged_library(records, repo, commit, folder):
     return records | {"libraries": libraries if entry in libraries else libraries + [entry]}
 
 
+def record_triaged_library(path, repo, commit, folder):
+    """Libraries are vetted in parallel, so the records are read again and written under a lock, keeping another run's entry."""
+    with path.open("r+") as file:
+        fcntl.flock(file, fcntl.LOCK_EX)
+        records = with_triaged_library(json.load(file), repo, commit, folder)
+        file.seek(0)
+        file.truncate()
+        file.write(json.dumps(records, indent=2) + "\n")
+
+
 def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", help="owner/name")
@@ -306,7 +317,7 @@ def main(argv, host, scanner):
     if reasons:
         print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
         return 1
-    arguments.records.write_text(json.dumps(with_triaged_library(records, arguments.repo, scanned, arguments.folder), indent=2) + "\n")
+    record_triaged_library(arguments.records, arguments.repo, scanned, arguments.folder)
     print(f"VETTED {arguments.repo} {scanned}")
     return 0
 

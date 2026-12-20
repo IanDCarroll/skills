@@ -730,6 +730,19 @@ def library(repo, commit, folder=None):
     return {"repo": repo, "commit": commit, "folder": folder}
 
 
+class ParallelRunScanner(RecordingScanner):
+    """A clean scan during which another library's run records its entry."""
+
+    def __init__(self, path, entry):
+        super().__init__()
+        self.path, self.entry = path, entry
+
+    def __call__(self, tree, second_opinion):
+        written = json.loads(self.path.read_text())
+        self.path.write_text(json.dumps(written | {"libraries": written["libraries"] + [self.entry]}))
+        return super().__call__(tree, second_opinion)
+
+
 class TriagedLibraries(unittest.TestCase):
     def setUp(self):
         self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "release\n", "library/SKILL.md": "library\n"})
@@ -754,6 +767,15 @@ class TriagedLibraries(unittest.TestCase):
         libraries = self.libraries_after([library("example/skills", "0" * 40)], "--folder", "library")
 
         self.assertEqual(libraries, [library("example/skills", "0" * 40), library("example/skills", self.release, "library")])
+
+    def test_a_vetted_library_keeps_an_entry_another_run_wrote_during_its_scan(self):
+        path = records_file(self, records() | {"libraries": []})
+        parallel = ParallelRunScanner(path, library("other/skills", "1" * 40))
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            vetting.main(["example/skills", self.release, "--records", str(path)], provenance_tests.StubHost(self.upstream, "example/skills"), parallel)
+
+        self.assertEqual(json.loads(path.read_text())["libraries"], [library("other/skills", "1" * 40), library("example/skills", self.release)])
 
     def test_a_held_run_leaves_the_libraries_unchanged(self):
         held = RecordingScanner(1, report(issue("TM1", "HIGH", "SKILL.md", 1, "release", "code"), recommendation="CAUTION"))
