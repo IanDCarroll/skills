@@ -113,7 +113,7 @@ def add_with_the_cli(project, fixtures, folder):
 def install_through_the_glue(project, fixtures, library):
     """scripts/install-skills.sh, copied into the project with the pstack glue it calls, reaching the fixtures through npx and curl stubs."""
     (project / "scripts").mkdir(exist_ok=True)
-    for script in ("install-skills.sh", "copy-pstack-glue.sh"):
+    for script in ("install-skills.sh", "copy-pstack-glue.sh", "cross-library-references.py"):
         shutil.copy(ROOT / "scripts" / script, project / "scripts")
     stubs = project / "stubs"
     stubs.mkdir()

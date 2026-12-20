@@ -11,7 +11,9 @@ set -euo pipefail
 # another source already installs under the same name is refused unless the
 # library declares a rename for it. pstack's agents go into .claude/agents and
 # its README, guide and Claude Code harness guide into .agents/pstack, at the
-# commit the skills come from.
+# commit the skills come from. After every install or restore, an installed
+# skill's reference to another library's skill fails the run until its verdict
+# is recorded in cross-library-references.json.
 
 cd "$(dirname "$0")/.."
 
@@ -93,3 +95,4 @@ fi
 if [ "${1:-}" = cursor/plugins ]; then
   bash scripts/copy-pstack-glue.sh "$2"
 fi
+python3 scripts/cross-library-references.py
