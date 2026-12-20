@@ -13,6 +13,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the locked skills CLI for its canaries
+        run: npm ci --ignore-scripts --no-fund
       - name: Skill front matter
         run: python3 scripts/check-skills.py
       - name: Tests
