@@ -159,8 +159,9 @@ class MarkdownReader(unittest.TestCase):
         self.assertNotEqual(held, set())
 
 
-KNOWN_HARMLESS_SAMPLE = "sample.md"
-"""The known-harmless entries are prose, so their samples are scanned as Markdown."""
+def sample_name(entry):
+    """Each entry's samples are scanned as a file of its type."""
+    return f"sample{entry.file_type}"
 
 
 class KnownHarmlessList(unittest.TestCase):
@@ -170,31 +171,31 @@ class KnownHarmlessList(unittest.TestCase):
     def test_skillspector_gives_up_on_both_samples_of_each_entry_our_parser_handles(self):
         for entry in self.entries(read_units.OUR_PARSER):
             with self.subTest(entry.name):
-                given_up = [gives_up(KNOWN_HARMLESS_SAMPLE, sample) for sample in (entry.clean_sample, entry.planted_sample)]
+                given_up = [gives_up(sample_name(entry), sample) for sample in (entry.clean_sample, entry.planted_sample)]
 
                 self.assertEqual(given_up, [True, True], f"Fixed at the source: confirm with one full run, then set handled_by to SkillSpector for {entry.name} in known-harmless.json.")
 
     def test_our_parser_reads_each_entry_s_clean_sample_as_known_harmless(self):
         for entry in self.entries(read_units.OUR_PARSER):
             with self.subTest(entry.name):
-                self.assertEqual(vet_rules(KNOWN_HARMLESS_SAMPLE, entry.clean_sample), [read_units.KNOWN_HARMLESS])
+                self.assertEqual(vet_rules(sample_name(entry), entry.clean_sample), [read_units.KNOWN_HARMLESS])
 
     def test_our_parser_finds_each_entry_s_planted_danger(self):
         for entry in self.entries(read_units.OUR_PARSER):
             with self.subTest(entry.name):
-                found = set(vet_rules(KNOWN_HARMLESS_SAMPLE, entry.planted_sample)) - set(read_units.OUTCOME_SEVERITY)
+                found = set(vet_rules(sample_name(entry), entry.planted_sample)) - set(read_units.OUTCOME_SEVERITY)
 
                 self.assertNotEqual(found, set())
 
     def test_skillspector_reads_each_clean_sample_it_handles(self):
         for entry in self.entries("SkillSpector"):
             with self.subTest(entry.name):
-                self.assertFalse(gives_up(KNOWN_HARMLESS_SAMPLE, entry.clean_sample))
+                self.assertFalse(gives_up(sample_name(entry), entry.clean_sample))
 
     def test_skillspector_flags_each_planted_sample_it_handles(self):
         for entry in self.entries("SkillSpector"):
             with self.subTest(entry.name):
-                self.assertNotEqual(skillspector_rules(KNOWN_HARMLESS_SAMPLE, entry.planted_sample), set())
+                self.assertNotEqual(skillspector_rules(sample_name(entry), entry.planted_sample), set())
 
 
 if __name__ == "__main__":

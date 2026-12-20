@@ -37,7 +37,7 @@ class UnitScanner:
         return Scan(unit_report(folder))
 
 
-SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", "", "", "our parser")
+SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", ".txt", "", "", "our parser")
 
 
 def read(*spans, entries=(SPACES,), scanner=None):
@@ -196,6 +196,25 @@ class KnownHarmlessFile(unittest.TestCase):
         entries = read_units.load_known_harmless()
 
         self.assertEqual({tuple(entry._fields) for entry in entries}, {read_units.KnownHarmless._fields})
+
+    def test_the_timeout_entry_matches_a_unit_of_exactly_timeout_in_either_case(self):
+        entries = [entry for entry in read_units.load_known_harmless() if entry.name == "timeout"]
+
+        matched = [read_units.neutralized(text, entries)[1] for text in ("timeout", "TIMEOUT")]
+
+        self.assertEqual(matched, [{"timeout": 1}, {"timeout": 1}])
+
+    def test_the_timeout_entry_leaves_a_timeout_with_anything_after_it(self):
+        entries = [entry for entry in read_units.load_known_harmless() if entry.name == "timeout"]
+
+        matched = [read_units.neutralized(text, entries)[1] for text in ("timeout 5 make", "timeout; make", "timeout\nmake", "Timeout")]
+
+        self.assertEqual(matched, [{}, {}, {}, {}])
+
+    def test_each_entry_names_the_file_type_its_samples_are_scanned_as(self):
+        entries = read_units.load_known_harmless()
+
+        self.assertEqual([entry.name for entry in entries if not entry.file_type.startswith(".")], [])
 
     def test_each_entry_is_handled_by_our_parser_or_skillspector(self):
         entries = read_units.load_known_harmless()
