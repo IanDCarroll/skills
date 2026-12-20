@@ -66,11 +66,15 @@ def write_tree(root, files):
         (root / path).write_text(text)
 
 
+MATT_POCOCK_TDD = "Matt Pocock's test-driven development."
+PSTACK_TDD = "pstack's test-driven development."
+
+
 def matt_pocock_library(fixtures):
     """Matt Pocock's library as its plugin.json publishes it: one ready skill, and a deprecated one it does not publish."""
     write_tree(fixtures / "mattpocock" / "skills", {
         ".claude-plugin/plugin.json": json.dumps({"name": "mattpocock-skills", "skills": ["./skills/engineering/tdd"]}),
-        "skills/engineering/tdd/SKILL.md": skill("tdd", "Matt Pocock's test-driven development."),
+        "skills/engineering/tdd/SKILL.md": skill("tdd", MATT_POCOCK_TDD),
         "skills/deprecated/old/SKILL.md": skill("old", "A deprecated skill."),
     })
 
@@ -78,7 +82,7 @@ def matt_pocock_library(fixtures):
 def pstack_library(fixtures):
     """pstack laid out as at its locked commit: skills that link its docs and name its agents, with the docs and agents beside them."""
     write_tree(fixtures / "cursor" / "plugins" / "pstack", {
-        "skills/tdd/SKILL.md": skill("tdd", "pstack's test-driven development."),
+        "skills/tdd/SKILL.md": skill("tdd", PSTACK_TDD),
         "skills/teach/SKILL.md": skill("teach", "pstack's teaching."),
         "skills/poteto-help/SKILL.md": skill("poteto-help", "Help with pstack.", "See [guide page 1](../../docs/guide/01-setup.md) and the [README](../../README.md).\n"),
         "skills/no-comments/SKILL.md": skill("no-comments", "Remove comments.", 'Spawn `Task` with `subagent_type: "comment-sicko"`.\n'),
@@ -117,6 +121,10 @@ def install_through_the_glue(project, fixtures, library):
 
 def installed_skills(project):
     return {path.parent.name: path.read_text() for path in (project / ".agents" / "skills").glob("*/SKILL.md")}
+
+
+def installed_descriptions(project):
+    return {re.search(r"^description: (.*)$", text, re.MULTILINE)[1] for text in installed_skills(project).values()}
 
 
 def installed_paths(project):
@@ -185,6 +193,26 @@ class AgentsTheCliDoesNotInstall(CanaryTestCase):
         install_through_the_glue(self.project, self.fixtures, "cursor/plugins")
 
         self.assertEqual(unresolved(self.project, named_agents), [])
+
+
+class TwoSourcesShippingTheSameSkillName(CanaryTestCase):
+    def setUp(self):
+        super().setUp()
+        add_with_the_cli(self.project, self.fixtures, "mattpocock/skills/skills/engineering/tdd")
+
+    def test_the_cli_replaces_an_installed_skill_with_another_source_s_skill_of_the_same_name(self):
+        add_with_the_cli(self.project, self.fixtures, "cursor/plugins/pstack")
+
+        self.assertNotIn(
+            MATT_POCOCK_TDD,
+            installed_descriptions(self.project),
+            fixed_at_the_source("test_the_glue_installs_both_sources_skills_of_the_same_name", "the renames and the name-collision guard in scripts/install-skills.sh"),
+        )
+
+    def test_the_glue_installs_both_sources_skills_of_the_same_name(self):
+        install_through_the_glue(self.project, self.fixtures, "cursor/plugins")
+
+        self.assertEqual({MATT_POCOCK_TDD, PSTACK_TDD} - installed_descriptions(self.project), set())
 
 
 if __name__ == "__main__":
