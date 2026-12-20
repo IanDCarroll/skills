@@ -823,5 +823,36 @@ class TriagedLibraries(unittest.TestCase):
         self.assertEqual(libraries, [library("example/skills", "0" * 40)])
 
 
+class OwnLibraryCommand(unittest.TestCase):
+    def run_command(self, scanner, files, against=None):
+        export = provenance_tests.temporary_directory(self)
+        for name, text in files.items():
+            (export / name).write_text(text)
+        self.records = records_file(self, against or records())
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            status = vetting.main(["example/own", "a" * 40, "--export", str(export), "--records", str(self.records)], None, scanner)
+        return status, output.getvalue()
+
+    def test_an_own_library_s_export_is_scanned_without_the_provenance_checks(self):
+        scanner = RecordingScanner()
+
+        self.run_command(scanner, {"SKILL.md": "own\n"})
+
+        self.assertEqual(scanner.calls[0]["skill"], "own\n")
+
+    def test_a_file_skillspector_gives_up_on_in_the_export_is_read_like_any_library_s(self):
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("notes.md", 0, 3)]))
+
+        _, output = self.run_command(scanner, {"SKILL.md": "own\n", "notes.md": "<<x\n"})
+
+        self.assertIn("READ_UNKNOWN", "\n".join(triage_list(output)))
+
+    def test_a_vetted_own_library_is_not_added_to_the_libraries(self):
+        self.run_command(RecordingScanner(), {"SKILL.md": "own\n"})
+
+        self.assertEqual(json.loads(self.records.read_text())["libraries"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

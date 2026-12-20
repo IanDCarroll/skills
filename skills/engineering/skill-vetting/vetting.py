@@ -1,6 +1,6 @@
 """Scans the commit provenance approved with SkillSpector, after the provenance checks pass.
 
-vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion] [--records FILE]"""
+vetting.py REPO COMMIT [--folder FOLDER] [--maintainer OWNER] [--marketplace-commit COMMIT] [--declared-fork] [--second-opinion] [--export EXPORT] [--records FILE]"""
 import argparse
 import collections
 import fcntl
@@ -230,10 +230,15 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
     scanned = workdir / "scan"
     scanned.mkdir()
     tree = library_tree(provenance.tree_at(host, repo, marketplace_commit or commit, scanned), folder, workdir)
+    return results, scan_tree(scanner, tree, second_opinion)
+
+
+def scan_tree(scanner, tree, second_opinion=False):
+    """The library scan, then the vet's reading of every file it skipped."""
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
-    return results, [replace(scan, report=read_skipped_files(tree, read_flagged_text(tree, scan.report), scanner), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
+    return [replace(scan, report=read_skipped_files(tree, read_flagged_text(tree, scan.report), scanner), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
 
 
 class SkillSpectorCli:
@@ -336,6 +341,7 @@ def parse(argv):
     parser.add_argument("--marketplace-commit", help="the full commit a marketplace picked; it is the one scanned")
     parser.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library")
     parser.add_argument("--second-opinion", action="store_true", help="also scan with the model stage through the local claude login")
+    parser.add_argument("--export", type=pathlib.Path, help="your own library's export at COMMIT, already compared with its remote: scanned and read as any library, with no provenance checks and no entry in libraries")
     parser.add_argument("--records", type=pathlib.Path, default=RECORDS)
     return parser.parse_args(argv)
 
@@ -343,8 +349,11 @@ def parse(argv):
 def main(argv, host, scanner):
     arguments = parse(argv)
     records = json.loads(arguments.records.read_text())
-    with tempfile.TemporaryDirectory() as workdir:
-        results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion, arguments.folder)
+    if arguments.export:
+        results, scans = [], scan_tree(scanner, arguments.export, arguments.second_opinion)
+    else:
+        with tempfile.TemporaryDirectory() as workdir:
+            results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion, arguments.folder)
     for result in results:
         provenance.report(result)
     if not scans:
@@ -362,7 +371,8 @@ def main(argv, host, scanner):
     if reasons:
         print(f"HELD {arguments.repo} {scanned}: {'; '.join(reasons)}")
         return 1
-    record_triaged_library(arguments.records, arguments.repo, scanned, arguments.folder)
+    if not arguments.export:
+        record_triaged_library(arguments.records, arguments.repo, scanned, arguments.folder)
     print(f"VETTED {arguments.repo} {scanned}")
     return 0
 
