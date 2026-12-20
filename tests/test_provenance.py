@@ -451,6 +451,13 @@ class ReleasesCommand(unittest.TestCase):
 
         self.assertEqual(status, 0)
 
+    def test_a_repo_with_no_tags_is_reported_as_having_no_release_tags(self):
+        host = StubHost(None, "example/skills", listing="")
+
+        _, output = run_command(host, "releases", "example/skills", "c" * 40)
+
+        self.assertRegex(output, f"ON NO TAG example/skills {'c' * 40}.*no release tags")
+
 
 if __name__ == "__main__":
     unittest.main()
