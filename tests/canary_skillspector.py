@@ -27,6 +27,9 @@ EMPHASIS_WRAPPED_QUOTATION = "---\nname: demo\ndescription: Demo skill.\n---\n\n
 POWERSHELL_NEWLINE_LINE = 'The lines are joined with "`n" so the report stays one string.\n'
 """PowerShell's newline escape in prose: SkillSpector gives up from its backtick to the end of the file."""
 
+POWERSHELL_NEWLINE_ESCAPE = POWERSHELL_NEWLINE_LINE + "\n" + PROSE_LINE * 60
+"""The newline escape's line, which our Markdown reader reads fully as a unit by itself."""
+
 TWO_GIVE_UPS = EMPHASIS_WRAPPED_QUOTATION.replace(PROSE_LINE * 52, PROSE_LINE * 20 + POWERSHELL_NEWLINE_LINE + PROSE_LINE * 40)
 """Two give-ups in one file, the quotation's and the newline escape's, each one SkillSpector gives up on alone."""
 
@@ -171,16 +174,16 @@ class NoReader(unittest.TestCase):
 
 
 class MarkdownReader(unittest.TestCase):
-    def test_skillspector_stops_at_an_emphasis_wrapped_quotation_in_markdown(self):
-        self.assertTrue(gives_up("SKILL.md", EMPHASIS_WRAPPED_QUOTATION), fixed_at_the_source("test_our_markdown_reader_reads_an_emphasis_wrapped_quotation_completely", "the Markdown reader in extract_units.reader_for"))
+    def test_skillspector_stops_at_a_powershell_newline_escape_in_markdown(self):
+        self.assertTrue(gives_up("SKILL.md", POWERSHELL_NEWLINE_ESCAPE), fixed_at_the_source("test_our_markdown_reader_reads_a_powershell_newline_escape_completely", "the Markdown reader in extract_units.reader_for"))
 
     def test_skillspector_misses_a_pipe_to_shell_beside_an_emphasis_wrapped_quotation(self):
         missed = gives_up("SKILL.md", MARKDOWN_PLANTED) and "TM2" not in skillspector_rules("SKILL.md", MARKDOWN_PLANTED)
 
         self.assertTrue(missed, fixed_at_the_source("test_our_markdown_reader_holds_a_pipe_to_shell_beside_an_emphasis_wrapped_quotation", "the Markdown reader in extract_units.reader_for"))
 
-    def test_our_markdown_reader_reads_an_emphasis_wrapped_quotation_completely(self):
-        self.assertEqual(vet_rules("SKILL.md", EMPHASIS_WRAPPED_QUOTATION), [read_units.COMPLETE])
+    def test_our_markdown_reader_reads_a_powershell_newline_escape_completely(self):
+        self.assertEqual(vet_rules("SKILL.md", POWERSHELL_NEWLINE_ESCAPE), [read_units.COMPLETE])
 
     def test_our_markdown_reader_holds_a_pipe_to_shell_beside_an_emphasis_wrapped_quotation(self):
         held = set(vet_rules("SKILL.md", MARKDOWN_PLANTED)) - read_units.PASSING

@@ -378,9 +378,9 @@ class ReadSkippedFiles(unittest.TestCase):
         self.assertEqual([found[:3] for found in issues], [("READ_UNKNOWN", "notes.rs", "2-3")])
 
     def test_a_span_with_no_reader_is_read_as_its_whole_lines(self):
-        self.issues({"notes.rs": 'intro\njoined with "`n" here\nok\n'}, report(complete=False, skipped=[spanned_skip("notes.rs", 19, 22)]))
+        self.issues({"notes.rs": "intro\ntimeout\nok\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 8, 10)]))
 
-        self.assertEqual(self.scanner.unit_texts, ["joined with      here"])
+        self.assertEqual(self.scanner.unit_texts, [" " * len("timeout")])
 
     def test_overlapping_spans_in_a_file_with_no_reader_give_one_reading_over_their_merged_lines(self):
         issues = self.issues({"notes.rs": "one\ntwo\nthree\n"}, report(complete=False, skipped=[spanned_skip("notes.rs", 0, 6), spanned_skip("notes.rs", 4, 12)]))
@@ -657,8 +657,8 @@ class VetCommand(unittest.TestCase):
         self.assertIn("chart.xml:1 READ_COMPLETE", "\n".join(listed_under("read and passed", output)))
 
     def test_a_skipped_file_read_known_harmless_is_vetted(self):
-        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"notes.txt": 'joined with "`n" here\n'})
-        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("notes.txt", 0, 21)]))
+        self.upstream, self.release = provenance_tests.make_upstream_with_files(self, {"notes.txt": "timeout\n"})
+        scanner = SkippingScanner(report(complete=False, skipped=[spanned_skip("notes.txt", 0, 7)]))
 
         status, output = self.run_command(scanner, "example/skills")
 
