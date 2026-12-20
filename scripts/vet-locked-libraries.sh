@@ -3,7 +3,9 @@ set -uo pipefail
 
 # Runs skill-vetting on each distinct source and commit in skills-lock.json:
 # provenance with the ancestry check, then the scan, then the report of newer
-# release tags. Each library is scanned in the folder its triage records name.
+# release tags. Each library is scanned in the folder its triage records name,
+# or as the skill folders its .claude-plugin/plugin.json publishes when that is
+# the folder they name.
 # It runs every library before exiting 1 when any of them was not vetted.
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
