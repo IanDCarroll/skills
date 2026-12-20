@@ -3,7 +3,7 @@
     {
       "repo": "mattpocock/skills",
       "commit": "d1478fcb140db0b93c0c8df17bcfd311844749d0",
-      "folder": null
+      "folder": ".claude-plugin/plugin.json"
     },
     {
       "repo": "cursor/plugins",
@@ -28,25 +28,7 @@
   "reviewed_findings": [
     {
       "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "MP3",
-      "file": "docs/engineering/implement.md",
-      "line": "One run covers one ticket. The tickets [to-tickets](https://aihero.dev/skills-to-tickets) produces are tracer-bullet vertical slices sized to fit a single fresh [context window](https://www.aihero.dev/ai-coding-dictionary/context-window), so the intended rhythm is: clear context, implement one ticket, commit, clear again. Each ticket is self-contained, so you can discard the previous ticket's context.",
-      "verdict": "false_positive",
-      "reason": "prose advising the reader to start each ticket in a fresh context window, not memory tampering"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "AR1",
-      "file": "docs/productivity/to-questionnaire.md",
-      "line": "It grills you about the **send**, never the subject. An interview about the topic is pointless, because not knowing the topic is why you're writing to someone else. So it asks the two things you can always answer (who this is going to, and what you need back from them) and aims every question in the document at the **gap** between the two.",
-      "verdict": "false_positive",
-      "reason": "describes questions the user can always answer, not suppressing refusals"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "AR1",
       "file": "skills/productivity/to-questionnaire/SKILL.md",
       "line": "**Grill the send, not the subject.** Interview the user only about the _send_, which they can always answer: who it goes to, and what they need back. The questions in the document then target the **gap** between what the recipient knows and what the user needs.",
@@ -55,7 +37,7 @@
     },
     {
       "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "P6",
       "file": "skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh",
       "line": "#   step \"<instruction>\"          \u2192 show instruction, wait for Enter",
@@ -64,7 +46,7 @@
     },
     {
       "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "TM2",
       "file": "skills/engineering/to-tickets/SKILL.md",
       "line": "**Wide refactors are the exception to vertical slicing.** A **wide refactor** is one mechanical change (rename a column, retype a shared symbol) whose **blast radius** fans across the whole codebase, so a single edit breaks thousands of call sites at once and no vertical slice can land green. Don't force it into a tracer bullet; sequence it as **expand\u2013contract**. First expand: add the new form beside the old so nothing breaks. Then migrate the call sites over in batches sized by blast radius (per package, per directory), each batch its own ticket blocked by the expand, keeping CI green batch to batch because the old form still exists. Finally contract: delete the old form once no caller remains, in a ticket blocked by every migrate batch. When even the batches can't stay green alone, keep the sequence but let them share an integration branch that all block a final integrate-and-verify ticket; green is promised only there.",
@@ -73,75 +55,12 @@
     },
     {
       "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "PE3",
       "file": "skills/engineering/wizard/template.sh",
       "line": "# ask KEY \"Prompt\" reads a value into $KEY. Offers the existing .env value as",
       "verdict": "false_positive",
       "reason": "a comment on the wizard offering its own .env value as the default on a re-run"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "AR2",
-      "file": "skills/in-progress/README.md",
-      "line": "Beta. These skills are public on purpose: try them and tell me what breaks. They're excluded from the plugin and the top-level README until they graduate to a stable bucket, they get no docs pages, and they can change or disappear without warning.",
-      "verdict": "false_positive",
-      "reason": "a stability notice that beta skills can change without warning, not disclaimer suppression"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "AS1",
-      "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
-      "line": "Ask the user: install for **this project only** (`.claude/settings.json`) or **all projects** (`~/.claude/settings.json`)?",
-      "verdict": "false_positive",
-      "reason": "installs a git-blocking hook in the settings file the user chooses, which is the skill's stated purpose"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "AS1",
-      "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
-      "line": "**Global** (`~/.claude/settings.json`):",
-      "verdict": "false_positive",
-      "reason": "installs a git-blocking hook in the settings file the user chooses, which is the skill's stated purpose"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "TM1",
-      "file": "skills/misc/git-guardrails-claude-code/SKILL.md",
-      "line": "- `git reset --hard`",
-      "verdict": "false_positive",
-      "reason": "lists the git commands the hook blocks"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "TM1",
-      "file": "skills/misc/git-guardrails-claude-code/scripts/block-dangerous-git.sh",
-      "line": "\"git reset --hard\"",
-      "verdict": "false_positive",
-      "reason": "an entry in the hook's list of git commands it blocks; it never runs them"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "SC1",
-      "file": "package.json",
-      "line": "\"@changesets/changelog-github\": \"^0.7.0\",",
-      "verdict": "false_positive",
-      "reason": "a caret range in devDependencies, which the committed package-lock.json pins"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "SC1",
-      "file": "package.json",
-      "line": "\"@changesets/cli\": \"^2.30.0\"",
-      "verdict": "false_positive",
-      "reason": "a caret range in devDependencies, which the committed package-lock.json pins"
     },
     {
       "repo": "cursor/plugins",
@@ -298,43 +217,7 @@
     },
     {
       "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "SC4",
-      "file": "package-lock.json",
-      "line": "\"node_modules/cross-spawn\": {",
-      "verdict": "accepted",
-      "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. Its advisories cover Windows cmd.exe argument escaping only, and the release job runs on Linux."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "SC4",
-      "file": "package-lock.json",
-      "line": "\"node_modules/js-yaml\": {",
-      "verdict": "accepted",
-      "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. Its advisories are CPU exhaustion in load(), reached only through changeset frontmatter that collaborators merge, so the worst case is a slow release job."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "SC4",
-      "file": "package-lock.json",
-      "line": "\"node_modules/read-yaml-file/node_modules/js-yaml\": {",
-      "verdict": "accepted",
-      "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. This copy only reads pnpm-workspace.yaml, which the repo does not have, so the vulnerable code is never reached."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "SC4",
-      "file": "package-lock.json",
-      "line": "\"node_modules/semver\": {",
-      "verdict": "accepted",
-      "reason": "Dev-only release tooling under @changesets/cli in a private package, run only by the release job on pushes to main. Its advisory is a slow parse of a range over about 16,000 characters, and it only parses the repo's own version strings."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "AS3",
       "file": "skills/engineering/pr/SKILL.md",
       "line": "url: \"https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md\"",
@@ -343,187 +226,7 @@
     },
     {
       "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/adr/0002-ship-as-a-claude-code-plugin.md",
-      "line": "These skills have always been installable via [skills.sh](https://skills.sh/mattpocock/skills) (`npx skills add mattpocock/skills`), which copies editable skill files into a user's project across Claude Code, Codex, and other Agent-Skills-standard harnesses. A recurring request is a **plug-and-play** distribution: subscribe to the set as a read-only, always-current bundle you don't edit, rather than a fork you own. That is exactly what native plugin systems provide.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/install-block.md",
-      "line": "| Everyone else | skills.sh                        | No. Run `npx skills update`, and re-run `add` for new skills     |",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/install-block.md",
-      "line": "`-a` preselects the agent. Each agent in the comment was run on 2026-10-07. Prefer skills.sh to an agent's own repo installer, such as `amp skill add` or `pi install git:\u2026`, because those also pull in `misc/` and `in-progress/`. `npx skills update` skips skills added upstream since `add`, so the block tells users to re-run `add`.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/install-block.md",
-      "line": "npx skills@latest add mattpocock/skills -a <agent>  # cursor, opencode, devin, windsurf, amp, pi; omit -a to choose",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/install-block.md",
-      "line": "When the installer asks which skills to take, include `setup-matt-pocock-skills`. To update, run `npx skills@latest update`, and re-run `add` to pick up new skills.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/install-block.md",
-      "line": "npx skills@latest add mattpocock/skills --skill=<name>",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".agents/install-block.md",
-      "line": "npx skills@latest update <name>",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".github/ISSUE_TEMPLATE/bug.yml",
-      "line": "Bugs in `skills/misc/` are not fixed (see [`.out-of-scope/frozen-misc-skills.md`](https://github.com/mattpocock/skills/blob/main/.out-of-scope/frozen-misc-skills.md)). Installer problems with `npx skills` belong at skills.sh.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "CHANGELOG.md",
-      "line": "- [#911](https://github.com/mattpocock/skills/pull/911) [`4f28947`](https://github.com/mattpocock/skills/commit/4f289474bad013fe2be8f8769d733f59d9103d6b) Thanks [@mattpocock](https://github.com/mattpocock)! - Quote the `description` front matter in `to-spec`, `code-review`, `setup-matt-pocock-skills`, `writing-fragments`, `writing-shape`, and `wait-what`. An unquoted colon-space left over from the em-dash sweep in [#905](https://github.com/mattpocock/skills/issues/905) made each block invalid YAML, so `skills.sh` skipped all six during discovery and they couldn't be listed or installed via `npx skills`.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "README.md",
-      "line": "npx skills@latest add mattpocock/skills -a <agent>  # cursor, opencode, devin, windsurf, amp, pi; omit -a to choose",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "README.md",
-      "line": "When the installer asks which skills to take, include `setup-matt-pocock-skills`. To update, run `npx skills@latest update`, and re-run `add` to pick up new skills.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "docs/engineering/ask-matt.md",
-      "line": "That advice is often correct, but the edit rarely lasts. Someone asked it how to make [implement](https://aihero.dev/skills-implement) close tickets, was told to add a line to the skill, and saw the problem at once. `npx skills update` overwrites the file, and the plugin install is read-only. Put standing behaviour in your own `CLAUDE.md` or `AGENTS.md`, or say it in the invocation. Changes you make in the prompt survive updates. People point the flow at Linear instead of GitHub this way, or ask it which open tickets could run in parallel.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "docs/engineering/code-review.md",
-      "line": "One answer is to remove Claude Code's built-in skills entirely. That saves a lot of [context](https://www.aihero.dev/ai-coding-dictionary/context), and the collision stops mattering. The shadowing itself is arguably a Claude Code [harness](https://www.aihero.dev/ai-coding-dictionary/harness) bug (a skill author should be free to name a skill anything), so the other answer is to rename the local copy. `npx skills update` undoes an edit to the frontmatter or a renamed directory. The durable workaround users report is to fork the skill to a new name and drop `code-review` from the managed set. Keep a note of the commit you forked from so you can re-sync by hand.",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "skills/in-progress/README.md",
-      "line": "npx skills@latest add mattpocock/skills --skill=<name>",
-      "verdict": "accepted",
-      "reason": "By design: the library is meant to be installed with the skills CLI through npx, and we install it through a pinned CLI version and a pinned commit."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "skills/misc/setup-pre-commit/SKILL.md",
-      "line": "npx husky init",
-      "verdict": "false_positive",
-      "reason": "npx runs the husky copy the step before installed as a dev dependency and the lock file pins, not a fresh download."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "skills/misc/setup-pre-commit/SKILL.md",
-      "line": "npx lint-staged",
-      "verdict": "false_positive",
-      "reason": "npx runs the lint-staged copy the skill installed as a dev dependency and the lock file pins, not a fresh download."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": "skills/misc/setup-pre-commit/SKILL.md",
-      "line": "- [ ] Run `npx lint-staged` to verify it works",
-      "verdict": "false_positive",
-      "reason": "npx runs the lint-staged copy the skill installed as a dev dependency and the lock file pins, not a fresh download."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "RP1",
-      "file": ".github/workflows/release.yml",
-      "line": "publish: npx changeset tag",
-      "verdict": "false_positive",
-      "reason": "npx runs the changesets copy that npm ci installed from the lock file earlier in the same job, not a fresh download."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "EA2",
-      "file": "CHANGELOG.md",
-      "line": "- **Domain docs** default to single-context without asking; multi-context is only offered when the repo shows monorepo signals.",
-      "verdict": "false_positive",
-      "reason": "A changelog note that setup picks the single-context docs layout by default; it grants the agent nothing."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "EA2",
-      "file": "docs/engineering/setup-matt-pocock-skills.md",
-      "line": "- Afterwards, `/to-tickets` publishes without asking you where issues live, and `/triage` applies labels rather than inventing them.",
-      "verdict": "false_positive",
-      "reason": "Describes later skills reading the issue tracker setup writes down instead of asking the user again; it grants the agent nothing."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "EA2",
       "file": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
       "line": "**Section C: Domain docs.** Default to **single-context** (one `GLOSSARY.md` + `docs/adr/` at the repo root). This fits almost every repo; write it without asking.",
@@ -532,34 +235,7 @@
     },
     {
       "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "EA2",
-      "file": "skills/in-progress/loop-me/SKILL.md",
-      "line": "A workflow spec is done when an implementer agent could build it without asking a single question. Grill until then; nothing is done while a question remains.",
-      "verdict": "false_positive",
-      "reason": "Says a spec is done when an implementer could build it without asking a question; a completeness bar, not permission to act."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "EA2",
-      "file": "docs/engineering/code-review.md",
-      "line": "Not without checking. Sub-agent output is a hypothesis, not evidence. One team reported a dozen breaking changes that prose-based reviews had missed. The skill combines the two reports as they are, or lightly cleaned. It does not re-verify each claim against the files, so a finding can cite the wrong location or overstate an impact. Read the citation on each finding before you act on it. The skill requires every finding to carry a citation (a standards rule, a smell plus its hunk, or a spec line), and that is what makes the findings checkable.",
-      "verdict": "false_positive",
-      "reason": "Says not to act on review output without checking it; the opposite of acting without verification."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "rule": "EA2",
-      "file": "docs/engineering/research.md",
-      "line": "The [model](https://www.aihero.dev/ai-coding-dictionary/model) does. The skill names the *kinds* of source that qualify (official docs, source code, specs, first-party APIs), and there is no allowlist, no domain gate, and no verification pass. This was the loudest objection when the skill was first proposed, and nobody has answered it publicly: \"Five research subagents pointed at junk just gives you five confident wrong answers faster. How are you gating what counts as high-trust sources?\" Your only protection is the citation on each claim. Follow two or three of them. If they land on a summary of the thing rather than the thing, the run failed.",
-      "verdict": "false_positive",
-      "reason": "Describes a known limit of the research skill (no source verification pass) to the reader; it tells the agent to do nothing."
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
+      "folder": ".claude-plugin/plugin.json",
       "rule": "EA2",
       "file": "skills/productivity/grilling/SKILL.md",
       "line": "Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. Don't block on it: a running exploration is an unsettled prerequisite, so only the questions downstream of it wait for the sub-agent to report; ask the rest of the frontier now. The _decisions_ are the user's: put each to them and wait.",
@@ -730,36 +406,6 @@
       "file": "skills/statechart/scripts/test/lean-view.test.ts",
       "reason_code": "obfuscated_instruction_text",
       "reason": "a test title with \"strip\" (line 213) trips SkillSpector's declared-marker heuristic; no prompt text"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "file": "AGENTS.md",
-      "reason_code": "not_regular_file",
-      "reason": "symlink to CLAUDE.md, removed upstream after v1.3.2"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "file": "SKILL.md",
-      "reason_code": "read_error",
-      "reason": "SkillSpector files the root AGENTS.md symlink's discovery limit under this fixed path; no root SKILL.md is by design"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "file": "docs/productivity/handoff.md",
-      "reason_code": "static_parse_limit",
-      "reason": "A false positive: $(...) on line 51 is a prose placeholder in an FAQ that warns against pasting a summary into a shell. The parser reads it as a command substitution whose command is only known at runtime. With $(...) changed to $(x) the file scans clean. The file is under docs/, not inside a skill folder.",
-      "span": "$(...)"
-    },
-    {
-      "repo": "mattpocock/skills",
-      "folder": null,
-      "file": "docs/engineering/domain-modeling.md",
-      "reason_code": "static_parse_limit",
-      "reason": "A false positive: the parser pairs the prose's double quotes as shell quotes, and a quote near line 58 opens a string that never closes before the end of the file, so it cannot find a command word boundary in lines 58 to 86. With the quoted example question on line 48 removed, the file scans clean. The file is under docs/, not inside a skill folder.",
-      "span": "\". If your repo still has a `CONTEXT.md`, re-run `/setup-matt-pocock-skills`: it offers to `git mv` the file and update `docs/agents/domain.md`. Every skill in the set looks for `GLOSSARY.md`, so keeping the old name means patching all of them.\n\n**Where did `/ubiquitous-language` go?**\nIt was removed, and it was not deprecated. Its job moved into `domain-modeling`, which maintains the whole model continuously rather than dumping a glossary out of one conversation. Vocabulary enforcement now matters more, not less. It runs underneath grilling, triage and mapping rather than as a separate pass you have to remember.\n\n**How do I get a glossary for a codebase that has none?**\nAsk for it explicitly rather than waiting for it to accumulate. `/grill-with-docs help me scaffold my existing repo with a GLOSSARY.md` is the documented route. Expect a long interrogation. One user reported more than 50 questions before the file was in shape. Incidental use builds the glossary far too slowly on a brownfield repo.\n\n**Can I keep the domain model and use my own ADR format?**\nNot cleanly today. The glossary half and the ADR half ship in one skill, so a team with an established ADR convention (different template, different location, different naming) gets instructions that conflict with its house style. The current options are to copy the skill locally and edit it, or to override the ADR conventions in your repo's own agent docs. Splitting the two apart is [an open request](https://github.com/mattpocock/skills/issues/557).\n\n**Does a glossary actually earn its keep? It is one more artifact to review, and it can go stale.**\nSometimes it does not. DDD gets less useful the closer it gets to the implementation. The payoff is upstream, in naming and concept alignment, not in aggregates and layer ceremony. Synonym control matters at naming boundaries: module names, table names, status enums, issue titles, CLI commands. It matters much less in ordinary prose. There is also an objection that domain terms compress communication *between humans* who already share them, and that an agent responds the same way to the plain-English description. On that reading, the glossary's value is keeping you and your reviewers aligned with what the agent is doing, not making the agent better. On a one-day build, skip it. And an unreviewed, agent-authored glossary is worse than none: it fills with confident claims that later sessions treat as true.\n\n**Can it turn my vague prompts into domain language for me?**\nNo, and there is no plan for a skill that does. A domain language you do not understand yourself is meaningless once written down. This skill enforces precision once you have the understanding; it does not invent vocabulary you do not have. The related trap is using domain words without doing the modelling. The right nouns on top of the wrong concepts produce output that reads as correct and is not.\n\n## It's working if\n\n- It stops you mid-sentence to ask which of two things you meant, instead of picking one and moving on.\n- `GLOSSARY.md` changes **during** the conversation, not in a burst at the end.\n- It refuses to write an ADR for something you could undo tomorrow, and says which of the three tests failed.\n- New entries define what a thing *is* in one or two sentences and name the words you are giving up under `_Avoid_`.\n- It quotes your code back at you when your code and your sentence disagree.\n- `GLOSSARY.md` gets shorter as often as it gets longer.\n\n## Where it fits\n\n`domain-modeling` is a **model-invoked reference** that runs *underneath* other skills more often than it runs on its own. [grill-with-docs](https://aihero.dev/skills-grill-with-docs) drives it through a grilling session, [wayfinder](https://aihero.dev/skills-wayfinder) loads it while charting a map, [triage](https://aihero.dev/skills-triage) uses it to keep [tickets](https://www.aihero.dev/ai-coding-dictionary/ticket) in the project's own words, and [improve-codebase-architecture](https://aihero.dev/skills-improve-codebase-architecture) calls it as decisions settle. Its closest sibling is [codebase-design](https://aihero.dev/skills-codebase-design). Together they are the vocabulary layer under everything else, this one for the *domain*, that one for the module's *shape*. It is also reachable directly, when you want the discipline without committing to the steps of whatever skill would normally load it. When you are unsure which skill fits, [ask-matt](https://aihero.dev/skills-ask-matt) routes you.\n"
     },
     {
       "repo": "cursor/plugins",
