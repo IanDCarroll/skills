@@ -213,6 +213,13 @@ class SkillSpectorReport(unittest.TestCase):
 
         self.assertFalse(scan.obfuscated)
 
+    def test_a_reference_to_a_partly_inspected_file_is_no_finding_in_a_piece(self):
+        report = skillspector_report(issues=[{"id": "AE1", "severity": "HIGH", "finding": "SKILL.md (partial)", "location": {"file": "SKILL.md", "start_line": 7}}])
+
+        scan = read_in_pieces.piece_scan(report)
+
+        self.assertEqual(scan.findings, [])
+
     def test_an_issue_is_a_finding_at_its_start_line(self):
         report = skillspector_report(issues=[{"id": "TM1", "severity": "HIGH", "finding": "rm -rf", "location": {"file": "SKILL.md", "start_line": 7}}])
 

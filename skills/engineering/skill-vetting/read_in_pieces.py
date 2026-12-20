@@ -116,13 +116,18 @@ def piece_name(path, as_text):
     return f"{name}.txt" if as_text else name
 
 
+PIECE_COVERAGE_RULE = "AE1"
+"""SkillSpector's finding for a reference to a file it inspected only in part. A piece is the only file in its folder, so this names
+the piece's own partial reading, which the cutting and halving already read past."""
+
+
 def piece_scan(report):
     """SkillSpector's report on one piece: where each span its parser could not close starts, what it found, and whether it
     failed closed on obfuscated instruction text, which it reports with no line or span."""
     completeness = report["analysis_completeness"]
     skips = completeness["ledger_exceptions"] + completeness["scope_exclusions"]
     limits = [skip["parser_diagnostic"]["source_start_offset"] for skip in skips if skip["reason_code"] == "static_parse_limit"]
-    findings = [Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]) for issue in report["issues"]]
+    findings = [Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]) for issue in report["issues"] if issue["id"] != PIECE_COVERAGE_RULE]
     return PieceScan(limits, findings, any(skip["reason_code"] == "obfuscated_instruction_text" for skip in skips))
 
 
