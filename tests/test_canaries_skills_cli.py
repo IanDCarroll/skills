@@ -171,5 +171,21 @@ class PstackDocsOutsideThePackage(CanaryTestCase):
         self.assertEqual(unresolved(self.project, linked_files), [])
 
 
+class AgentsTheCliDoesNotInstall(CanaryTestCase):
+    def test_the_cli_installs_a_pstack_skill_that_names_an_agent_it_does_not_install(self):
+        add_with_the_cli(self.project, self.fixtures, "cursor/plugins/pstack")
+
+        self.assertNotEqual(
+            unresolved(self.project, named_agents),
+            [],
+            fixed_at_the_source("test_the_glue_installs_every_agent_a_pstack_skill_names", "the agents copy in scripts/copy-pstack-glue.sh"),
+        )
+
+    def test_the_glue_installs_every_agent_a_pstack_skill_names(self):
+        install_through_the_glue(self.project, self.fixtures, "cursor/plugins")
+
+        self.assertEqual(unresolved(self.project, named_agents), [])
+
+
 if __name__ == "__main__":
     unittest.main()
