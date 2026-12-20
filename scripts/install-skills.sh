@@ -30,8 +30,8 @@ if [ $# -gt 0 ]; then
   renames=()
   case "$1" in
     mattpocock/skills) ;;
-    NVIDIA/SkillSpector) folders=(skills) listed=skills ;;
-    cursor/plugins) folders=(pstack) listed=pstack/skills renames=(tdd:pstack-tdd teach:pstack-teach) ;;
+    NVIDIA/SkillSpector) folders=(skills) ;;
+    cursor/plugins) folders=(pstack) renames=(tdd:pstack-tdd teach:pstack-teach) ;;
     *)
       echo "install-skills: '$1' has no ready folders listed; this script installs mattpocock/skills, NVIDIA/SkillSpector and cursor/plugins" >&2
       exit 1
@@ -54,10 +54,21 @@ if [ $# -gt 0 ]; then
       echo "install-skills: $1's .claude-plugin/plugin.json at $2 publishes no skills" >&2
       exit 1
     fi
+  fi
+fi
+
+npm ci --ignore-scripts --no-fund
+export DO_NOT_TRACK=1
+if [ $# -gt 0 ]; then
+  if [ "$1" = mattpocock/skills ]; then
     names="$(printf '%s\n' "${folders[@]##*/}")"
   else
-    names="$(curl -fsSL "https://api.github.com/repos/$1/contents/$listed?ref=$2" \
-      | python3 -c 'import json, sys; sys.stdout.writelines(entry["name"] + "\n" for entry in json.load(sys.stdin) if entry["type"] == "dir")')"
+    names="$(NO_COLOR=1 npx --no-install skills add "$1/${folders[0]}#$2" --list \
+      | python3 -c 'import re, sys; sys.stdout.writelines(name + "\n" for name in re.findall(r"^│    (\S+)$", sys.stdin.read(), re.MULTILINE))')"
+    if [ -z "$names" ]; then
+      echo "install-skills: the skills CLI listed no skills in $1/${folders[0]} at $2" >&2
+      exit 1
+    fi
   fi
   python3 -c '
 import json, pathlib, sys
@@ -74,9 +85,6 @@ for name in sys.stdin.read().split():
 sys.exit(1 if clashes else 0)
 ' "$1" "${renames[@]+"${renames[@]}"}" <<<"$names"
 fi
-
-npm ci --ignore-scripts --no-fund
-export DO_NOT_TRACK=1
 if [ $# -eq 0 ]; then
   npx --no-install skills install --frozen-lockfile --agent claude-code universal
   pstack_commit="$(python3 -c 'import json, sys; sys.stdout.writelines({entry["commit"] + "\n" for entry in json.load(open("skills-lock.json"))["skills"].values() if entry["source"] == "cursor/plugins"})')"

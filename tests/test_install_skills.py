@@ -37,7 +37,25 @@ echo "curl $*" >&2
 case "$*" in
   *plugin.json*) printf '%s' '{plugin}' ;;
   *codeload.github.com*) cat '{tarball}' ;;
-  *) printf '%s' '{listing}' ;;
+esac
+"""
+LIST_NPX_STUB = """#!/usr/bin/env bash
+case " $* " in
+  *" --list "*)
+    echo "npx $*" >&2
+    cyan=$'\\e[36m' plain=$'\\e[39m'
+    [ -n "${{NO_COLOR:-}}" ] && cyan= plain=
+    printf '│\\n◇  Available Skills\\n'
+    for name in {listing}; do
+      printf '│\\n│    %s%s%s\\n│\\n│      A skill that does one thing.\\n' "$cyan" "$name" "$plain"
+    done
+    printf '│\\n└  Use --skill <name> to install specific skills\\n'
+    ;;
+  *)
+    echo "npx $*"
+    echo "npx ran in $PWD"
+    echo "npx DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
+    ;;
 esac
 """
 MISSING_CURL_STUB = """#!/usr/bin/env bash
@@ -62,8 +80,12 @@ def run_with_stubs(script, names, *arguments, stubbed=None):
         )
 
 
-def curl_stub(plugin=PLUGIN, listing=(), tarball="/dev/null"):
-    return CURL_STUB.format(plugin=plugin, listing=json.dumps([{"name": name, "type": "dir"} for name in listing]), tarball=tarball)
+def curl_stub(plugin=PLUGIN, tarball="/dev/null"):
+    return CURL_STUB.format(plugin=plugin, tarball=tarball)
+
+
+def list_npx_stub(listing):
+    return LIST_NPX_STUB.format(listing=" ".join(listing))
 
 
 def install_skills(*arguments, plugin=PLUGIN):
@@ -71,7 +93,7 @@ def install_skills(*arguments, plugin=PLUGIN):
 
 
 def install_skills_with_curl(curl, *arguments):
-    return run_with_stubs(SCRIPT, ("npm", "npx"), *arguments, stubbed={"curl": curl})
+    return run_with_stubs(SCRIPT, ("npm",), *arguments, stubbed={"curl": curl, "npx": list_npx_stub(("skill-inspector",))})
 
 
 def install_scanner():
@@ -195,8 +217,8 @@ class InstallRepo:
                 archive.addfile(entry, io.BytesIO(content))
 
     def install(self, *arguments, listing=()):
-        curl = curl_stub(listing=listing, tarball=self.tarball)
-        return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm", "npx"), *arguments, stubbed={"curl": curl})
+        stubbed = {"curl": curl_stub(tarball=self.tarball), "npx": list_npx_stub(listing)}
+        return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm",), *arguments, stubbed=stubbed)
 
     def read(self, path):
         return (self.root / path).read_text()
@@ -229,7 +251,31 @@ class CollisionGuard(unittest.TestCase):
 
             result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
 
-        self.assertEqual(result.stdout, "")
+        self.assertNotIn("--yes", result.stdout)
+
+    def test_the_skill_list_is_the_one_the_skills_cli_resolves_at_that_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector",))
+
+        self.assertIn(f"npx --no-install skills add NVIDIA/SkillSpector/skills#{COMMIT} --list", result.stderr)
+
+    def test_a_clash_is_found_when_the_skills_cli_would_list_in_color(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=("grill-me",))
+
+        self.assertEqual(result.returncode, 1)
+
+    def test_a_library_the_skills_cli_lists_no_skills_for_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=())
+
+        self.assertIn("listed no skills", result.stderr)
 
     def test_a_skill_the_same_source_installed_before_is_not_a_clash(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -298,10 +344,10 @@ class InstallPstack(unittest.TestCase):
 
         self.assertNotIn("codeload", result.stderr)
 
-    def test_pstack_skills_are_listed_at_that_commit(self):
+    def test_pstack_skills_are_listed_by_the_skills_cli_at_that_commit(self):
         result = self.install()
 
-        self.assertIn(f"https://api.github.com/repos/cursor/plugins/contents/pstack/skills?ref={COMMIT}", result.stderr)
+        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --list", result.stderr)
 
     def test_a_declared_rename_is_not_a_clash(self):
         result = self.install()
