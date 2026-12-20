@@ -157,28 +157,45 @@ def in_lines(unit, lines):
     return unit.line <= lines.last and unit.line + unit.text.count("\n") >= lines.first
 
 
-def whole_lines(text, start, end):
-    """The span widened to the start of its first line and the end of its last, so a known-harmless match can see the whole construct."""
-    line_end = text.find("\n", max(start, end - 1))
-    return text[text.rfind("\n", 0, start) + 1:len(text) if line_end == -1 else line_end]
-
-
-def text_span(tree, skip):
-    """The span to read, with our reader's units in it; a file type with no reader gives the span's text as its one unit."""
+def given_up_lines(tree, skip):
     text = file_text(tree, skip["path"])
     start, end = span_of(text, skip)
-    lines = LineRange(line_at(text, start), line_at(text, max(start, end - 1)))
-    reader, units = extract_units.reader_for(skip["path"], text)
-    span = read_units.Span(reader, lines.first, [unit for unit in units(text) if in_lines(unit, lines)] if units else [extract_units.Unit(lines.first, whole_lines(text, start, end))])
-    return skip["path"], lines, span
+    return LineRange(line_at(text, start), line_at(text, max(start, end - 1)))
+
+
+def merged(ranges):
+    """Line ranges that overlap become one, so each give-up is read once and gets one outcome."""
+    spans = []
+    for lines in sorted(ranges):
+        if spans and lines.first <= spans[-1].last:
+            spans[-1] = LineRange(spans[-1].first, max(spans[-1].last, lines.last))
+        else:
+            spans.append(lines)
+    return spans
+
+
+def given_up_spans(tree, skips):
+    """Each file's spans SkillSpector gave up on, with overlapping spans merged."""
+    by_path = collections.defaultdict(list)
+    for skip in skips:
+        by_path[skip["path"]].append(given_up_lines(tree, skip))
+    return [(path, lines) for path, ranges in by_path.items() for lines in merged(ranges)]
+
+
+def text_span(tree, path, lines):
+    """The span's lines, with our reader's units in them; a file type with no reader gives the span's whole lines as its one unit."""
+    text = file_text(tree, path)
+    reader, units = extract_units.reader_for(path, text)
+    whole_lines = "\n".join(text.split("\n")[lines.first - 1:lines.last])
+    return read_units.Span(reader, lines.first, [unit for unit in units(text) if in_lines(unit, lines)] if units else [extract_units.Unit(lines.first, whole_lines)])
 
 
 def read_texts(tree, skips, scanner):
     """Every span SkillSpector gave up on, read in one batched scan of their units; each outcome is a finding the vet reports."""
-    spans = [text_span(tree, skip) for skip in skips]
-    read = read_units.read_spans([span for _, _, span in spans], scanner, read_units.load_known_harmless())
+    spans = given_up_spans(tree, skips)
+    read = read_units.read_spans([text_span(tree, path, lines) for path, lines in spans], scanner, read_units.load_known_harmless())
     issues = []
-    for (path, lines, _), outcomes in zip(spans, read):
+    for (path, lines), outcomes in zip(spans, read):
         for outcome in outcomes:
             at = lines if outcome.rule in read_units.OUTCOME_SEVERITY else LineRange(outcome.line, outcome.line)
             issues.append(vet_issue(outcome.rule, outcome.severity, path, at, outcome.evidence, flagged_lines(tree, path, at)))

@@ -382,6 +382,21 @@ class ReadSkippedFiles(unittest.TestCase):
 
         self.assertEqual(self.scanner.unit_texts, ["joined with      here"])
 
+    def test_overlapping_spans_in_a_file_give_one_reading_over_their_merged_lines(self):
+        issues = self.issues({"chart.xml": "<a>one</a>\n<a>two</a>\n<a>three</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 0, 15), spanned_skip("chart.xml", 11, 34)]))
+
+        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "chart.xml", "1-3")])
+
+    def test_a_whole_file_skip_and_a_span_in_the_same_file_give_one_reading_of_the_whole_file(self):
+        issues = self.issues({"run.ts": 'const a = "one";\nconst b = "two";\n'}, report(complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text"), spanned_skip("run.ts", 17, 33)]))
+
+        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "run.ts", "1-2")])
+
+    def test_spans_apart_in_a_file_each_get_their_own_reading(self):
+        issues = self.issues({"chart.xml": "<a>one</a>\n<a>two</a>\n<a>three</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 0, 10), spanned_skip("chart.xml", 22, 34)]))
+
+        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "chart.xml", "1"), ("READ_COMPLETE", "chart.xml", "3")])
+
     def test_only_units_in_the_span_are_read(self):
         self.issues({"chart.xml": "<a>one</a>\n<a>two</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 11, 22)]))
 
