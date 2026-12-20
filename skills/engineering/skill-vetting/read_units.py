@@ -58,17 +58,17 @@ def letter_script(character):
 
 def mixed_scripts(text):
     """The scripts of the words SkillSpector counts as mixed, a run of letters, digits, underscores and hyphens holding Latin and
-    Cyrillic or Greek, most letters first, then the codepoint and column of each letter not in the script with the most."""
+    Cyrillic or Greek, most letters first, then the codepoint, line and column of each letter not in the script with the most."""
     letters = []
-    for line in text.split("\n"):
+    for number, line in enumerate(text.split("\n"), 1):
         for word in re.finditer(r"[\w-]+", line):
             scripts = [(letter_script(character), column) for column, character in enumerate(word.group(), word.start() + 1)]
             named = {script for script, _ in scripts if script}
             if "Latin" in named and len(named) > 1:
-                letters += [(script, line[column - 1], column) for script, column in scripts if script]
-    counts = collections.Counter(script for script, _, _ in letters)
+                letters += [(script, line[column - 1], number, column) for script, column in scripts if script]
+    counts = collections.Counter(script for script, _, _, _ in letters)
     ordered = sorted(counts, key=lambda script: (-counts[script], script != "Latin"))
-    minority = ", ".join(f"U+{ord(character):04X} at col {column}" for script, character, column in letters if script != ordered[0])
+    minority = ", ".join(f"U+{ord(character):04X} at line {number} col {column}" for script, character, number, column in letters if script != ordered[0])
     return f"mixed scripts: {', '.join(ordered)} ({minority})"
 
 

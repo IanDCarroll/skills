@@ -141,11 +141,11 @@ class HiddenCharacters(unittest.TestCase):
 
     def test_a_hidden_character_finding_on_mixed_script_text_gives_its_mixed_script_evidence(self):
         tree = provenance_tests.temporary_directory(self)
-        (tree / "labels.ts").write_text('"line\u0430r"\n')
+        (tree / "labels.ts").write_text('const labels = [\n  "line\u0430r",\n];\n')
 
         flagged = vetting.read_flagged_text(tree, report(issue("AE4", "MEDIUM", "labels.ts", 1, None)))
 
-        self.assertEqual(flagged["issues"][0]["finding"], "mixed scripts: Latin, Cyrillic (U+0430 at col 6)")
+        self.assertEqual(flagged["issues"][0]["finding"], "mixed scripts: Latin, Cyrillic (U+0430 at line 2 col 8)")
 
 
 class DependencyFindings(unittest.TestCase):
