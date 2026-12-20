@@ -230,5 +230,21 @@ class TwoSourcesShippingTheSameSkillName(CanaryTestCase):
         self.assertEqual(len(lock_entries_for(self.project, "tdd")), 2)
 
 
+class SkillsOutsidePluginJson(CanaryTestCase):
+    def test_the_cli_installs_a_skill_plugin_json_does_not_publish(self):
+        add_with_the_cli(self.project, self.fixtures, "mattpocock/skills")
+
+        self.assertNotEqual(
+            set(installed_skills(self.project)),
+            {"tdd"},
+            fixed_at_the_source("test_the_glue_installs_only_the_skills_plugin_json_publishes", "the plugin.json read in scripts/install-skills.sh"),
+        )
+
+    def test_the_glue_installs_only_the_skills_plugin_json_publishes(self):
+        install_through_the_glue(self.project, self.fixtures, "mattpocock/skills")
+
+        self.assertEqual(set(installed_skills(self.project)), {"tdd"})
+
+
 if __name__ == "__main__":
     unittest.main()
