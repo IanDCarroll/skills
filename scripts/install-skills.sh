@@ -7,12 +7,16 @@ set -euo pipefail
 # skills at that commit and records them in skills-lock.json: for
 # mattpocock/skills, each skill its .claude-plugin/plugin.json publishes at
 # that commit. Without arguments, restores exactly what skills-lock.json
-# records.
+# records. A skill another source already installs under the same name is
+# refused unless the library declares a rename for it.
+
+cd "$(dirname "$0")/.."
 
 if [ $# -gt 0 ]; then
+  renames=()
   case "$1" in
     mattpocock/skills) ;;
-    NVIDIA/SkillSpector) folders=(skills) ;;
+    NVIDIA/SkillSpector) folders=(skills) listed=skills ;;
     *)
       echo "install-skills: '$1' has no ready folders listed; this script installs mattpocock/skills and NVIDIA/SkillSpector" >&2
       exit 1
@@ -35,10 +39,27 @@ if [ $# -gt 0 ]; then
       echo "install-skills: $1's .claude-plugin/plugin.json at $2 publishes no skills" >&2
       exit 1
     fi
+    names="$(printf '%s\n' "${folders[@]##*/}")"
+  else
+    names="$(curl -fsSL "https://api.github.com/repos/$1/contents/$listed?ref=$2" \
+      | python3 -c 'import json, sys; sys.stdout.writelines(entry["name"] + "\n" for entry in json.load(sys.stdin) if entry["type"] == "dir")')"
   fi
+  python3 -c '
+import json, pathlib, sys
+library, *renames = sys.argv[1:]
+renamed = dict(rename.split(":") for rename in renames)
+lock = pathlib.Path("skills-lock.json")
+installed = json.loads(lock.read_text())["skills"] if lock.exists() else {}
+clashes = []
+for name in sys.stdin.read().split():
+    source = installed.get(renamed.get(name, name), {}).get("source", library)
+    if source != library:
+        clashes.append(name)
+        print(f"install-skills: {library} publishes {name!r}, which {source} already installs under that name; declare a rename for it", file=sys.stderr)
+sys.exit(1 if clashes else 0)
+' "$1" "${renames[@]+"${renames[@]}"}" <<<"$names"
 fi
 
-cd "$(dirname "$0")/.."
 npm ci --ignore-scripts --no-fund
 export DO_NOT_TRACK=1
 if [ $# -eq 0 ]; then

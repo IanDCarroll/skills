@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import shutil
@@ -22,7 +23,10 @@ echo "{name} DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
 PLUGIN = '{"name": "mattpocock-skills", "skills": ["./skills/engineering/tdd", "./skills/productivity/grill-me"]}'
 CURL_STUB = """#!/usr/bin/env bash
 echo "curl $*" >&2
-printf '%s' '{plugin}'
+case "$*" in
+  *plugin.json*) printf '%s' '{plugin}' ;;
+  *) printf '%s' '{listing}' ;;
+esac
 """
 MISSING_CURL_STUB = """#!/usr/bin/env bash
 echo "curl: (22) The requested URL returned error: 404" >&2
@@ -46,8 +50,12 @@ def run_with_stubs(script, names, *arguments, stubbed=None):
         )
 
 
+def curl_stub(plugin=PLUGIN, listing=()):
+    return CURL_STUB.format(plugin=plugin, listing=json.dumps([{"name": name, "type": "dir"} for name in listing]))
+
+
 def install_skills(*arguments, plugin=PLUGIN):
-    return install_skills_with_curl(CURL_STUB.format(plugin=plugin), *arguments)
+    return install_skills_with_curl(curl_stub(plugin), *arguments)
 
 
 def install_skills_with_curl(curl, *arguments):
@@ -158,6 +166,55 @@ class InstallSkills(unittest.TestCase):
         result = install_skills(MATT_POCOCK, "v1.3.2")
 
         self.assertEqual(result.stdout, "")
+
+
+class InstallRepo:
+    def __init__(self, folder, lock):
+        self.root = pathlib.Path(folder).resolve()
+        (self.root / "scripts").mkdir()
+        shutil.copy(SCRIPT, self.root / "scripts")
+        (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
+
+    def install(self, *arguments, listing=()):
+        return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm", "npx"), *arguments, stubbed={"curl": curl_stub(listing=listing)})
+
+
+def locked(source):
+    return {"commit": COMMIT, "source": source, "sourceType": "github"}
+
+
+class CollisionGuard(unittest.TestCase):
+    def test_a_skill_another_source_installs_under_the_same_name_is_refused_without_a_declared_rename(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
+
+        self.assertEqual(result.returncode, 1)
+
+    def test_a_refused_clash_names_the_skill_and_the_source_that_installs_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
+
+        self.assertIn(f"'grill-me', which {MATT_POCOCK}", result.stderr)
+
+    def test_a_refused_clash_installs_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
+
+        self.assertEqual(result.stdout, "")
+
+    def test_a_skill_the_same_source_installed_before_is_not_a_clash(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"skill-inspector": locked(SKILLSPECTOR)})
+
+            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector",))
+
+        self.assertEqual(result.returncode, 0)
 
 
 class InstallScanner(unittest.TestCase):
