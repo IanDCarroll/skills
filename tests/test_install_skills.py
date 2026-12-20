@@ -1,15 +1,14 @@
-import io
 import json
 import os
 import pathlib
 import shutil
 import subprocess
-import tarfile
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "install-skills.sh"
+PSTACK_GLUE_SCRIPT = ROOT / "scripts" / "copy-pstack-glue.sh"
 SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
 SCANNER_PATH_SCRIPT = ROOT / "scripts" / "scanner-path.sh"
 SCANNER_PATH_HOOK = ROOT / "hooks" / "put-scanner-on-path.sh"
@@ -18,14 +17,6 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
 SKILLSPECTOR = "NVIDIA/SkillSpector"
 PSTACK = "cursor/plugins"
-PSTACK_FILES = (
-    "agents/poteto-agent.md",
-    "README.md",
-    "docs/guide/01-setup.md",
-    "docs/harness/claude-code.md",
-    "docs/harness/cursor.md",
-    "skills/why/SKILL.md",
-)
 STUB = """#!/usr/bin/env bash
 echo "{name} $*"
 echo "{name} ran in $PWD"
@@ -34,9 +25,21 @@ echo "{name} DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
 PLUGIN = '{"name": "mattpocock-skills", "skills": ["./skills/engineering/tdd", "./skills/productivity/grill-me"]}'
 CURL_STUB = """#!/usr/bin/env bash
 echo "curl $*" >&2
-case "$*" in
-  *plugin.json*) printf '%s' '{plugin}' ;;
-  *codeload.github.com*) cat '{tarball}' ;;
+output= url=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) output="$2"; shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+case "$url" in
+  *plugin.json) printf '%s' '{plugin}' ;;
+  https://raw.githubusercontent.com/cursor/plugins/*)
+    within="${{url#https://raw.githubusercontent.com/cursor/plugins/}}"
+    mkdir -p "$(dirname "$output")"
+    printf '%s at %s' "${{within#*/pstack/}}" "${{within%%/*}}" > "$output"
+    ;;
 esac
 """
 LIST_NPX_STUB = """#!/usr/bin/env bash
@@ -80,8 +83,8 @@ def run_with_stubs(script, names, *arguments, stubbed=None):
         )
 
 
-def curl_stub(plugin=PLUGIN, tarball="/dev/null"):
-    return CURL_STUB.format(plugin=plugin, tarball=tarball)
+def curl_stub(plugin=PLUGIN):
+    return CURL_STUB.format(plugin=plugin)
 
 
 def list_npx_stub(listing):
@@ -176,15 +179,6 @@ class InstallSkills(unittest.TestCase):
 
         self.assertEqual(result.stdout.splitlines()[0], "npm ci --ignore-scripts --no-fund")
 
-    def test_no_commit_restores_claude_code_and_universal_from_the_lock_without_changing_it(self):
-        result = install_skills()
-
-        self.assertIn("npx --no-install skills install --frozen-lockfile --agent claude-code universal", result.stdout)
-
-    def test_the_restore_runs_with_telemetry_off(self):
-        result = install_skills()
-
-        self.assertIn("npx DO_NOT_TRACK=1", result.stdout)
 
     def test_a_tag_is_refused_since_it_can_move(self):
         result = install_skills(MATT_POCOCK, "v1.3.2")
@@ -207,17 +201,11 @@ class InstallRepo:
         self.root = pathlib.Path(folder).resolve()
         (self.root / "scripts").mkdir()
         shutil.copy(SCRIPT, self.root / "scripts")
+        shutil.copy(PSTACK_GLUE_SCRIPT, self.root / "scripts")
         (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
-        self.tarball = self.root / "pstack.tar.gz"
-        with tarfile.open(self.tarball, "w:gz") as archive:
-            for path in PSTACK_FILES:
-                content = f"{path} at {COMMIT}".encode()
-                entry = tarfile.TarInfo(f"plugins-{COMMIT}/pstack/{path}")
-                entry.size = len(content)
-                archive.addfile(entry, io.BytesIO(content))
 
     def install(self, *arguments, listing=()):
-        stubbed = {"curl": curl_stub(tarball=self.tarball), "npx": list_npx_stub(listing)}
+        stubbed = {"curl": curl_stub(), "npx": list_npx_stub(listing)}
         return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm",), *arguments, stubbed=stubbed)
 
     def read(self, path):
@@ -226,6 +214,22 @@ class InstallRepo:
 
 def locked(source):
     return {"commit": COMMIT, "source": source, "sourceType": "github"}
+
+
+class Restore(unittest.TestCase):
+    def restore(self):
+        with tempfile.TemporaryDirectory() as folder:
+            return InstallRepo(folder, {"why": locked(PSTACK)}).install()
+
+    def test_no_commit_restores_claude_code_and_universal_from_the_lock_without_changing_it(self):
+        result = self.restore()
+
+        self.assertIn("npx --no-install skills install --frozen-lockfile --agent claude-code universal", result.stdout)
+
+    def test_the_restore_runs_with_telemetry_off(self):
+        result = self.restore()
+
+        self.assertIn("npx DO_NOT_TRACK=1", result.stdout)
 
 
 class CollisionGuard(unittest.TestCase):
@@ -298,10 +302,25 @@ class InstallPstack(unittest.TestCase):
             repo.install(*arguments, listing=("why",))
             return repo.read(path)
 
-    def test_pstack_is_fetched_at_that_commit(self):
+    def test_pstack_files_are_fetched_by_exact_path_at_that_commit(self):
         result = self.install()
 
-        self.assertIn(f"https://codeload.github.com/cursor/plugins/tar.gz/{COMMIT}", result.stderr)
+        self.assertIn(f"https://raw.githubusercontent.com/cursor/plugins/{COMMIT}/pstack/docs/harness/claude-code.md", result.stderr)
+
+    def test_pstack_is_not_fetched_as_a_tarball(self):
+        result = self.install()
+
+        self.assertNotIn("codeload", result.stderr)
+
+    def test_pstack_other_harness_guides_are_not_fetched(self):
+        result = self.install()
+
+        self.assertNotIn("docs/harness/cursor.md", result.stderr)
+
+    def test_pstack_comment_sicko_agent_is_copied_into_the_claude_code_agents_folder(self):
+        content = self.installed(".claude/agents/comment-sicko.md", PSTACK, COMMIT)
+
+        self.assertEqual(content, f"agents/comment-sicko.md at {COMMIT}")
 
     def test_pstack_agents_are_copied_into_the_claude_code_agents_folder(self):
         content = self.installed(".claude/agents/poteto-agent.md", PSTACK, COMMIT)
@@ -342,7 +361,7 @@ class InstallPstack(unittest.TestCase):
 
             result = repo.install()
 
-        self.assertNotIn("codeload", result.stderr)
+        self.assertNotIn("raw.githubusercontent.com/cursor/plugins", result.stderr)
 
     def test_pstack_skills_are_listed_by_the_skills_cli_at_that_commit(self):
         result = self.install()

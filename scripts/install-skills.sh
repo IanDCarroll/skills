@@ -14,18 +14,6 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-copy_pstack_extras() {
-  local commit="$1" top="plugins-$1/pstack" extracted
-  extracted="$(mktemp -d)"
-  curl -fsSL "https://codeload.github.com/cursor/plugins/tar.gz/$commit" \
-    | tar -xz -C "$extracted" --strip-components=2 "$top/agents" "$top/README.md" "$top/docs/guide" "$top/docs/harness/claude-code.md"
-  mkdir -p .claude/agents .agents
-  mv "$extracted"/agents/*.md .claude/agents/
-  rmdir "$extracted/agents"
-  rm -rf .agents/pstack
-  mv "$extracted" .agents/pstack
-}
-
 if [ $# -gt 0 ]; then
   renames=()
   case "$1" in
@@ -89,7 +77,7 @@ if [ $# -eq 0 ]; then
   npx --no-install skills install --frozen-lockfile --agent claude-code universal
   pstack_commit="$(python3 -c 'import json, sys; sys.stdout.writelines({entry["commit"] + "\n" for entry in json.load(open("skills-lock.json"))["skills"].values() if entry["source"] == "cursor/plugins"})')"
   if [ -n "$pstack_commit" ]; then
-    copy_pstack_extras "$pstack_commit"
+    bash scripts/copy-pstack-glue.sh "$pstack_commit"
   fi
 elif [ ${#renames[@]} -eq 0 ]; then
   for folder in "${folders[@]}"; do
@@ -102,5 +90,5 @@ else
   done
 fi
 if [ "${1:-}" = cursor/plugins ]; then
-  copy_pstack_extras "$2"
+  bash scripts/copy-pstack-glue.sh "$2"
 fi
