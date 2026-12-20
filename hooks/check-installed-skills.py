@@ -3,7 +3,8 @@
 A Claude Code SessionStart hook. It reads the hook's JSON payload on stdin and
 checks the project in its cwd with the skills CLI pinned in this repo's
 package-lock.json. Skills the lock records but the project lacks are restored
-with a frozen install. Any other difference from the lock becomes a warning
+with a frozen install, and so are any of pstack's agents and docs the project
+lacks, at the commit the lock records. Any other difference from the lock becomes a warning
 that says how to fix it, shown to the user and to Claude. It never blocks the
 session: it always exits 0."""
 import json
@@ -60,9 +61,21 @@ def project_warnings(project):
     if not (project / "skills-lock.json").is_file():
         return []
     try:
-        return locked_skills_warnings(project)
+        warnings = locked_skills_warnings(project)
     except SkillsCliFailed as failure:
-        return [f"The skills CLI could not list this project's skills: {failure}. Install the pinned CLI with `npm ci --ignore-scripts --no-fund` in {THIS_REPO}."]
+        warnings = [f"The skills CLI could not list this project's skills: {failure}. Install the pinned CLI with `npm ci --ignore-scripts --no-fund` in {THIS_REPO}."]
+    return warnings + pstack_glue_warnings(project)
+
+
+def pstack_glue_warnings(project):
+    locked = json.loads((project / "skills-lock.json").read_text())["skills"].values()
+    commits = {skill["commit"] for skill in locked if skill["source"] == "cursor/plugins"}
+    warnings = []
+    for commit in commits:
+        restore = subprocess.run(["bash", str(THIS_REPO / "scripts" / "copy-pstack-glue.sh"), "--missing", commit], cwd=project, capture_output=True, text=True)
+        if restore.returncode != 0:
+            warnings.append(f"Restoring pstack's agents and docs at {commit} failed: {restore.stderr.strip()}")
+    return warnings
 
 
 def locked_skills_warnings(project):

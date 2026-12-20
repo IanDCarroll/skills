@@ -14,6 +14,23 @@ case " $* " in
   *" install "*) echo "${STUB_INSTALL_ERROR:-}" >&2; [ -f "$STUB_LIST_AFTER_INSTALL" ] && cp "$STUB_LIST_AFTER_INSTALL" "$STUB_LIST"; exit "${STUB_INSTALL_EXIT:-0}" ;;
 esac
 """
+CURL = """#!/usr/bin/env bash
+echo "curl $*" >> "$STUB_CURL_LOG"
+[ -n "${STUB_CURL_ERROR:-}" ] && { echo "$STUB_CURL_ERROR" >&2; exit 22; }
+output= url=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -o) output="$2"; shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+within="${url#https://raw.githubusercontent.com/cursor/plugins/}"
+mkdir -p "$(dirname "$output")"
+printf '%s at %s' "${within#*/pstack/}" "${within%%/*}" > "$output"
+"""
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+PSTACK_LOCK = {"skills": {"why": {"source": "cursor/plugins", "sourceType": "github", "commit": COMMIT}}}
 
 
 def row(name, status):
@@ -36,11 +53,14 @@ class Session:
         for path in (self.project, self.stubs):
             path.mkdir()
         (self.project / "skills-lock.json").write_text('{"skills": {}}')
-        npx = self.stubs / "npx"
-        npx.write_text(NPX)
-        npx.chmod(0o755)
+        for name, body in (("npx", NPX), ("curl", CURL)):
+            stub = self.stubs / name
+            stub.write_text(body)
+            stub.chmod(0o755)
         self.log = self.folder / "npx.log"
         self.log.touch()
+        self.curl_log = self.folder / "curl.log"
+        self.curl_log.touch()
         self.listed([])
         self.environment = {}
 
@@ -59,6 +79,7 @@ class Session:
                 **os.environ,
                 "PATH": f"{self.stubs}:{os.environ['PATH']}",
                 "STUB_LOG": str(self.log),
+                "STUB_CURL_LOG": str(self.curl_log),
                 "STUB_LIST": str(self.folder / "list.json"),
                 "STUB_LIST_AFTER_INSTALL": str(self.folder / "list-after-install.json"),
                 **self.environment,
@@ -67,6 +88,7 @@ class Session:
             text=True,
         )
         self.npx_calls = self.log.read_text()
+        self.curl_calls = self.curl_log.read_text()
         return result
 
 
@@ -167,6 +189,41 @@ class CheckInstalledSkills(unittest.TestCase):
     def test_a_failed_restore_lets_the_session_start(self):
         self.session.listed([row("tdd", "missing")])
         self.session.environment["STUB_INSTALL_EXIT"] = "1"
+
+        result = self.session.start()
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_missing_pstack_agents_are_restored_at_the_commit_the_lock_records(self):
+        (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
+
+        self.session.start()
+
+        self.assertEqual((self.session.project / ".claude" / "agents" / "poteto-agent.md").read_text(), f"agents/poteto-agent.md at {COMMIT}")
+
+    def test_missing_pstack_docs_are_restored_at_the_commit_the_lock_records(self):
+        (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
+
+        self.session.start()
+
+        self.assertEqual((self.session.project / ".agents" / "pstack" / "docs" / "harness" / "claude-code.md").read_text(), f"docs/harness/claude-code.md at {COMMIT}")
+
+    def test_a_project_without_pstack_in_its_lock_fetches_nothing_from_it(self):
+        self.session.start()
+
+        self.assertEqual(self.session.curl_calls, "")
+
+    def test_a_failed_pstack_restore_says_what_failed(self):
+        (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
+        self.session.environment["STUB_CURL_ERROR"] = "curl: (22) The requested URL returned error: 404"
+
+        result = self.session.start()
+
+        self.assertIn("returned error: 404", warning(result))
+
+    def test_a_failed_pstack_restore_lets_the_session_start(self):
+        (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
+        self.session.environment["STUB_CURL_ERROR"] = "curl: (22) The requested URL returned error: 404"
 
         result = self.session.start()
 
