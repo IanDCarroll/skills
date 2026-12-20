@@ -87,6 +87,14 @@ class Findings(unittest.TestCase):
 
         self.assertIn("HIGH", lines[0])
 
+    def test_a_finding_over_a_range_of_lines_is_reported_with_its_first_and_last(self):
+        found = issue("UNREAD_PIECE", "MEDIUM", "run.ts", 3, "still fails closed")
+        found["location"]["end_line"] = 10
+
+        lines = vetting.finding_lines([found])
+
+        self.assertIn("run.ts:3-10 UNREAD_PIECE", lines[0])
+
     def test_each_finding_gets_its_own_line(self):
         scanned = report(issue("AR1", "HIGH", "a.md", 1, "one"), issue("SC4", "CRITICAL", "package-lock.json", 5, "two"))
 

@@ -147,6 +147,8 @@ class ImagePart(NamedTuple):
     evidence: str
 
 
+IMAGE_RULES = frozenset({"IMAGE_TEXT", "IMAGE_TRAILING_DATA", "UNREAD_IMAGE", "UNREAD_BINARY"})
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 TEXT_RUN = re.compile(r"[\x20-\x7e]{8,}")
 """Eight printable characters in a row are words, not numbers; null bytes are dropped first, so UTF-16 text reads too."""

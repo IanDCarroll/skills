@@ -75,8 +75,13 @@ def skip_lines(skips):
     return [f"{skip['path']}: {skip['reason_code']}, {skip['message']}{span_offsets(skip)}" for skip in skips]
 
 
+def printed_lines(location):
+    last = location.get("end_line", location["start_line"])
+    return f"{location['start_line']}-{last}" if last != location["start_line"] else f"{location['start_line']}"
+
+
 def finding_lines(findings):
-    return [f"{issue['severity']} {issue['location']['file']}:{issue['location']['start_line']} {issue['id']}: {issue['finding']}" for issue in findings]
+    return [f"{issue['severity']} {issue['location']['file']}:{printed_lines(issue['location'])} {issue['id']}: {issue['finding']}" for issue in findings]
 
 
 def file_text(tree, path):
@@ -85,13 +90,9 @@ def file_text(tree, path):
         return file.read()
 
 
-def flagged_line(tree, path, number):
-    return file_text(tree, path).splitlines()[number - 1].strip()
-
-
 def read_flagged_text(tree, report):
     """Each finding's whole flagged line, read from the scanned tree before it is gone."""
-    return report | {"issues": [issue | {"flagged_line": flagged_line(tree, issue["location"]["file"], issue["location"]["start_line"])} for issue in report["issues"]]}
+    return report | {"issues": [issue | {"flagged_line": flagged_lines(tree, issue["location"]["file"], read_in_pieces.LineRange(issue["location"]["start_line"], issue["location"]["start_line"]))} for issue in report["issues"]]}
 
 
 def vet_issue(rule, severity, path, lines, evidence, flagged):
@@ -100,6 +101,19 @@ def vet_issue(rule, severity, path, lines, evidence, flagged):
 
 def flagged_lines(tree, path, lines):
     return "\n".join(line.strip() for line in file_text(tree, path).splitlines()[lines.first - 1:lines.last])
+
+
+def flagged_text(tree, rule, path, lines):
+    """What a record of a finding keeps: its lines' text, or for an image, the text of its numbered part."""
+    if rule in read_in_pieces.IMAGE_RULES:
+        return read_in_pieces.image_parts((tree / path).read_bytes())[lines.first - 1].evidence
+    return flagged_lines(tree, path, lines)
+
+
+def line_range(lines):
+    """A finding's line as the vet prints it: one number, or the first and last of a range."""
+    first, _, last = lines.partition("-")
+    return read_in_pieces.LineRange(int(first), int(last or first))
 
 
 def read_text(tree, path, piece_scanner):
