@@ -355,6 +355,26 @@ class InstallPstack(unittest.TestCase):
 
         self.assertEqual(content, f"agents/poteto-agent.md at {COMMIT}")
 
+    def test_the_restore_keeps_a_pstack_file_that_is_already_there(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"why": locked(PSTACK)})
+            (repo.root / ".claude" / "agents").mkdir(parents=True)
+            (repo.root / ".claude" / "agents" / "poteto-agent.md").write_text("already there")
+
+            repo.install()
+
+            self.assertEqual(repo.read(".claude/agents/poteto-agent.md"), "already there")
+
+    def test_the_restore_copies_a_missing_pstack_doc_beside_ones_already_there(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"why": locked(PSTACK)})
+            (repo.root / ".agents" / "pstack").mkdir(parents=True)
+            (repo.root / ".agents" / "pstack" / "README.md").write_text("already there")
+
+            repo.install()
+
+            self.assertEqual(repo.read(".agents/pstack/docs/harness/claude-code.md"), f"docs/harness/claude-code.md at {COMMIT}")
+
     def test_a_restore_without_pstack_in_the_lock_fetches_nothing_from_it(self):
         with tempfile.TemporaryDirectory() as folder:
             repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK)})

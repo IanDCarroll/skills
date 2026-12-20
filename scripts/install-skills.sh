@@ -7,10 +7,11 @@ set -euo pipefail
 # skills at that commit and records them in skills-lock.json: for
 # mattpocock/skills, each skill its .claude-plugin/plugin.json publishes at
 # that commit. Without arguments, restores exactly what skills-lock.json
-# records. A skill another source already installs under the same name is
-# refused unless the library declares a rename for it. pstack's agents go into
-# .claude/agents and its README, guide and Claude Code harness guide into
-# .agents/pstack, at the commit the skills come from.
+# records, and any of pstack's agents and docs the project lacks. A skill
+# another source already installs under the same name is refused unless the
+# library declares a rename for it. pstack's agents go into .claude/agents and
+# its README, guide and Claude Code harness guide into .agents/pstack, at the
+# commit the skills come from.
 
 cd "$(dirname "$0")/.."
 
@@ -77,7 +78,7 @@ if [ $# -eq 0 ]; then
   npx --no-install skills install --frozen-lockfile --agent claude-code universal
   pstack_commit="$(python3 -c 'import json, sys; sys.stdout.writelines({entry["commit"] + "\n" for entry in json.load(open("skills-lock.json"))["skills"].values() if entry["source"] == "cursor/plugins"})')"
   if [ -n "$pstack_commit" ]; then
-    bash scripts/copy-pstack-glue.sh "$pstack_commit"
+    bash scripts/copy-pstack-glue.sh --missing "$pstack_commit"
   fi
 elif [ ${#renames[@]} -eq 0 ]; then
   for folder in "${folders[@]}"; do
