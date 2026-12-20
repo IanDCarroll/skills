@@ -215,5 +215,20 @@ class TwoSourcesShippingTheSameSkillName(CanaryTestCase):
         self.assertEqual({MATT_POCOCK_TDD, PSTACK_TDD} - installed_descriptions(self.project), set())
 
 
+    def test_the_cli_s_lock_holds_one_entry_for_a_name_two_sources_ship(self):
+        add_with_the_cli(self.project, self.fixtures, "cursor/plugins/pstack")
+
+        self.assertEqual(
+            len(lock_entries_for(self.project, "tdd")),
+            1,
+            fixed_at_the_source("test_the_glue_s_lock_holds_an_entry_for_each_source_of_a_name", "the renames and the name-collision guard in scripts/install-skills.sh"),
+        )
+
+    def test_the_glue_s_lock_holds_an_entry_for_each_source_of_a_name(self):
+        install_through_the_glue(self.project, self.fixtures, "cursor/plugins")
+
+        self.assertEqual(len(lock_entries_for(self.project, "tdd")), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
