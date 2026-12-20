@@ -284,9 +284,9 @@ class RunChecks(unittest.TestCase):
 def make_upstream_with_files(test, files):
     upstream = temporary_directory(test)
     git(upstream, "init", "--quiet", "--initial-branch", "main")
-    for name, text in files.items():
+    for name, contents in files.items():
         (upstream / name).parent.mkdir(parents=True, exist_ok=True)
-        (upstream / name).write_text(text)
+        (upstream / name).write_bytes(contents) if isinstance(contents, bytes) else (upstream / name).write_text(contents)
     git(upstream, "add", ".")
     git(upstream, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "Release")
     return upstream, git(upstream, "rev-parse", "HEAD")
