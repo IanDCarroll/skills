@@ -1,10 +1,8 @@
-import contextlib
 import importlib.util
-import io
 import pathlib
 import sys
-import tempfile
 import unittest
+from typing import NamedTuple
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "engineering" / "skill-vetting"
@@ -221,47 +219,40 @@ class SkillSpectorReport(unittest.TestCase):
         self.assertEqual(scan.findings, [read_in_pieces.Finding("TM1", 7, "HIGH", "rm -rf")])
 
 
-class Command(unittest.TestCase):
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.tree = pathlib.Path(directory.name)
-        (self.tree / "skills" / "a").mkdir(parents=True)
-        (self.tree / "skills" / "a" / "SKILL.md").write_text("intro\n<<x\ndanger\n")
+class FolderScan(NamedTuple):
+    exit_code: int
+    report: dict
 
-    def run_command(self, *options, scanner=bounded_parser):
-        output = io.StringIO()
-        with contextlib.redirect_stdout(output):
-            read_in_pieces.main(["skills/a/SKILL.md", "--tree", str(self.tree), *options], scanner)
-        return output.getvalue()
 
-    def test_a_new_finding_is_printed_at_its_line_in_the_whole_file(self):
-        output = self.run_command()
+class FolderScanner:
+    """Stands in for the library scanner: records the files in each folder it scans and returns a set report."""
 
-        self.assertIn("skills/a/SKILL.md:3 TM1", output)
+    def __init__(self, exit_code=0, report=None):
+        self.scan = FolderScan(exit_code, report or skillspector_report())
+        self.seen = []
 
-    def test_an_unread_line_is_printed_with_its_text(self):
-        output = self.run_command()
+    def __call__(self, folder, second_opinion):
+        self.seen.append({str(path.relative_to(folder)): path.read_text() for path in pathlib.Path(folder).rglob("*") if path.is_file()})
+        return self.scan
 
-        self.assertIn("skills/a/SKILL.md:2: <<x", output)
 
-    def test_each_half_is_printed_with_its_lines(self):
-        (self.tree / "skills" / "a" / "SKILL.md").write_text(code(10))
+class PieceScanner(unittest.TestCase):
+    def test_a_piece_is_scanned_alone_by_the_library_scanner(self):
+        scanner = FolderScanner()
 
-        output = self.run_command(scanner=lookahead_parser)
+        read_in_pieces.PieceScanner(scanner)("run.ts.txt", "x = 1\n")
 
-        self.assertIn("skills/a/SKILL.md:2-10", output)
+        self.assertEqual(scanner.seen, [{"run.ts.txt": "x = 1\n"}])
 
-    def test_a_lead_is_printed_with_its_lines_for_a_person_to_read(self):
-        (self.tree / "skills" / "a" / "SKILL.md").write_text(code(4, first="HIDDEN"))
+    def test_a_piece_s_scan_is_read_from_the_library_scanner_s_report(self):
+        scanner = FolderScanner(report=skillspector_report(skipped=[parse_limit(42)]))
 
-        output = self.run_command(scanner=lookahead_parser)
+        scan = read_in_pieces.PieceScanner(scanner)("SKILL.md", "x\n")
 
-        self.assertIn("read by eye skills/a/SKILL.md:1-4", output)
+        self.assertEqual(scan.parse_limits, [42])
 
-    def test_pieces_read_as_text_are_scanned_as_text(self):
-        names = set()
+    def test_a_piece_the_library_scanner_could_not_finish_stops_the_reading(self):
+        scanner = FolderScanner(exit_code=2)
 
-        self.run_command("--as-text", scanner=lambda name, text: names.add(name) or bounded_parser(name, text))
-
-        self.assertEqual(names, {"SKILL.md.txt"})
+        with self.assertRaisesRegex(RuntimeError, "could not finish"):
+            read_in_pieces.PieceScanner(scanner)("SKILL.md", "x\n")

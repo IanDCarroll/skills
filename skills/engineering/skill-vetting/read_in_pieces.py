@@ -1,16 +1,7 @@
-"""Reads a file SkillSpector skipped at its parse limit or on obfuscated instruction text, by cutting it at each reported span start or in halves and scanning the pieces fresh.
-
-read_in_pieces.py FILE --tree TREE [--as-text]"""
-import argparse
-import json
-import os
+"""Reads a file SkillSpector skipped at its parse limit or on obfuscated instruction text, by cutting it at each reported span start or in halves and scanning the pieces fresh."""
 import pathlib
-import subprocess
-import sys
 import tempfile
 from typing import NamedTuple
-
-import vetting
 
 LEAD_LINES = 8
 """A hidden directive is local, so it keeps tripping the skip as its piece shrinks. At this size a person reads the piece at a glance,
@@ -124,44 +115,24 @@ def piece_name(path, as_text):
 def piece_scan(report):
     """SkillSpector's report on one piece: where each span its parser could not close starts, what it found, and whether it
     failed closed on obfuscated instruction text, which it reports with no line or span."""
-    skips = vetting.skipped_files(report)
+    completeness = report["analysis_completeness"]
+    skips = completeness["ledger_exceptions"] + completeness["scope_exclusions"]
     limits = [skip["parser_diagnostic"]["source_start_offset"] for skip in skips if skip["reason_code"] == "static_parse_limit"]
     findings = [Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]) for issue in report["issues"]]
     return PieceScan(limits, findings, any(skip["reason_code"] == "obfuscated_instruction_text" for skip in skips))
 
 
-class SkillSpectorPieces:
-    """SkillSpector, run statically on one piece alone in a fresh temporary folder; exit 2 means it could not finish the scan."""
+class PieceScanner:
+    """The library scanner, run on one piece alone in a fresh temporary folder, statically; exit 2 means it could not finish the scan."""
+
+    def __init__(self, scanner):
+        self.scanner = scanner
 
     def __call__(self, name, text):
         with tempfile.TemporaryDirectory() as folder:
             with (pathlib.Path(folder) / name).open("w", encoding="utf-8", newline="") as piece:
                 piece.write(text)
-            arguments, environment = vetting.scan_command(folder, False, os.environ)
-            finished = subprocess.run(arguments, env=environment, capture_output=True, text=True)
-        if finished.returncode == 2:
-            raise RuntimeError(f"SkillSpector could not finish scanning a piece of {name}:\n{finished.stderr}")
-        return piece_scan(json.loads(finished.stdout))
-
-
-def main(argv, scanner):
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("file", help="the skipped file, as the scan reports it")
-    parser.add_argument("--tree", required=True, type=pathlib.Path, help="the library's folder in a clone at the scanned commit")
-    parser.add_argument("--as-text", action="store_true", help="scan the pieces as .txt, for JavaScript or TypeScript")
-    arguments = parser.parse_args(argv)
-    reading = read(piece_name(arguments.file, arguments.as_text), vetting.file_text(arguments.tree, arguments.file), scanner)
-    for finding in reading.findings:
-        print(f"finding: {finding.severity} {arguments.file}:{finding.line} {finding.rule}: {finding.evidence}")
-    for line in reading.unread_lines:
-        print(f"unread {arguments.file}:{line.number}: {line.text}")
-    for half in reading.halves:
-        print(f"read in halves {arguments.file}:{half.first}-{half.last}")
-    for lead in reading.obfuscated_leads:
-        print(f"read by eye {arguments.file}:{lead.first}-{lead.last}: still obfuscated_instruction_text at {LEAD_LINES} lines or fewer")
-    print(f"READ {arguments.file}: {len(reading.findings)} findings, {len(reading.unread_lines)} unread lines, {len(reading.obfuscated_leads)} pieces to read by eye")
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], SkillSpectorPieces()))
+            scan = self.scanner(pathlib.Path(folder), second_opinion=False)
+        if scan.exit_code == 2:
+            raise RuntimeError(f"SkillSpector could not finish scanning a piece of {name}")
+        return piece_scan(scan.report)

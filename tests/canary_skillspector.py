@@ -55,7 +55,7 @@ def skip_reasons(name, text):
 
 
 def reading(name, text, as_text=False):
-    return read_in_pieces.read(read_in_pieces.piece_name(name, as_text), text, read_in_pieces.SkillSpectorPieces())
+    return read_in_pieces.read(read_in_pieces.piece_name(name, as_text), text, read_in_pieces.PieceScanner(vetting.SkillSpectorCli()))
 
 
 def unread_line_numbers(name, text):
