@@ -1,0 +1,162 @@
+"""Completes the reading of each span SkillSpector gave up on. Our reader for the file's type extracts its text units, SkillSpector's
+rules run over every unit of every span in one batched scan, and each span's reading is one outcome: a finding under the rule that
+matched, unknown when a unit still could not be read, or known harmless. Static reading only: no unit is run or shown to a model."""
+import collections
+import json
+import pathlib
+import re
+import tempfile
+from typing import NamedTuple
+
+HERE = pathlib.Path(__file__).resolve().parent
+KNOWN_HARMLESS_FILE = HERE / "known-harmless.json"
+
+KNOWN_HARMLESS = "READ_KNOWN_HARMLESS"
+UNKNOWN = "READ_UNKNOWN"
+OUTCOME_SEVERITY = {KNOWN_HARMLESS: "LOW", UNKNOWN: "MEDIUM"}
+
+CHUNK = 1000
+"""Units per scan, well under SkillSpector's cap of 10,000 artifacts in one scan."""
+
+UNIT_COVERAGE_RULE = "AE1"
+"""SkillSpector's finding for a reference to a file it read in part. A unit SkillSpector gives up on is already unknown, so its AE1
+says nothing more."""
+
+OUR_PARSER = "our parser"
+
+
+class KnownHarmless(NamedTuple):
+    name: str
+    match: str
+    reason: str
+    clean_sample: str
+    planted_sample: str
+    handled_by: str
+
+
+def load_known_harmless(path=KNOWN_HARMLESS_FILE):
+    return [KnownHarmless(**entry) for entry in json.loads(path.read_text())]
+
+
+def neutralized(text, entries):
+    """The text with each match of an entry our parser applies turned into spaces of the same length, and how often each matched."""
+    counts = collections.Counter()
+    for entry in entries:
+        if entry.handled_by != OUR_PARSER:
+            continue
+        text, count = re.subn(entry.match, lambda match: " " * len(match.group()), text)
+        if count:
+            counts[entry.name] += count
+    return text, dict(counts)
+
+
+class Finding(NamedTuple):
+    rule: str
+    line: int
+    severity: str
+    evidence: str
+
+
+class UnitResult(NamedTuple):
+    gave_up: bool
+    findings: list
+
+
+def unit_results(report, names):
+    completeness = report["analysis_completeness"]
+    gave_up = {skip["path"] for skip in completeness["ledger_exceptions"] + completeness["scope_exclusions"]}
+    findings = collections.defaultdict(list)
+    for issue in report["issues"]:
+        if issue["id"] != UNIT_COVERAGE_RULE:
+            findings[issue["location"]["file"]].append(Finding(issue["id"], issue["location"]["start_line"], issue["severity"], issue["finding"]))
+    return {text: UnitResult(name in gave_up, findings[name]) for name, text in names.items()}
+
+
+def scan_texts(texts, scanner, chunk=CHUNK):
+    """Each distinct text scanned once, as its own file, so a quote in one unit cannot run into the next; in chunks under the cap."""
+    unique = list(dict.fromkeys(texts))
+    results = {}
+    for start in range(0, len(unique), chunk):
+        with tempfile.TemporaryDirectory() as folder:
+            names = {f"unit-{number}.txt": text for number, text in enumerate(unique[start:start + chunk], start)}
+            for name, text in names.items():
+                with (pathlib.Path(folder) / name).open("w", encoding="utf-8", newline="") as file:
+                    file.write(text)
+            scan = scanner(pathlib.Path(folder), second_opinion=False)
+            if scan.exit_code == 2:
+                raise RuntimeError("SkillSpector could not finish scanning the extracted units")
+            results |= unit_results(scan.report, names)
+    return results
+
+
+class Span(NamedTuple):
+    """What SkillSpector gave up on in one file: the name of our reader for its type, empty when there is none, the span's first
+    line, and its units; with no reader, the span's whole text is its one unit."""
+    reader: str
+    line: int
+    units: list
+
+
+class Outcome(NamedTuple):
+    rule: str
+    severity: str
+    line: int
+    evidence: str
+
+
+class UnitReading(NamedTuple):
+    unit: object
+    findings: list
+    unknown: bool
+    harmless: dict
+
+
+def shown(text):
+    """Escaped and cut short, so a newline or a lookalike character shows and no unit is reprinted whole."""
+    return ascii(text[:60])[1:-1] + ("..." if len(text) > 60 else "")
+
+
+def read_unit(unit, reader, first, second, entries):
+    """A unit the first scan read fully stands; one it gave up on is read again with the known-harmless matches set aside."""
+    if reader:
+        result = first[unit.text]
+        if not result.gave_up or result.findings:
+            return UnitReading(unit, result.findings, result.gave_up and not result.findings, {})
+    text, harmless = neutralized(unit.text, entries)
+    if not harmless:
+        return UnitReading(unit, [], True, {})
+    result = second[text]
+    return UnitReading(unit, result.findings, result.gave_up and not result.findings, harmless)
+
+
+def summary(span, readings):
+    unknown = [reading.unit for reading in readings if reading.unknown]
+    harmless = collections.Counter()
+    for reading in readings:
+        harmless.update(reading.harmless)
+    read_fully = sum(1 for reading in readings if not reading.unknown and not reading.findings and not reading.harmless)
+    parts = [f"read by our {span.reader} reader" if span.reader else "no reader for this file type"]
+    if read_fully:
+        parts.append(f"{read_fully} units read fully; no rule matched")
+    if harmless:
+        parts.append("known harmless: " + ", ".join(f"{name} {count}" for name, count in sorted(harmless.items())))
+    parts += [f"unknown: line {unit.line}, {shown(unit.text)}" for unit in unknown]
+    return "; ".join(parts)
+
+
+def outcomes(span, readings):
+    """The outcome needing the most attention: a finding, then unknown, then known harmless, with the whole reading listed."""
+    said = summary(span, readings)
+    found = [Outcome(finding.rule, finding.severity, reading.unit.line + finding.line - 1, f"{finding.evidence} ({said})") for reading in readings for finding in reading.findings]
+    if found:
+        return found
+    rule = UNKNOWN if any(reading.unknown for reading in readings) else KNOWN_HARMLESS
+    return [Outcome(rule, OUTCOME_SEVERITY[rule], span.line, said)]
+
+
+def read_spans(spans, scanner, entries):
+    """Every span's units go to SkillSpector together; units it gave up on that a known-harmless entry matches go again, together."""
+    first = scan_texts([unit.text for span in spans if span.reader for unit in span.units], scanner)
+    again = [neutralized(unit.text, entries) for span in spans for unit in span.units if not span.reader or first[unit.text].gave_up]
+    second = scan_texts([text for text, harmless in again if harmless], scanner)
+    return [outcomes(span, [read_unit(unit, span.reader, first, second, entries) for unit in span.units]) for span in spans]
