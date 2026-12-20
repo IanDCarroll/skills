@@ -39,6 +39,45 @@ Any repo can install Matt Pocock's skills at project scope the way this repo doe
 
    A committed `.claude/skills` would stop a worktree from falling back to the main checkout's project skills.
 
+## pstack
+
+pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It installs at the commit this repo's lock records for `cursor/plugins`, with three additions the `skills` CLI does not make. `scripts/install-skills.sh cursor/plugins COMMIT` does all of this in this repo; another repo runs the same steps.
+
+1. **Skills, two renamed.** The CLI overwrites a skill when a second source installs the same name, and pstack's `tdd` and `teach` share their names with Matt Pocock's. Matt Pocock's keep their names, since his other skills call `tdd`, and pstack's install as `pstack-tdd` and `pstack-teach`:
+
+   ```bash
+   DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill '*' --exclude tdd teach --agent claude-code universal --yes
+   DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill tdd --rename pstack-tdd --agent claude-code universal --yes
+   DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill teach --rename pstack-teach --agent claude-code universal --yes
+   ```
+
+   The lock records each renamed skill's original name, so a restore keeps the new names. The install script refuses a library that publishes a name another source already installs, unless the script declares a rename for it.
+
+2. **Agents and docs.** The CLI installs no agents. Copy pstack's `agents/*.md` into `.claude/agents/`, and its `README.md`, `docs/guide/` and `docs/harness/claude-code.md` into `.agents/pstack/`, all at the same commit:
+
+   ```bash
+   TOP="plugins-$COMMIT/pstack"
+   EXTRACTED=$(mktemp -d)
+   curl -fsSL "https://codeload.github.com/cursor/plugins/tar.gz/$COMMIT" \
+     | tar -xz -C "$EXTRACTED" --strip-components=2 "$TOP/agents" "$TOP/README.md" "$TOP/docs/guide" "$TOP/docs/harness/claude-code.md"
+   mkdir -p .claude/agents .agents
+   mv "$EXTRACTED"/agents/*.md .claude/agents/ && rmdir "$EXTRACTED/agents"
+   rm -rf .agents/pstack && mv "$EXTRACTED" .agents/pstack
+   printf '.agents/pstack/\n.claude/agents/comment-sicko.md\n.claude/agents/poteto-agent.md\n' >> .gitignore
+   ```
+
+   A restore from the lock does not copy them; run this step again after one.
+
+3. **The project rule.** Copy this repo's `.claude/rules/pstack.md` into the adopting repo's `.claude/rules/` and commit it. It tells the agent to read pstack's Claude Code harness guide before running a pstack skill, says that `<pstack>` is `.agents/pstack`, and maps `tdd` and `teach` to their new names.
+
+### The poteto-agent model
+
+`poteto-agent` sets a Cursor model name in its `model:` line, `claude-opus-5-5-xhigh-fast`, which is not a Claude Code model. Tested with Claude Code 2.1.309: starting the agent without a model still runs it, on a fallback model the session did not choose (Opus 5 in the test, with a session on Haiku), and the result opens with "This agent switched to Opus 5 because its earlier model could not be used." So pass `model` and `effort` on every call that starts it, as pstack's harness guide says.
+
+### The models rule
+
+`setup-pstack` writes `~/.claude/rules/pstack-models.md`, which sets the model and effort for each pstack role. Models depend on the machine, so it is personal configuration: each user runs `setup-pstack` once, and no repo commits it. When uninstalling pstack, remove it or keep it for another repo that still uses pstack.
+
 ## Restore
 
 A fresh clone, worktree or cloud session restores exactly what the lock records, naming the agents again so the CLI does not link to whatever it last selected:
