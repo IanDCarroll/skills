@@ -28,3 +28,25 @@ Reasoning goes in the pull request, not the commit.
 1. Make `skills/<bucket>/<name>/SKILL.md` with `name`, `description` and `metadata.status` in its front matter.
 2. List it in the bucket's `README.md`.
 3. Run `python3 scripts/check-skills.py`.
+
+## Working around an upstream tool
+
+Every new workaround for an upstream tool comes with a canary pair for each upstream problem it answers: two unit-level tests with the same given and a different act.
+
+- **Dependency behavior test:** calls the tool without the workaround and asserts what it does today, checking the general condition rather than one upstream fix. When it fails, its message says the problem is fixed at the source and names the adapter behavior test and the code path to remove.
+- **Adapter behavior test:** calls the tool through the workaround and asserts the behavior we need.
+
+The given is a fixture or a one-file reproduction: no network, no full install and no model tokens. Build the failure message with `fixed_at_the_source` from `tests/fixed_at_the_source.py`. Prove a new dependency behavior test once with a stand-in that behaves as if fixed, and see it fail with that message.
+
+Canaries for the skills CLI are in `tests/test_canaries_skills_cli.py` and run with the other tests. SkillSpector's scans take seconds each, so its canaries are in `tests/canary_skillspector.py` and run with the vet check:
+
+```bash
+scripts/install-scanner.sh
+python3 -m unittest discover -s tests -p 'canary_*.py'
+```
+
+When a dependency behavior test fails:
+
+1. Confirm with one full run: a real install or scan at the new lock.
+2. Change the dependency behavior test to assert what the adapter behavior test asserts, so it stays as a guard against the problem coming back.
+3. Remove the adapter behavior test and the code path its message names.
