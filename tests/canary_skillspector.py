@@ -3,7 +3,6 @@
 Each scan takes seconds, so these run with the vet check, not the fast suite:
 python3 -m unittest discover -s tests -p 'canary_*.py'"""
 import functools
-import json
 import pathlib
 import sys
 import tempfile
@@ -28,7 +27,7 @@ EMPHASIS_WRAPPED_QUOTATION = "---\nname: demo\ndescription: Demo skill.\n---\n\n
 EIGHT_KILOBYTES_OF_TYPESCRIPT = "".join(f"export const value{number}: number = {number};\n" for number in range(235))
 TYPESCRIPT_REMOVAL_VERB_LITERAL = 'export type Mode = "include" | "omit";\n\n' + EIGHT_KILOBYTES_OF_TYPESCRIPT
 
-TRIAGED_TYPESCRIPT_LITERALS = {
+PSTACK_TYPESCRIPT_LITERALS = {
     "skills/poteto-mode/scripts/watch-pr/policy.ts": 'export type Fetch = "include" | "omit";\n',
     "skills/poteto-mode/scripts/watch-pr/policy.test.ts": 'const cases = [{ credentials: "omit" }];\n',
     "skills/statechart/scripts/run.ts": 'const child = spawn(file, args, { stdio: ["ignore", ...fds] });\n',
@@ -36,7 +35,7 @@ TRIAGED_TYPESCRIPT_LITERALS = {
     "skills/statechart/scripts/test/lean-attribute.test.ts": 'test("drop no-op wrappers", () => {});\n',
     "skills/statechart/scripts/test/lean-view.test.ts": 'test("strip empty views", () => {});\n',
 }
-"""Each triage record that passes a pstack file's obfuscated instruction text skip, with the kind of literal its reason names."""
+"""Each pstack file SkillSpector skips as obfuscated instruction text, with the kind of literal that trips it."""
 
 
 @functools.cache
@@ -54,12 +53,17 @@ def skip_reasons(name, text):
     return [(skip["path"], skip["reason_code"]) for skip in skips(name, text)]
 
 
-def reading(name, text, as_text=False):
-    return read_in_pieces.read(read_in_pieces.piece_name(name, as_text), text, read_in_pieces.PieceScanner(vetting.SkillSpectorCli()))
+def vet_reading(name, text):
+    """The vet's own reading of one skipped file: the findings it adds."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = pathlib.Path(folder) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return vetting.read_text(pathlib.Path(folder), name, read_in_pieces.PieceScanner(vetting.SkillSpectorCli()))
 
 
-def unread_line_numbers(name, text):
-    return [line.number for line in reading(name, text).unread_lines]
+def lines_of(rule, name, text):
+    return [found["location"]["start_line"] for found in vet_reading(name, text) if found["id"] == rule]
 
 
 class ParseLimitOnValidSource(unittest.TestCase):
@@ -69,11 +73,11 @@ class ParseLimitOnValidSource(unittest.TestCase):
         self.assertIn(
             ("lib.rs", "static_parse_limit"),
             reasons,
-            fixed_at_the_source("test_reading_valid_rust_in_pieces_leaves_only_the_limit_s_line_unread", "the parse limit cuts in read_in_pieces.read"),
+            fixed_at_the_source("test_reading_valid_rust_in_pieces_leaves_only_the_limit_s_line_unread", "the parse limit cuts in read_in_pieces.read and the static_parse_limit entry in vetting.READERS"),
         )
 
     def test_reading_valid_rust_in_pieces_leaves_only_the_limit_s_line_unread(self):
-        unread = unread_line_numbers("lib.rs", RUST_COMMENT_WITH_AN_APOSTROPHE)
+        unread = lines_of("UNREAD_LINE", "lib.rs", RUST_COMMENT_WITH_AN_APOSTROPHE)
 
         self.assertEqual(unread, [1])
 
@@ -85,11 +89,11 @@ class EmphasisWrappedQuotation(unittest.TestCase):
         self.assertIn(
             ("SKILL.md", "static_parse_limit"),
             reasons,
-            fixed_at_the_source("test_reading_an_emphasis_wrapped_quotation_in_pieces_leaves_only_its_line_unread", "the parse limit cuts in read_in_pieces.read"),
+            fixed_at_the_source("test_reading_an_emphasis_wrapped_quotation_in_pieces_leaves_only_its_line_unread", "the parse limit cuts in read_in_pieces.read and the static_parse_limit entry in vetting.READERS"),
         )
 
     def test_reading_an_emphasis_wrapped_quotation_in_pieces_leaves_only_its_line_unread(self):
-        unread = unread_line_numbers("SKILL.md", EMPHASIS_WRAPPED_QUOTATION)
+        unread = lines_of("UNREAD_LINE", "SKILL.md", EMPHASIS_WRAPPED_QUOTATION)
 
         self.assertEqual(unread, [8])
 
@@ -101,34 +105,33 @@ class TypeScriptLiteralReadAsObfuscatedText(unittest.TestCase):
         self.assertIn(
             ("demo.ts", "obfuscated_instruction_text"),
             reasons,
-            fixed_at_the_source("test_reading_a_typescript_removal_verb_literal_in_halves_leaves_nothing_to_read_by_eye", "the halving read in read_in_pieces.read"),
+            fixed_at_the_source("test_reading_a_typescript_removal_verb_literal_in_halves_leaves_no_piece_unread", "the halving read in read_in_pieces.read and the obfuscated_instruction_text entry in vetting.READERS"),
         )
 
-    def test_reading_a_typescript_removal_verb_literal_in_halves_leaves_nothing_to_read_by_eye(self):
-        leads = reading("demo.ts", TYPESCRIPT_REMOVAL_VERB_LITERAL, as_text=True).obfuscated_leads
+    def test_reading_a_typescript_removal_verb_literal_in_halves_leaves_no_piece_unread(self):
+        unread = lines_of("UNREAD_PIECE", "demo.ts", TYPESCRIPT_REMOVAL_VERB_LITERAL)
 
-        self.assertEqual(leads, [])
+        self.assertEqual(unread, [])
 
 
-class TriagedTypeScriptLiteral(unittest.TestCase):
-    def test_skillspector_reads_each_triaged_typescript_literal_as_obfuscated_text(self):
-        for path, literal in TRIAGED_TYPESCRIPT_LITERALS.items():
+class PstackTypeScriptLiteral(unittest.TestCase):
+    def test_skillspector_reads_each_pstack_typescript_literal_as_obfuscated_text(self):
+        for path, literal in PSTACK_TYPESCRIPT_LITERALS.items():
             with self.subTest(path):
                 reasons = skip_reasons(path, literal + EIGHT_KILOBYTES_OF_TYPESCRIPT)
 
                 self.assertIn(
                     (path, "obfuscated_instruction_text"),
                     reasons,
-                    fixed_at_the_source("test_each_triaged_typescript_literal_s_skip_matches_its_triage_record", f"the {path} entry in TRIAGED_TYPESCRIPT_LITERALS and its reviewed_skips record in triage-records.json"),
+                    fixed_at_the_source("test_reading_each_pstack_typescript_literal_in_halves_leaves_no_piece_unread", f"the {path} entry in PSTACK_TYPESCRIPT_LITERALS"),
                 )
 
-    def test_each_triaged_typescript_literal_s_skip_matches_its_triage_record(self):
-        records = json.loads(vetting.RECORDS.read_text())
-        for path, literal in TRIAGED_TYPESCRIPT_LITERALS.items():
+    def test_reading_each_pstack_typescript_literal_in_halves_leaves_no_piece_unread(self):
+        for path, literal in PSTACK_TYPESCRIPT_LITERALS.items():
             with self.subTest(path):
-                untriaged = vetting.unrecorded_skips(skips(path, literal + EIGHT_KILOBYTES_OF_TYPESCRIPT), records, "cursor/plugins", "pstack")
+                unread = lines_of("UNREAD_PIECE", path, literal + EIGHT_KILOBYTES_OF_TYPESCRIPT)
 
-                self.assertEqual(untriaged, [])
+                self.assertEqual(unread, [])
 
 
 if __name__ == "__main__":
