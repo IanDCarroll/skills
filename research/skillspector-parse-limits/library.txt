@@ -1,0 +1,12 @@
+cursor_plugins/pstack exit 1
+real 89.98
+user 88.09
+sys 3.50
+{"folder": "cursor_plugins/pstack", "mode": "stock", "seconds": 88.2, "skips": 91, "skip_reasons": ["binary_content", "obfuscated_instruction_text", "static_parse_limit"], "issues": 194}
+{"folder": "cursor_plugins/pstack", "mode": "word", "seconds": 90.3, "skips": 60, "skip_reasons": ["binary_content", "obfuscated_instruction_text", "static_parse_limit"], "issues": 194}
+NVIDIA_SkillSpector/skills exit 0
+real 2.24
+user 2.15
+sys 0.12
+{"folder": "NVIDIA_SkillSpector/skills", "mode": "stock", "seconds": 1.4, "skips": 1, "skip_reasons": ["static_parse_limit"], "issues": 1}
+{"folder": "NVIDIA_SkillSpector/skills", "mode": "word", "seconds": 1.4, "skips": 0, "skip_reasons": [], "issues": 1}
