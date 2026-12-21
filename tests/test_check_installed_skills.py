@@ -55,7 +55,7 @@ def call(session, command):
 
 
 class Session:
-    """A project and stubs for npx and curl. Each stub reads what to do from files beside it, since the hook hands the
+    """A project, with a stub standing in for each of curl and npx. Each stub reads what to do from files beside it, since the hook hands the
     skills CLI only the short environment."""
 
     def __init__(self, folder):
