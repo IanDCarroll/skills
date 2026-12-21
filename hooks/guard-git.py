@@ -24,6 +24,12 @@ SKIPS_HOOKS_MESSAGE = "Blocked: hooks are never skipped. Run the failing check d
 FORCE_PUSH_MESSAGE = "Blocked: force-pushing needs the user to do it themselves. Ask them to run the push."
 TRUNK_BASED_OPT_IN_MESSAGE = "Blocked: trunk-based work is the user's to turn on. Ask them to run `git config claude.trunkBased true` themselves."
 MAIN_BRANCH_MESSAGE = "Blocked: {branch} takes no direct commits, merges, rebases or pushes in this clone. Work on a branch, or, if the repo is trunk-based, ask the user to opt in with `git config claude.trunkBased true`."
+UNKNOWN_BRANCH_MESSAGE = "Blocked: this command switches to a branch that can't be named before it runs, then changes it. Run the switch on its own first."
+NEW_BRANCH_OPTIONS = {"-b", "-B", "-c", "-C", "--orphan", "--create", "--force-create"}
+TRACK_OPTIONS = {"-t", "--track"}
+DETACH_OPTIONS = {"-d", "--detach"}
+UNKNOWN_BRANCH = "@{-}"
+DETACHED = "(detached HEAD)"
 
 
 @dataclasses.dataclass
@@ -33,6 +39,7 @@ class GitCommand:
     directory: str
     configuration: list
     environment: dict
+    switched_to: str | None = None
 
 
 def read_git(directory, *arguments):
@@ -85,8 +92,7 @@ def points_hooks_away(git, read=read_git):
 
 
 def settings_changed(git):
-    for setting in git.configuration:
-        key, _, value = setting.partition("=")
+    for key, value in git.configuration + list(environment_settings(git.environment)):
         yield key.lower(), value
     if git.subcommand == "config":
         yield from config_written(git.arguments)
@@ -103,6 +109,15 @@ def config_written(arguments):
         yield positional[0].lower(), None
     elif len(positional) >= 2:
         yield positional[0].lower(), positional[1]
+
+
+def environment_settings(environment):
+    count = environment.get("GIT_CONFIG_COUNT", "0")
+    for number in range(int(count) if count.isdigit() else 0):
+        yield environment.get(f"GIT_CONFIG_KEY_{number}", ""), environment.get(f"GIT_CONFIG_VALUE_{number}")
+    for parameter in shlex.split(environment.get("GIT_CONFIG_PARAMETERS", "")):
+        key, _, value = parameter.partition("=")
+        yield key, value
 
 
 def is_repository_hooks_folder(path, directory, read):
@@ -168,8 +183,11 @@ def changes_main(git, read=read_git):
         return None
     if read(git.directory, "config", "--type=bool", "claude.trunkBased") == "true":
         return None
+    if git.switched_to == UNKNOWN_BRANCH:
+        return UNKNOWN_BRANCH_MESSAGE
     main = default_branch(git.directory, read)
-    if pushes_every_branch(git) or main in branches_changed(git, read(git.directory, "branch", "--show-current")):
+    current_branch = git.switched_to or read(git.directory, "branch", "--show-current")
+    if pushes_every_branch(git) or main in branches_changed(git, current_branch):
         return MAIN_BRANCH_MESSAGE.format(branch=main)
     return None
 
@@ -193,6 +211,42 @@ RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_p
 
 
 def git_commands(command_line, directory):
+    """Each git command in order, each knowing the branch an earlier command in the line switched its directory to."""
+    switched = {}
+    for git in git_commands_as_written(command_line, directory):
+        git.switched_to = switched.get(git.directory)
+        target = branch_switched_to(git)
+        if target:
+            switched[git.directory] = target
+        yield git
+
+
+def branch_switched_to(git):
+    """The branch a checkout or switch leaves the directory on, UNKNOWN_BRANCH when only running it would tell, or None when it
+    switches no branch."""
+    if git.subcommand not in ("checkout", "switch") or "--" in git.arguments:
+        return None
+    for index, argument in enumerate(git.arguments):
+        name, equals, value = argument.partition("=")
+        if name in NEW_BRANCH_OPTIONS:
+            return value if equals else next(iter(git.arguments[index + 1:]), UNKNOWN_BRANCH)
+        if argument[:2] in NEW_BRANCH_OPTIONS and not argument.startswith("--") and len(argument) > 2:
+            return argument[2:]
+    if "-" in git.arguments:
+        return UNKNOWN_BRANCH
+    if any(argument in DETACH_OPTIONS for argument in git.arguments):
+        return DETACHED
+    positional = positional_arguments(git.arguments, "bBcC", NEW_BRANCH_OPTIONS)
+    if not positional or (git.subcommand == "checkout" and len(positional) > 1):
+        return None
+    if positional[0].startswith("@{-"):
+        return UNKNOWN_BRANCH
+    if any(argument.partition("=")[0] in TRACK_OPTIONS for argument in git.arguments):
+        return positional[0].split("/", 1)[-1]
+    return positional[0]
+
+
+def git_commands_as_written(command_line, directory):
     lexer = shlex.shlex(command_line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
     segment = []
@@ -219,7 +273,12 @@ def git_command_in(tokens, directory):
             if option == "-C":
                 directory = os.path.join(directory, value)
             if option == "-c":
-                configuration.append(value)
+                key, _, setting = value.partition("=")
+                configuration.append((key, setting))
+            if option == "--config-env":
+                configuration.append((value.partition("=")[0], None))
+        elif option.startswith("--config-env="):
+            configuration.append((option.removeprefix("--config-env=").partition("=")[0], None))
     if rest:
         yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration, environment=environment)
 

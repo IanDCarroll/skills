@@ -169,6 +169,31 @@ class GuardHooksPath(GuardTestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_pointing_hooks_at_an_environment_variable_for_one_run_is_blocked(self):
+        result = self.run_guard('HOOKS=/dev/null git --config-env=core.hooksPath=HOOKS commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_pointing_hooks_at_an_environment_variable_by_a_separate_value_is_blocked(self):
+        result = self.run_guard('HOOKS=/dev/null git --config-env core.hooksPath=HOOKS commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_pointing_hooks_away_by_numbered_config_variables_is_blocked(self):
+        result = self.run_guard('GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_pointing_hooks_away_by_the_config_parameters_variable_is_blocked(self):
+        result = self.run_guard("GIT_CONFIG_PARAMETERS=\"'core.hooksPath'='/dev/null'\" git commit -m \"Add a thing\"")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_an_unrelated_setting_by_numbered_config_variables_is_allowed(self):
+        result = self.run_guard('GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.name GIT_CONFIG_VALUE_0=Someone git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
+
 
 class GuardHooksEnvironment(GuardTestCase):
     def test_a_commit_with_husky_turned_off_is_blocked(self):
@@ -313,6 +338,33 @@ class GuardMain(unittest.TestCase):
 
     def test_a_push_without_a_refspec_from_another_branch_is_allowed(self):
         result = run_guard_in(make_repository(self), "git push origin")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_commit_after_switching_to_main_in_the_same_command_is_blocked(self):
+        result = run_guard_in(make_repository(self), 'git switch main && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_merge_after_checking_out_main_in_the_same_command_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git checkout main && git merge feature")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_creating_a_branch_from_main_in_the_same_command_is_allowed(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'git checkout -b another && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_commit_after_switching_to_the_previous_branch_in_the_same_command_is_blocked(self):
+        result = run_guard_in(make_repository(self), 'git switch - && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_checking_out_a_file_from_main_is_allowed(self):
+        result = run_guard_in(make_repository(self), 'git checkout main -- notes.md && git commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 0)
 
