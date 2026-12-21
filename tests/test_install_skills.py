@@ -24,6 +24,7 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
 SKILLSPECTOR = "NVIDIA/SkillSpector"
 PSTACK = "cursor/plugins"
+THIS_LIBRARY = "IanDCarroll/skills"
 STUB = """#!/usr/bin/env bash
 echo "{name} $*"
 """
@@ -154,6 +155,9 @@ class FakeShell:
         self.ran.append((command, cwd))
 
     def read(self, command, cwd):
+        """Answers the skills CLI's listing, and runs any other command, such as git's, for real."""
+        if command[:len(install_skills.skills())] != install_skills.skills():
+            return install_skills.Shell().read(command, cwd)
         self.ran.append((command, cwd))
         return listing(*self.listed)
 
@@ -168,8 +172,12 @@ def skills_arguments(shell):
 
 
 class Project:
-    def __init__(self, folder, lock=None):
+    """A git checkout; with a git folder, its .git is a file naming that folder, as in a worktree or submodule."""
+
+    def __init__(self, folder, lock=None, git_folder=None):
         self.root = pathlib.Path(folder)
+        separate = ["--separate-git-dir", str(git_folder)] if git_folder else []
+        subprocess.run(["git", "init", "-q", *separate, str(self.root)], check=True)
         if lock is not None:
             (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
 
@@ -195,6 +203,30 @@ def refusal(addition, lock=None, **shell):
         except Refused as refused:
             return str(refused), fake
     return "", fake
+
+
+MATT_POCOCK_COMMIT = "1111111111111111111111111111111111111111"
+SKILLSPECTOR_COMMIT = "2222222222222222222222222222222222222222"
+PSTACK_COMMIT = "3333333333333333333333333333333333333333"
+OLDER_COMMIT = "4444444444444444444444444444444444444444"
+
+
+def bundle(lock):
+    """A FakeShell serving this repo's plugin.json and skills-lock.json at COMMIT, and Matt Pocock's plugin.json at its locked commit."""
+    raw = "https://raw.githubusercontent.com"
+    return FakeShell(fetched={
+        f"{raw}/{THIS_LIBRARY}/{COMMIT}/.claude-plugin/plugin.json": '{"skills": ["./skills/engineering/git-workflow"]}',
+        f"{raw}/{THIS_LIBRARY}/{COMMIT}/skills-lock.json": json.dumps({"skills": lock}),
+        f"{raw}/{MATT_POCOCK}/{MATT_POCOCK_COMMIT}/.claude-plugin/plugin.json": PLUGIN,
+    })
+
+
+def locked_at(source, commit):
+    return {"commit": commit, "source": source, "sourceType": "github"}
+
+
+def added(shell):
+    return [arguments[1] for arguments in skills_arguments(shell) if arguments[0] == "add" and "--list" not in arguments]
 
 
 class Install(unittest.TestCase):
@@ -238,6 +270,12 @@ class Install(unittest.TestCase):
         _, shell = refusal(LibraryAtCommit(MATT_POCOCK, "v1.3.2"))
 
         self.assertEqual(shell.ran, [])
+
+    def test_this_repo_adds_each_skill_its_plugin_json_publishes_at_that_commit(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shell = Project(folder).install(bundle({}), LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertEqual(added(shell), [f"IanDCarroll/skills/skills/engineering/git-workflow#{COMMIT}"])
 
     def test_skillspector_lists_its_skills_folder_at_that_commit(self):
         shell = install(LibraryAtCommit(SKILLSPECTOR, COMMIT))
@@ -289,6 +327,140 @@ class Install(unittest.TestCase):
         shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'}", shell.said.getvalue())
+
+
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json", "/.claude/settings.local.json", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/.agents/pstack/"]
+
+
+def excluded_after(addition=None, excluded="", lock=None):
+    """The project's .git/info/exclude lines after an install."""
+    with tempfile.TemporaryDirectory() as folder:
+        project = Project(folder, lock)
+        (project.root / ".git" / "info" / "exclude").write_text(excluded)
+        project.install(FakeShell(), addition)
+        return (project.root / ".git" / "info" / "exclude").read_text().splitlines()
+
+
+class Exclude(unittest.TestCase):
+    def test_an_install_into_another_project_keeps_what_it_installs_out_of_git(self):
+        self.assertEqual(excluded_after(LibraryAtCommit(MATT_POCOCK, COMMIT)), EXCLUDED)
+
+    def test_an_install_appends_only_the_lines_the_exclude_lacks(self):
+        excluded = excluded_after(LibraryAtCommit(MATT_POCOCK, COMMIT), excluded="# the project's own\n/.claude/skills/\n")
+
+        self.assertEqual(excluded, ["# the project's own", "/.claude/skills/", *[line for line in EXCLUDED if line != "/.claude/skills/"]])
+
+    def test_a_restore_into_another_project_keeps_what_it_installs_out_of_git(self):
+        self.assertEqual(excluded_after(lock={"tdd": locked(MATT_POCOCK)}), EXCLUDED)
+
+    def test_an_install_where_git_is_a_file_keeps_what_it_installs_out_of_git_in_the_folder_it_names(self):
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as git_folder:
+            Project(folder, git_folder=pathlib.Path(git_folder) / "checkout").install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertEqual((pathlib.Path(git_folder) / "checkout" / "info" / "exclude").read_text().splitlines()[-len(EXCLUDED):], EXCLUDED)
+
+    def test_an_install_into_a_checkout_without_an_info_folder_makes_one_for_the_exclude(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Project(folder)
+            shutil.rmtree(project.root / ".git" / "info")
+
+            project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertEqual((project.root / ".git" / "info" / "exclude").read_text().splitlines(), EXCLUDED)
+
+    def test_an_install_into_this_repo_leaves_its_exclude_alone(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(install_skills, "THIS_REPO", pathlib.Path(folder)):
+            project = Project(folder)
+            (project.root / ".git" / "info" / "exclude").write_text("# this repo's own\n")
+
+            project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertEqual((project.root / ".git" / "info" / "exclude").read_text(), "# this repo's own\n")
+
+
+SESSION_START = {"matcher": "startup|resume", "hooks": [
+    {"type": "command", "command": f"python3 {ROOT / 'hooks' / 'check-installed-skills.py'}"},
+    {"type": "command", "command": f"bash {ROOT / 'hooks' / 'put-scanner-on-path.sh'}"},
+]}
+OWN_SESSION_START = {"matcher": "startup", "hooks": [{"type": "command", "command": "echo hello"}]}
+
+
+def local_settings_after(settings=None, installs=1):
+    """The project's .claude/settings.local.json after each install."""
+    with tempfile.TemporaryDirectory() as folder:
+        project = Project(folder)
+        path = project.root / ".claude" / "settings.local.json"
+        if settings is not None:
+            path.parent.mkdir()
+            path.write_text(json.dumps(settings))
+        for _ in range(installs):
+            project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+        return json.loads(path.read_text())
+
+
+class SessionStart(unittest.TestCase):
+    def test_an_install_into_another_project_declares_the_session_start_hooks_in_its_local_settings(self):
+        self.assertEqual(local_settings_after()["hooks"]["SessionStart"], [SESSION_START])
+
+    def test_an_install_keeps_the_local_settings_already_there(self):
+        settings = local_settings_after({"permissions": {"allow": ["Bash(ls)"]}})
+
+        self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
+
+    def test_an_install_adds_its_hooks_after_the_session_start_hooks_already_there(self):
+        settings = local_settings_after({"hooks": {"SessionStart": [OWN_SESSION_START]}})
+
+        self.assertEqual(settings["hooks"]["SessionStart"], [OWN_SESSION_START, SESSION_START])
+
+    def test_a_second_install_declares_the_hooks_once(self):
+        self.assertEqual(local_settings_after(installs=2)["hooks"]["SessionStart"], [SESSION_START])
+
+    def test_an_install_into_this_repo_writes_no_local_settings(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(install_skills, "THIS_REPO", pathlib.Path(folder)):
+            Project(folder).install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertFalse((pathlib.Path(folder) / ".claude" / "settings.local.json").exists())
+
+
+class Bundle(unittest.TestCase):
+    def test_this_repo_adds_each_other_library_its_lock_records_at_that_library_s_locked_commit(self):
+        lock = {"tdd": locked_at(MATT_POCOCK, MATT_POCOCK_COMMIT), "skill-inspector": locked_at(SKILLSPECTOR, SKILLSPECTOR_COMMIT)}
+        with tempfile.TemporaryDirectory() as folder:
+            shell = Project(folder).install(bundle(lock), LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertEqual(added(shell), [
+            f"NVIDIA/SkillSpector/skills#{SKILLSPECTOR_COMMIT}",
+            f"mattpocock/skills/skills/engineering/tdd#{MATT_POCOCK_COMMIT}",
+            f"mattpocock/skills/skills/productivity/grill-me#{MATT_POCOCK_COMMIT}",
+            f"IanDCarroll/skills/skills/engineering/git-workflow#{COMMIT}",
+        ])
+
+    def test_this_repo_copies_pstack_s_glue_at_the_commit_its_lock_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shell = Project(folder).install(bundle({"why": locked_at(PSTACK, PSTACK_COMMIT)}), LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertIn((["bash", str(PSTACK_GLUE_SCRIPT), PSTACK_COMMIT], pathlib.Path(folder)), shell.ran)
+
+    def test_this_repo_skips_its_own_lock_entries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shell = Project(folder).install(bundle({"git-workflow": locked_at(THIS_LIBRARY, OLDER_COMMIT)}), LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertEqual(added(shell), [f"IanDCarroll/skills/skills/engineering/git-workflow#{COMMIT}"])
+
+    def test_a_refused_bundle_adds_nothing(self):
+        shell = bundle({"tdd": locked_at(MATT_POCOCK, MATT_POCOCK_COMMIT)})
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(Refused):
+            Project(folder, {"git-workflow": locked(SKILLSPECTOR)}).install(shell, LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertEqual(added(shell), [])
+
+    def test_a_name_two_bundled_libraries_publish_is_refused(self):
+        shell = bundle({"tdd": locked_at(MATT_POCOCK, MATT_POCOCK_COMMIT), "grill-me": locked_at(SKILLSPECTOR, SKILLSPECTOR_COMMIT)})
+        shell.listed = ("grill-me",)
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(Refused) as refused:
+            Project(folder).install(shell, LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertIn("grill-me", str(refused.exception))
 
 
 class Restore(unittest.TestCase):

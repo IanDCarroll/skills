@@ -13,7 +13,7 @@ A live performance recorded on several cameras, with the sound on a separate aud
 
 Hero camera, back-of-house camera, house left and right, and recorder are defined in the media glossary. Read the first of these that exists:
 
-1. [`../GLOSSARY.md`](../GLOSSARY.md), from this skill's folder with symlinks resolved: this repo's checkout, or a link `scripts/link-skills.sh` made into it.
+1. [`../GLOSSARY.md`](../GLOSSARY.md), from this skill's folder with symlinks resolved, in this repo's checkout.
 2. Installed from a lock: take this skill's `source` and `commit` from the project's `skills-lock.json` and open `https://raw.githubusercontent.com/<source>/<commit>/skills/media/GLOSSARY.md`. Use that commit, never a branch, so the glossary matches the installed skill.
 
 ## Before you start

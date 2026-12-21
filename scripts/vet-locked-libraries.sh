@@ -9,9 +9,13 @@ set -uo pipefail
 # The libraries are vetted in parallel, each into its own log, and the logs are
 # printed in lock order once each has finished.
 # It runs every library before exiting 1 when any of them was not vetted.
+# This repo's own skills, named by .claude-plugin/plugin.json's repository, are
+# left out: CI's own-library-vet job vets them, as skill-vetting's Your own library
+# section says.
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 skill="$root/skills/engineering/skill-vetting"
+own="$(jq -r '.repository | sub("^https://github.com/"; "")' "$root/.claude-plugin/plugin.json")"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 
@@ -26,6 +30,10 @@ vet_library() {
 
 pids=()
 while read -r source commit; do
+  if [ "$source" = "$own" ]; then
+    echo "== $source $commit is this repo's own skills, vetted by CI's own-library-vet job"
+    continue
+  fi
   vet_library "$source" "$commit" > "$logs/${#pids[@]}.log" 2>&1 &
   pids+=("$!")
 done < <(jq -r '.skills[] | "\(.source) \(.commit)"' "$root/skills-lock.json" | sort -u)

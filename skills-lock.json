@@ -72,6 +72,14 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
+    "coding-standards": {
+      "commit": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "computedHash": "943cdc4f8016d036b76be0261c9ab76a6cf8a571533208da1a3afcc59eac48e8",
+      "ref": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "skillPath": "skills/engineering/coding-standards/SKILL.md",
+      "source": "IanDCarroll/skills",
+      "sourceType": "github"
+    },
     "correct": {
       "commit": "c6a1d764ee9eb0308ee099e17c04e566c76128b9",
       "computedHash": "63f55b279f1298d3cabe91999063920cdc2a2f16a671cb8fbd87ddecc7fde216",
@@ -118,6 +126,14 @@
       "ref": "c6a1d764ee9eb0308ee099e17c04e566c76128b9",
       "skillPath": "pstack/skills/figure-it-out/SKILL.md",
       "source": "cursor/plugins",
+      "sourceType": "github"
+    },
+    "git-workflow": {
+      "commit": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "computedHash": "015fffcce54a1010932680428c5906eefd810788dd88d4da8307f22daecc4838",
+      "ref": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "skillPath": "skills/engineering/git-workflow/SKILL.md",
+      "source": "IanDCarroll/skills",
       "sourceType": "github"
     },
     "grill-me": {
@@ -174,6 +190,14 @@
       "ref": "d1478fcb140db0b93c0c8df17bcfd311844749d0",
       "skillPath": "skills/engineering/implement-spec/SKILL.md",
       "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "implement-spec-serial": {
+      "commit": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "computedHash": "880a0f46e4b1d0fc3191e968a3e599067f63585828a1d2b4d80135dce4ceb260",
+      "ref": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "skillPath": "skills/engineering/implement-spec-serial/SKILL.md",
+      "source": "IanDCarroll/skills",
       "sourceType": "github"
     },
     "improve-codebase-architecture": {
@@ -238,6 +262,14 @@
       "ref": "c6a1d764ee9eb0308ee099e17c04e566c76128b9",
       "skillPath": "pstack/skills/make-bot-ui/SKILL.md",
       "source": "cursor/plugins",
+      "sourceType": "github"
+    },
+    "multicam-resolve": {
+      "commit": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "computedHash": "1f2dc486b6c4d62abdebf70568b734d1f65e2fa2b8f821c039afa08eb467d648",
+      "ref": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "skillPath": "skills/media/multicam-resolve/SKILL.md",
+      "source": "IanDCarroll/skills",
       "sourceType": "github"
     },
     "no-comments": {
@@ -576,6 +608,14 @@
       "ref": "507556b02a3025923859f9e6bc3b539d46ef8c4e",
       "skillPath": "skills/skill-inspector/SKILL.md",
       "source": "NVIDIA/SkillSpector",
+      "sourceType": "github"
+    },
+    "skill-vetting": {
+      "commit": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "computedHash": "357ae2f029a8e065298eda908e494da69477219272f7fb8443e7aa26da11f4c9",
+      "ref": "490600f8499809255fdf4a823f883fb94ed020b3",
+      "skillPath": "skills/engineering/skill-vetting/SKILL.md",
+      "source": "IanDCarroll/skills",
       "sourceType": "github"
     },
     "statechart": {

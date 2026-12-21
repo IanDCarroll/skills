@@ -1,19 +1,23 @@
-"""Installs third-party skills at project scope for Claude Code and the universal .agents folder only, through the skills
+"""Installs locked skills libraries at project scope for Claude Code and the universal .agents folder only, through the skills
 CLI pinned in this repo's package-lock.json, into the project given with --project (this repo by default).
 
 With a library and a commit, adds that library's ready skills at that commit and records them in the project's
-skills-lock.json: for mattpocock/skills, each skill folder its .claude-plugin/plugin.json publishes at that commit. Any skill the
-lock records for that library that it no longer publishes is then removed. Without
+skills-lock.json: for mattpocock/skills and this repo, each skill folder its .claude-plugin/plugin.json publishes at that
+commit. For this repo, every other library its skills-lock.json records at that commit is added first, each at its locked
+commit. Any skill the lock records for that library that it no longer publishes is then removed. Without
 them, restores exactly what the project's skills-lock.json records, and any of pstack's agents and docs the project lacks.
 A skill another source already installs under the same name is refused unless the library declares a rename for it.
+Every library is checked before any is added, so a refusal adds nothing.
 pstack's agents and docs are copied by copy-pstack-glue.sh at the commit the skills come from. Every child runs with
-list arguments and the short environment. When done, it prints the command that checks the installed skills'
+list arguments and the short environment. In a project other than this repo, it keeps what it writes out of git through the
+checkout's info/exclude and declares this repo's SessionStart hooks in the project's .claude/settings.local.json. When done, it prints the command that checks the installed skills'
 references to another library's skills."""
 import argparse
 import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 import urllib.error
@@ -21,6 +25,7 @@ import urllib.request
 from typing import NamedTuple
 
 THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
+THIS_LIBRARY = "IanDCarroll/skills"
 sys.path.insert(0, str(THIS_REPO / "skills" / "engineering" / "skill-vetting"))
 import plugin_list  # noqa: E402
 from short_environment import short_environment  # noqa: E402
@@ -28,6 +33,14 @@ from short_environment import short_environment  # noqa: E402
 PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
 REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
 AGENTS = ["--agent", "claude-code", "universal"]
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json", "/.claude/settings.local.json"]
+"""What an install writes into a project, besides pstack's glue, kept out of git in any project but this repo, whose lock
+is its release."""
+SESSION_START = {"matcher": "startup|resume", "hooks": [
+    {"type": "command", "command": f"python3 {shlex.quote(str(THIS_REPO / 'hooks' / 'check-installed-skills.py'))}"},
+    {"type": "command", "command": f"bash {shlex.quote(str(THIS_REPO / 'hooks' / 'put-scanner-on-path.sh'))}"},
+]}
+"""The SessionStart hooks an install declares in another project's local settings, naming this clone's path."""
 LISTED_NAME = re.compile(r"^│    (\S+)$", re.MULTILINE)
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -72,15 +85,17 @@ class Library(NamedTuple):
     listing: PluginList | ReadyFolder
     renames: dict
     pstack_glue: bool
+    bundle: bool = False
 
 
 LIBRARIES = {
     "mattpocock/skills": Library(PluginList(), {}, pstack_glue=False),
+    THIS_LIBRARY: Library(PluginList(), {}, pstack_glue=False, bundle=True),
     "NVIDIA/SkillSpector": Library(ReadyFolder("skills"), {}, pstack_glue=False),
     "cursor/plugins": Library(ReadyFolder("pstack"), {"tdd": "pstack-tdd", "teach": "pstack-teach"}, pstack_glue=True),
 }
-"""Each library this script installs: how its ready skills are listed, the renames it declares and whether pstack's agents
-and docs come with it."""
+"""Each library this script installs: how its ready skills are listed, the renames it declares, whether pstack's agents
+and docs come with it and whether every other library its own skills-lock.json records at the commit comes with it."""
 
 
 def library(name):
@@ -141,26 +156,47 @@ def locked_skills(project):
     return json.loads(lock.read_text())["skills"] if lock.exists() else {}
 
 
+def raw_url(source, commit, path):
+    return f"https://raw.githubusercontent.com/{source}/{commit}/{path}"
+
+
 def plugin_url(source, commit):
-    return f"https://raw.githubusercontent.com/{source}/{commit}/{plugin_list.PATH}"
+    return raw_url(source, commit, plugin_list.PATH)
 
 
-def add(source, commit, project, shell):
+def bundled(source, commit, shell):
+    """Each other library the library's skills-lock.json records at the commit, at the commit it locks."""
+    lock = json.loads(shell.fetch(raw_url(source, commit, "skills-lock.json")))["skills"]
+    return sorted({LibraryAtCommit(entry["source"], entry["commit"]) for entry in lock.values() if entry["source"] != source})
+
+
+def checked(source, commit, project, shell, installed):
+    """The commands that add the library at the commit, refused if a name it would install clashes with one installed,
+    and the names it installs."""
     checked_commit(commit)
     adding = library(source)
     folders = adding.listing.folders(source, commit, shell)
     shell.run(["npm", "ci", "--ignore-scripts", "--no-fund"], THIS_REPO)
     published = adding.listing.names(source, folders, commit, project, shell)
-    installed = locked_skills(project)
     found = clashes(source, published, adding.renames, installed)
     if found:
         raise Refused("\n".join(found))
-    for arguments in add_arguments(source, folders, commit, adding.renames):
-        shell.run(skills(*arguments), project)
-    for name in unpublished(source, published, adding.renames, installed):
-        shell.run(skills("remove", name, "--yes"), project)
+    commands = [skills(*arguments) for arguments in add_arguments(source, folders, commit, adding.renames)]
+    commands += [skills("remove", name, "--yes") for name in unpublished(source, published, adding.renames, installed)]
     if adding.pstack_glue:
-        shell.run(["bash", str(PSTACK_GLUE), commit], project)
+        commands.append(["bash", str(PSTACK_GLUE), commit])
+    return commands, installed_names(published, adding.renames)
+
+
+def checked_additions(additions, project, shell):
+    """The commands that add each library, checked in turn against the project's lock and the names the ones before claim."""
+    installed = locked_skills(project)
+    commands = []
+    for addition in additions:
+        adding, names = checked(addition.library, addition.commit, project, shell, installed)
+        commands += adding
+        installed.update({name: {"source": addition.library} for name in names})
+    return commands
 
 
 def restore(project, shell):
@@ -170,12 +206,45 @@ def restore(project, shell):
         shell.run(["bash", str(PSTACK_GLUE), "--missing", commit], project)
 
 
+def excluded(project, shell):
+    """EXCLUDED, then each path pstack's glue script says it writes, anchored at the project's root."""
+    return EXCLUDED + [f"/{path}" for path in shell.read(["bash", str(PSTACK_GLUE), "--paths"], project).split()]
+
+
+def exclude(project, shell):
+    """Appends each excluded line the checkout's info/exclude lacks, which git reads and never commits. Git names the
+    file, since .git is a file in a worktree or submodule."""
+    path = project / shell.read(["git", "rev-parse", "--git-path", "info/exclude"], project).strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = path.read_text().splitlines() if path.exists() else []
+    path.write_text("".join(f"{line}\n" for line in lines + [line for line in excluded(project, shell) if line not in lines]))
+
+
+def declare_session_start(project):
+    """Adds SESSION_START to the project's .claude/settings.local.json, which stays on this machine, unless it is there,
+    keeping everything else in the file."""
+    path = project / ".claude" / "settings.local.json"
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    session_start = settings.setdefault("hooks", {}).setdefault("SessionStart", [])
+    if SESSION_START not in session_start:
+        session_start.append(SESSION_START)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(settings, indent=2) + "\n")
+
+
 def install(addition, project, shell):
     """Adds the library at its commit, or restores the lock when there is no addition."""
     if addition:
-        add(addition.library, addition.commit, project, shell)
+        additions = [addition]
+        if library(addition.library).bundle:
+            additions = [*bundled(addition.library, checked_commit(addition.commit), shell), addition]
+        for command in checked_additions(additions, project, shell):
+            shell.run(command, project)
     else:
         restore(project, shell)
+    if project != THIS_REPO:
+        exclude(project, shell)
+        declare_session_start(project)
     shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
 
 
