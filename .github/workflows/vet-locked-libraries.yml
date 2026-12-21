@@ -31,8 +31,6 @@ permissions:
 jobs:
   vet:
     runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,4 +46,6 @@ jobs:
         run: python3 -m unittest discover -s tests -p 'canary_*.py' -v
       - name: Vet each locked library and report newer releases
         continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: scripts/vet-locked-libraries.sh
