@@ -3,7 +3,8 @@
 A reference is a relative link to a skill's SKILL.md, /name, or "the **name** skill", and it lands on the
 skill installed under that name, whose library is its skills-lock.json source. A reviewed reference is
 recorded with its file, line and a SHA-256 of that line, never the text, so a new or changed reference
-holds until it is reviewed.
+holds until it is reviewed. A reference to a skill of the library a skill declares in its
+metadata.builds-on is intended, and needs no verdict.
 
 cross-library-references.py                  check the install in .agents/skills
 cross-library-references.py record FILE LINE --verdict {intended,accepted} --reason TEXT"""
@@ -15,6 +16,9 @@ import posixpath
 import re
 import sys
 from dataclasses import dataclass
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from skill_front_matter import builds_on, front_matter
 
 LINK = re.compile(r"\]\(([^)#\s]+)\)")
 NAMED = {
@@ -32,6 +36,7 @@ class Reference:
     source: str
     target_source: str
     sha256: str
+    on_base: bool
 
 
 def digest(line):
@@ -50,11 +55,18 @@ def named_skills(file, line):
         yield from ((form, name) for name in pattern.findall(line))
 
 
+def is_on_base(installed, skill, target_source, target):
+    """Whether the target is one of the skills the skill names in its metadata.builds-on, from the library it names there."""
+    source, skills = builds_on(front_matter(installed.get(f"{skill}/SKILL.md", "")) or {})
+    return target_source == source and target in skills
+
+
 def references(installed, lock):
     """Each reference to an installed skill, in the reference forms only: a relative link to its SKILL.md, /name, or "the **name** skill"."""
     return [
-        Reference(file, number, form, target, lock[file.split("/")[0]]["source"], lock[target]["source"], digest(line))
+        Reference(file, number, form, target, lock[skill]["source"], lock[target]["source"], digest(line), is_on_base(installed, skill, lock[target]["source"], target))
         for file, text in installed.items()
+        for skill in [file.split("/")[0]]
         for number, line in enumerate(text.splitlines(), 1)
         for form, target in named_skills(file, line)
         if target in lock
@@ -68,7 +80,7 @@ def key(reference):
 def held(references, records):
     """Each reference that reaches another library's skill with no recorded verdict for its line as it is now."""
     reviewed = {key(record) for record in records}
-    return [reference for reference in references if reference.source != reference.target_source and key(vars(reference)) not in reviewed]
+    return [reference for reference in references if reference.source != reference.target_source and not reference.on_base and key(vars(reference)) not in reviewed]
 
 
 def record(references, file, line, verdict, reason):

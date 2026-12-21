@@ -101,6 +101,16 @@ class ReviewedRecords(unittest.TestCase):
 
         self.assertEqual(held(installed, [reviewed()]), [("helper/SKILL.md", 2, "tdd")])
 
+    def test_a_reference_to_a_skill_of_the_declared_builds_on_base_is_not_held(self):
+        installed = {"helper/SKILL.md": '---\nname: helper\nmetadata:\n  builds-on: "example/one: tdd"\n---\nRun /tdd.\n'}
+
+        self.assertEqual(held(installed, []), [])
+
+    def test_a_reference_to_the_base_library_s_skill_the_builds_on_does_not_name_is_held(self):
+        installed = {"helper/SKILL.md": '---\nname: helper\nmetadata:\n  builds-on: "example/one: guide"\n---\nRun /tdd.\n'}
+
+        self.assertEqual(held(installed, []), [("helper/SKILL.md", 6, "tdd")])
+
     def test_a_reference_keeps_the_sha256_of_its_line_without_the_line_break(self):
         self.assertEqual(cross_library_references.references(HELPER, LOCK)[0].sha256, RUN_TDD_SHA256)
 
