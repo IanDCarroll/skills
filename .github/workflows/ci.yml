@@ -36,6 +36,23 @@ jobs:
         run: |
           "$(go env GOPATH)/bin/actionlint"
 
+  own-library-vet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv from its hashed wheels
+        run: python -m pip install --require-hashes --only-binary ':all:' -r ci/requirements.txt
+      - name: Install the locked scanner
+        run: scripts/install-scanner.sh
+      - name: Vet this library's own files
+        run: |
+          export="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$export"
+          skills/engineering/skill-vetting/.venv/bin/python skills/engineering/skill-vetting/vetting.py IanDCarroll/skills "$(git rev-parse HEAD)" --export "$export"
+
   skills-lock:
     runs-on: ubuntu-latest
     env:
