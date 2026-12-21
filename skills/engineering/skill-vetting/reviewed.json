@@ -2235,6 +2235,16 @@
       "sha256": "8bbbfa17683404f47378fdfb1c4ee40fe6a5cae2ab51d0ec0eb1cf98f8caabd1",
       "verdict": "false_positive",
       "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_vet_locked_libraries.py",
+      "lines": "32",
+      "sha256": "8537577970492dcc9e7496e4997f9efc7519b2c87bff5cd4701d312e36c7310d",
+      "verdict": "accepted",
+      "reason": "A test runs our own script in a temporary folder with list arguments, with stub tools in place of the ones the script starts."
     }
   ],
   "constructs": [
