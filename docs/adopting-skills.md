@@ -4,7 +4,7 @@ Any repo can install this repo's skills, with Matt Pocock's skills, pstack and S
 
 ## Install
 
-1. From a clone of this repo, run its install script once, at the commit this repo's `skills-lock.json` records for `IanDCarroll/skills`, naming the adopting repo with `--project`:
+1. From a clone of this repo, run its install script once, at the release commit (the one this repo's `skills-lock.json` records for `IanDCarroll/skills`, as this repo's `CLAUDE.md` says under "Where skills are installed"), naming the adopting repo with `--project`:
 
    ```bash
    python3 /path/to/this/repo/scripts/install_skills.py IanDCarroll/skills COMMIT --project /path/to/the/adopting/repo
@@ -92,8 +92,8 @@ bin="$(/path/to/this/repo/scripts/scanner-path.sh)" && export PATH="$bin:$PATH"
 
 ## Vetting
 
-Both `skill-vetting` stages must pass on a commit before any repo installs it. When the commit is the one this repo already locked, its `VETTED` record in `skills/engineering/skill-vetting/reviewed.json` (under `libraries`, by repo and commit) covers it: reuse it rather than vetting again. This repo's own skills have no such record: they are vetted as `skill-vetting`'s Your own library section says before this repo locks them, so their locked commit is a vetted one. A different commit is vetted here first, then locked here, then adopted.
+Both `skill-vetting` stages must pass on a commit before any repo installs it. For each library the release commit's lock records, its `VETTED` record in `skills/engineering/skill-vetting/reviewed.json` (under `libraries`, by repo and commit), read at the release commit, covers it: reuse it rather than vetting again. This repo's own skills have no such record: they are vetted as `skill-vetting`'s Your own library section says before this repo locks them, so the release commit is a vetted one.
 
 ## Upgrading
 
-Upgrade by running the install again at the new vetted commit. The change shows as a diff of `skills-lock.json`: the `commit` and each skill's `computedHash`.
+Upgrade by running the install again at the new release commit. The change shows as a diff of `skills-lock.json`: the `commit` and each skill's `computedHash`.
