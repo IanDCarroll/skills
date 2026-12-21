@@ -15,6 +15,9 @@ import subprocess
 import sys
 
 THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(THIS_REPO / "scripts"))
+from short_environment import short_environment  # noqa: E402
+
 SKILLS_COMMAND = f"DO_NOT_TRACK=1 npx --no-install --prefix {THIS_REPO} skills"
 
 
@@ -22,7 +25,7 @@ def skills(project, *arguments):
     return subprocess.run(
         ["npx", "--no-install", "--prefix", str(THIS_REPO), "skills", *arguments],
         cwd=project,
-        env={**os.environ, "DO_NOT_TRACK": "1"},
+        env=short_environment(os.environ),
         capture_output=True,
         text=True,
     )

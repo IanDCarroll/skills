@@ -317,7 +317,7 @@ class ChildEnvironment(unittest.TestCase):
         with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "planted-token"}):
             seen = install_skills.Shell().read(["env"], ROOT)
 
-        self.assertNotIn("planted-token", seen)
+        self.assertFalse("planted-token" in seen)
 
 
 class PstackGlueRepo:

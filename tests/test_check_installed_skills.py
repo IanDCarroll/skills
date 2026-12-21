@@ -8,15 +8,23 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "hooks" / "check-installed-skills.py"
 NPX = """#!/usr/bin/env bash
-echo "npx $* in $PWD DO_NOT_TRACK=${DO_NOT_TRACK:-}" >> "$STUB_LOG"
+here="$(dirname "$0")"
+echo "called with: $* in $PWD DO_NOT_TRACK=${DO_NOT_TRACK:-}" >> "$here/npx.log"
+env > "$here/npx.env"
 case " $* " in
-  *" list "*) [ -n "${STUB_LIST_EXIT:-}" ] && { echo "skills not found" >&2; exit "$STUB_LIST_EXIT"; }; cat "$STUB_LIST" ;;
-  *" install "*) echo "${STUB_INSTALL_ERROR:-}" >&2; [ -f "$STUB_LIST_AFTER_INSTALL" ] && cp "$STUB_LIST_AFTER_INSTALL" "$STUB_LIST"; exit "${STUB_INSTALL_EXIT:-0}" ;;
+  *" list "*) [ -f "$here/list-exit" ] && { echo "skills not found" >&2; exit "$(cat "$here/list-exit")"; }; cat "$here/list.json" ;;
+  *" install "*)
+    [ -f "$here/install-error" ] && cat "$here/install-error" >&2
+    [ -f "$here/list-after-install.json" ] && cp "$here/list-after-install.json" "$here/list.json"
+    [ -f "$here/install-exit" ] && exit "$(cat "$here/install-exit")"
+    exit 0
+    ;;
 esac
 """
 CURL = """#!/usr/bin/env bash
-echo "curl $*" >> "$STUB_CURL_LOG"
-[ -n "${STUB_CURL_ERROR:-}" ] && { echo "$STUB_CURL_ERROR" >&2; exit 22; }
+here="$(dirname "$0")"
+echo "curl $*" >> "$here/curl.log"
+[ -f "$here/curl-error" ] && { cat "$here/curl-error" >&2; exit 22; }
 output= url=
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -47,6 +55,9 @@ def call(session, command):
 
 
 class Session:
+    """A project and stubs for npx and curl. Each stub reads what to do from files beside it, since the hook hands the
+    skills CLI only the short environment."""
+
     def __init__(self, folder):
         self.folder = pathlib.Path(folder).resolve()
         self.project = self.folder / "project"
@@ -58,38 +69,31 @@ class Session:
             stub = self.stubs / name
             stub.write_text(body)
             stub.chmod(0o755)
-        self.log = self.folder / "npx.log"
-        self.log.touch()
-        self.curl_log = self.folder / "curl.log"
-        self.curl_log.touch()
+        for log in ("npx.log", "curl.log"):
+            (self.stubs / log).touch()
         self.listed([])
         self.environment = {}
 
+    def stub_file(self, name, text):
+        (self.stubs / name).write_text(text)
+
     def listed(self, rows):
-        (self.folder / "list.json").write_text(json.dumps(rows))
+        self.stub_file("list.json", json.dumps(rows))
 
     def listed_after_install(self, rows):
-        (self.folder / "list-after-install.json").write_text(json.dumps(rows))
+        self.stub_file("list-after-install.json", json.dumps(rows))
 
     def start(self):
         payload = {"hook_event_name": "SessionStart", "source": "startup", "cwd": str(self.project)}
         result = subprocess.run(
             ["python3", str(SCRIPT)],
             input=json.dumps(payload),
-            env={
-                **os.environ,
-                "PATH": f"{self.stubs}:{os.environ['PATH']}",
-                "STUB_LOG": str(self.log),
-                "STUB_CURL_LOG": str(self.curl_log),
-                "STUB_LIST": str(self.folder / "list.json"),
-                "STUB_LIST_AFTER_INSTALL": str(self.folder / "list-after-install.json"),
-                **self.environment,
-            },
+            env={**os.environ, "PATH": f"{self.stubs}:{os.environ['PATH']}", **self.environment},
             capture_output=True,
             text=True,
         )
-        self.npx_calls = self.log.read_text()
-        self.curl_calls = self.curl_log.read_text()
+        self.npx_calls = (self.stubs / "npx.log").read_text()
+        self.curl_calls = (self.stubs / "curl.log").read_text()
         return result
 
 
@@ -112,6 +116,13 @@ class CheckInstalledSkills(unittest.TestCase):
         self.session.start()
 
         self.assertIn("DO_NOT_TRACK=1", call(self.session, "skills install"))
+
+    def test_the_skills_cli_never_sees_a_token_in_the_session_s_environment(self):
+        self.session.environment["GITHUB_TOKEN"] = "planted-token"
+
+        self.session.start()
+
+        self.assertFalse("planted-token" in (self.session.stubs / "npx.env").read_text())
 
     def test_a_matching_install_says_nothing(self):
         self.session.listed([row("tdd", "tracked")])
@@ -164,7 +175,7 @@ class CheckInstalledSkills(unittest.TestCase):
 
     def test_a_skill_still_missing_after_the_restore_is_named_in_a_drift_warning(self):
         self.session.listed([row("tdd", "missing")])
-        self.session.environment["STUB_INSTALL_EXIT"] = "1"
+        self.session.stub_file("install-exit", "1")
 
         result = self.session.start()
 
@@ -180,8 +191,8 @@ class CheckInstalledSkills(unittest.TestCase):
 
     def test_a_failed_restore_says_what_the_skills_cli_reported(self):
         self.session.listed([row("tdd", "missing")])
-        self.session.environment["STUB_INSTALL_EXIT"] = "1"
-        self.session.environment["STUB_INSTALL_ERROR"] = "hash mismatch for tdd"
+        self.session.stub_file("install-exit", "1")
+        self.session.stub_file("install-error", "hash mismatch for tdd")
 
         result = self.session.start()
 
@@ -189,7 +200,7 @@ class CheckInstalledSkills(unittest.TestCase):
 
     def test_a_failed_restore_lets_the_session_start(self):
         self.session.listed([row("tdd", "missing")])
-        self.session.environment["STUB_INSTALL_EXIT"] = "1"
+        self.session.stub_file("install-exit", "1")
 
         result = self.session.start()
 
@@ -216,7 +227,7 @@ class CheckInstalledSkills(unittest.TestCase):
 
     def test_a_failed_pstack_restore_says_what_failed(self):
         (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
-        self.session.environment["STUB_CURL_ERROR"] = "curl: (22) The requested URL returned error: 404"
+        self.session.stub_file("curl-error", "curl: (22) The requested URL returned error: 404")
 
         result = self.session.start()
 
@@ -224,7 +235,7 @@ class CheckInstalledSkills(unittest.TestCase):
 
     def test_a_failed_pstack_restore_lets_the_session_start(self):
         (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
-        self.session.environment["STUB_CURL_ERROR"] = "curl: (22) The requested URL returned error: 404"
+        self.session.stub_file("curl-error", "curl: (22) The requested URL returned error: 404")
 
         result = self.session.start()
 
@@ -271,14 +282,14 @@ class CheckInstalledSkills(unittest.TestCase):
         self.assertEqual(result.stdout, "")
 
     def test_a_skills_cli_that_cannot_run_has_a_warning_saying_how_to_install_it(self):
-        self.session.environment["STUB_LIST_EXIT"] = "1"
+        self.session.stub_file("list-exit", "1")
 
         result = self.session.start()
 
         self.assertIn("npm ci --ignore-scripts --no-fund", warning(result))
 
     def test_a_skills_cli_that_cannot_run_lets_the_session_start(self):
-        self.session.environment["STUB_LIST_EXIT"] = "1"
+        self.session.stub_file("list-exit", "1")
 
         result = self.session.start()
 
