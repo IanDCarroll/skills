@@ -329,7 +329,7 @@ class Install(unittest.TestCase):
         self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'}", shell.said.getvalue())
 
 
-EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/.agents/pstack/"]
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json", "/.claude/settings.local.json", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/.agents/pstack/"]
 
 
 def excluded_after(addition=None, excluded="", lock=None):
@@ -376,6 +376,50 @@ class Exclude(unittest.TestCase):
             project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
 
             self.assertEqual((project.root / ".git" / "info" / "exclude").read_text(), "# this repo's own\n")
+
+
+SESSION_START = {"matcher": "startup|resume", "hooks": [
+    {"type": "command", "command": f"python3 {ROOT / 'hooks' / 'check-installed-skills.py'}"},
+    {"type": "command", "command": f"bash {ROOT / 'hooks' / 'put-scanner-on-path.sh'}"},
+]}
+OWN_SESSION_START = {"matcher": "startup", "hooks": [{"type": "command", "command": "echo hello"}]}
+
+
+def local_settings_after(settings=None, installs=1):
+    """The project's .claude/settings.local.json after each install."""
+    with tempfile.TemporaryDirectory() as folder:
+        project = Project(folder)
+        path = project.root / ".claude" / "settings.local.json"
+        if settings is not None:
+            path.parent.mkdir()
+            path.write_text(json.dumps(settings))
+        for _ in range(installs):
+            project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+        return json.loads(path.read_text())
+
+
+class SessionStart(unittest.TestCase):
+    def test_an_install_into_another_project_declares_the_session_start_hooks_in_its_local_settings(self):
+        self.assertEqual(local_settings_after()["hooks"]["SessionStart"], [SESSION_START])
+
+    def test_an_install_keeps_the_local_settings_already_there(self):
+        settings = local_settings_after({"permissions": {"allow": ["Bash(ls)"]}})
+
+        self.assertEqual(settings["permissions"], {"allow": ["Bash(ls)"]})
+
+    def test_an_install_adds_its_hooks_after_the_session_start_hooks_already_there(self):
+        settings = local_settings_after({"hooks": {"SessionStart": [OWN_SESSION_START]}})
+
+        self.assertEqual(settings["hooks"]["SessionStart"], [OWN_SESSION_START, SESSION_START])
+
+    def test_a_second_install_declares_the_hooks_once(self):
+        self.assertEqual(local_settings_after(installs=2)["hooks"]["SessionStart"], [SESSION_START])
+
+    def test_an_install_into_this_repo_writes_no_local_settings(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(install_skills, "THIS_REPO", pathlib.Path(folder)):
+            Project(folder).install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertFalse((pathlib.Path(folder) / ".claude" / "settings.local.json").exists())
 
 
 class Bundle(unittest.TestCase):

@@ -9,13 +9,15 @@ them, restores exactly what the project's skills-lock.json records, and any of p
 A skill another source already installs under the same name is refused unless the library declares a rename for it.
 Every library is checked before any is added, so a refusal adds nothing.
 pstack's agents and docs are copied by copy-pstack-glue.sh at the commit the skills come from. Every child runs with
-list arguments and the short environment. When done, it prints the command that checks the installed skills'
+list arguments and the short environment. In a project other than this repo, it keeps what it writes out of git through the
+checkout's info/exclude and declares this repo's SessionStart hooks in the project's .claude/settings.local.json. When done, it prints the command that checks the installed skills'
 references to another library's skills."""
 import argparse
 import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 import urllib.error
@@ -31,9 +33,14 @@ from short_environment import short_environment  # noqa: E402
 PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
 REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
 AGENTS = ["--agent", "claude-code", "universal"]
-EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json"]
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json", "/.claude/settings.local.json"]
 """What an install writes into a project, besides pstack's glue, kept out of git in any project but this repo, whose lock
 is its release."""
+SESSION_START = {"matcher": "startup|resume", "hooks": [
+    {"type": "command", "command": f"python3 {shlex.quote(str(THIS_REPO / 'hooks' / 'check-installed-skills.py'))}"},
+    {"type": "command", "command": f"bash {shlex.quote(str(THIS_REPO / 'hooks' / 'put-scanner-on-path.sh'))}"},
+]}
+"""The SessionStart hooks an install declares in another project's local settings, naming this clone's path."""
 LISTED_NAME = re.compile(r"^│    (\S+)$", re.MULTILINE)
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -213,6 +220,18 @@ def exclude(project, shell):
     path.write_text("".join(f"{line}\n" for line in lines + [line for line in excluded(project, shell) if line not in lines]))
 
 
+def declare_session_start(project):
+    """Adds SESSION_START to the project's .claude/settings.local.json, which stays on this machine, unless it is there,
+    keeping everything else in the file."""
+    path = project / ".claude" / "settings.local.json"
+    settings = json.loads(path.read_text()) if path.exists() else {}
+    session_start = settings.setdefault("hooks", {}).setdefault("SessionStart", [])
+    if SESSION_START not in session_start:
+        session_start.append(SESSION_START)
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(settings, indent=2) + "\n")
+
+
 def install(addition, project, shell):
     """Adds the library at its commit, or restores the lock when there is no addition."""
     if addition:
@@ -225,6 +244,7 @@ def install(addition, project, shell):
         restore(project, shell)
     if project != THIS_REPO:
         exclude(project, shell)
+        declare_session_start(project)
     shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
 
 
