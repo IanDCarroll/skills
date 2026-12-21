@@ -145,10 +145,15 @@ class Command(unittest.TestCase):
 
         self.assertIn("helper/SKILL.md:1 slash tdd", output)
 
-    def test_a_failed_check_gives_the_record_command(self):
+    def test_a_failed_check_gives_the_record_command_for_the_reference_s_file_and_line(self):
         _, output = self.run_command()
 
-        self.assertIn("scripts/cross-library-references.py record helper/SKILL.md 1", output)
+        self.assertIn("record helper/SKILL.md 1", output)
+
+    def test_a_failed_check_gives_the_record_command_by_the_script_s_absolute_path(self):
+        _, output = self.run_command()
+
+        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross-library-references.py'} record", output)
 
     def test_a_recorded_reference_passes_the_check(self):
         self.run_command("record", "helper/SKILL.md", "1", "--verdict", "intended", "--reason", "the other library's tdd is the one meant")

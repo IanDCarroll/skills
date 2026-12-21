@@ -104,7 +104,7 @@ def check(root):
         print(
             f"UNREVIEWED {reference.file}:{reference.line} {reference.form} {reference.target}: "
             f"a {reference.source} skill reaches {reference.target_source}'s {reference.target}. Review it, then record the verdict with "
-            f"`python3 scripts/cross-library-references.py record {reference.file} {reference.line} --verdict {{{','.join(VERDICTS)}}} --reason TEXT`",
+            f"`python3 {pathlib.Path(__file__).resolve()} record {reference.file} {reference.line} --verdict {{{','.join(VERDICTS)}}} --reason TEXT`",
             file=sys.stderr,
         )
     return 1 if unreviewed else 0

@@ -242,6 +242,13 @@ class CheckInstalledSkills(unittest.TestCase):
 
         self.assertIn("poteto-help/SKILL.md:1 slash tdd", warning(result))
 
+    def test_an_unreviewed_reference_s_warning_gives_the_record_command_by_the_script_s_absolute_path(self):
+        self.unreviewed_reference()
+
+        result = self.session.start()
+
+        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross-library-references.py'} record", warning(result))
+
     def test_an_unreviewed_reference_lets_the_session_start(self):
         self.unreviewed_reference()
 
