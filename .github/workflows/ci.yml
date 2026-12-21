@@ -13,7 +13,60 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the locked skills CLI for its canaries
+        run: npm ci --ignore-scripts --no-fund
       - name: Skill front matter
-        run: python3 scripts/check-skills.py
+        run: python3 scripts/check_skills.py
       - name: Tests
         run: python3 -m unittest discover -s tests -v
+
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - name: Install actionlint at its pinned version
+        run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+      - name: Lint the workflow files
+        run: |
+          "$(go env GOPATH)/bin/actionlint"
+
+  own-library-vet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv from its hashed wheels
+        run: python -m pip install --require-hashes --only-binary ':all:' -r ci/requirements.txt
+      - name: Install the locked scanner
+        run: scripts/install-scanner.sh
+      - name: Vet this library's own files
+        run: |
+          export="$(mktemp -d)"
+          git archive HEAD | tar -x -C "$export"
+          skills/engineering/skill-vetting/.venv/bin/python skills/engineering/skill-vetting/vetting.py IanDCarroll/skills "$(git rev-parse HEAD)" --export "$export"
+
+  skills-lock:
+    runs-on: ubuntu-latest
+    env:
+      DO_NOT_TRACK: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the locked skills
+        id: restore
+        run: python3 scripts/install_skills.py
+      - name: Check the installed skills' references to other libraries
+        run: python3 scripts/cross_library_references.py
+      - name: Check the installed skills against the lock
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
+        run: npx --no-install skills check --project

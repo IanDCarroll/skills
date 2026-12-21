@@ -1,0 +1,103 @@
+{
+  "reviewed_references": [
+    {
+      "file": "poteto-help/SKILL.md",
+      "line": 48,
+      "form": "slash",
+      "target": "teach",
+      "sha256": "cb045c5feebf6fb2d243d918d38c16dbcaefec4db14ee0601ab13dffdbdc2350",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/SKILL.md",
+      "line": 74,
+      "form": "link",
+      "target": "teach",
+      "sha256": "49faeae492ca3b8d07d7f7c69f807647ed82410e4b0ea5a9d469ca7319b39f55",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/SKILL.md",
+      "line": 74,
+      "form": "slash",
+      "target": "teach",
+      "sha256": "49faeae492ca3b8d07d7f7c69f807647ed82410e4b0ea5a9d469ca7319b39f55",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/SKILL.md",
+      "line": 83,
+      "form": "link",
+      "target": "tdd",
+      "sha256": "65dedcf2838836e8815e1283c9fd4917ff2a26349c40c1c07b6a17ff4da90c7b",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `tdd`. pstack's version is `/pstack-tdd`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/SKILL.md",
+      "line": 83,
+      "form": "slash",
+      "target": "tdd",
+      "sha256": "65dedcf2838836e8815e1283c9fd4917ff2a26349c40c1c07b6a17ff4da90c7b",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `tdd`. pstack's version is `/pstack-tdd`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/SKILL.md",
+      "line": 109,
+      "form": "slash",
+      "target": "teach",
+      "sha256": "2a8bee56e9d59510feaca92880f481e5940b77159ac602a806130513dec9dde7",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/references/prompting.md",
+      "line": 24,
+      "form": "slash",
+      "target": "teach",
+      "sha256": "3c4b8c918b4735537c56b85a74f3a7e683eb593ea30c49d38632096d60f1547e",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/references/recipes.md",
+      "line": 14,
+      "form": "slash",
+      "target": "teach",
+      "sha256": "32af4f49a8229ed9099bfa76bb5a63d8c38ea4398b78cefc221fa9bfd656301a",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/references/recipes.md",
+      "line": 21,
+      "form": "slash",
+      "target": "tdd",
+      "sha256": "15bf5fa6be6a011d86501cf988adc7da722499d12a33c2c8445fbedf11c07fff",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `tdd`. pstack's version is `/pstack-tdd`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-help/references/recipes.md",
+      "line": 30,
+      "form": "slash",
+      "target": "teach",
+      "sha256": "64cec5fec9915cf4026cc9f85f26f52a6dd706610f886603aeb168d7facf6c2c",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `teach`. pstack's version is `/pstack-teach`, user-invoked only. Tracked in #51."
+    },
+    {
+      "file": "poteto-mode/playbooks/bug-fix.md",
+      "line": 11,
+      "form": "bold",
+      "target": "tdd",
+      "sha256": "e5afb9ec7dbb0b2752f344cc9fc10557c0eeb30bd4b02e710a5c94bbb5f7801c",
+      "verdict": "accepted",
+      "reason": "pstack means its own skill; in this install the name reaches mattpocock/skills' `tdd`. pstack's version is `/pstack-tdd`, user-invoked only. Tracked in #51."
+    }
+  ]
+}

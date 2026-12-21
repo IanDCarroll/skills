@@ -1,13 +1,13 @@
 {
   "name": "iandcarroll-skills",
   "version": "0.0.0",
-  "description": "Portable agent skills for discovery, reuse and engineering, with optional deterministic tools.",
+  "description": "Portable agent skills for discovery, reuse, engineering and media, with optional deterministic tools.",
   "author": {
     "name": "Ian Carroll",
     "url": "https://github.com/IanDCarroll"
   },
   "repository": "https://github.com/IanDCarroll/skills",
   "license": "MIT",
-  "keywords": ["skills", "discovery", "reuse", "engineering"],
-  "skills": []
+  "keywords": ["skills", "discovery", "reuse", "engineering", "media"],
+  "skills": ["./skills/engineering/git-workflow", "./skills/engineering/coding-standards", "./skills/engineering/skill-vetting", "./skills/engineering/implement-spec-serial", "./skills/media/multicam-resolve"]
 }

@@ -1,11 +1,10 @@
-import importlib.util
 import pathlib
+import sys
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("check_deny_list", ROOT / "scripts" / "check-deny-list.py")
-check_deny_list = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check_deny_list)
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_deny_list  # noqa: E402
 
 
 class CheckDenyList(unittest.TestCase):

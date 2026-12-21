@@ -1,31 +1,17 @@
 """Checks every SKILL.md under skills/ for the front matter the repo relies on:
-a name matching its folder, a description and a known metadata.status."""
+a name matching its folder, a description, a known metadata.status, and a
+metadata.builds-on source that skills-lock.json locks."""
+import json
 import pathlib
 import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from skill_front_matter import builds_on, front_matter
 
 STATUSES = ("stub", "draft", "ready")
 
 
-def front_matter(text):
-    lines = text.split("\n")
-    if not lines or lines[0].strip() != "---":
-        return None
-    fields, parent = {}, None
-    for line in lines[1:]:
-        if line.strip() == "---":
-            return fields
-        if not line.strip():
-            continue
-        key, _, value = line.strip().partition(":")
-        if line.startswith((" ", "\t")) and parent:
-            fields[f"{parent}.{key}"] = value.strip()
-        else:
-            parent = key if not value.strip() else None
-            fields[key] = value.strip()
-    return None
-
-
-def problems(path):
+def problems(path, locked_sources):
     fields = front_matter(pathlib.Path(path).read_text())
     if fields is None:
         return ["no front matter"]
@@ -42,15 +28,19 @@ def problems(path):
         found.append("no metadata.status")
     elif status not in STATUSES:
         found.append(f"status '{status}' is not one of {', '.join(STATUSES)}")
+    base, _ = builds_on(fields)
+    if base and base not in locked_sources:
+        found.append(f"builds on '{base}', which skills-lock.json does not lock")
     return found
 
 
 def main(root):
     failed = False
+    locked_sources = {entry["source"] for entry in json.loads(pathlib.Path(root, "skills-lock.json").read_text())["skills"].values()}
     for path in sorted(pathlib.Path(root, "skills").rglob("SKILL.md")):
         if "node_modules" in path.parts:
             continue
-        for problem in problems(path):
+        for problem in problems(path, locked_sources):
             print(f"{path.relative_to(root)}: {problem}")
             failed = True
     return 1 if failed else 0

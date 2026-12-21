@@ -1,0 +1,51 @@
+name: Vet locked libraries
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - skills-lock.json
+      - skills/engineering/skill-vetting/**
+      - scripts/install-scanner.sh
+      - scripts/vet-locked-libraries.sh
+      - tests/canary_*.py
+      - tests/fixed_at_the_source.py
+      - ci/requirements.txt
+      - .github/workflows/vet-locked-libraries.yml
+  pull_request:
+    paths:
+      - skills-lock.json
+      - skills/engineering/skill-vetting/**
+      - scripts/install-scanner.sh
+      - scripts/vet-locked-libraries.sh
+      - tests/canary_*.py
+      - tests/fixed_at_the_source.py
+      - ci/requirements.txt
+      - .github/workflows/vet-locked-libraries.yml
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  vet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv from its hashed wheels
+        run: python -m pip install --require-hashes --only-binary ':all:' -r ci/requirements.txt
+      - name: Install the locked scanner
+        continue-on-error: true
+        run: scripts/install-scanner.sh
+      - name: Run the canaries for the locked scanner
+        continue-on-error: true
+        run: python3 -m unittest discover -s tests -p 'canary_*.py' -v
+      - name: Vet each locked library and report newer releases
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/vet-locked-libraries.sh

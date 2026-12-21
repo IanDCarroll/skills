@@ -3,3 +3,9 @@ node_modules/
 __pycache__/
 .scratch/
 .DS_Store
+.agents/skills/
+.claude/skills/
+.venv/
+.agents/pstack/
+.claude/agents/comment-sicko.md
+.claude/agents/poteto-agent.md
