@@ -2232,8 +2232,7 @@
       "name": "timeout",
       "match": "\\A(?:timeout|TIMEOUT)\\Z",
       "reason": "A string that is only the word timeout names a timeout, such as a status or a constant; SkillSpector reads the word alone as a command wrapper whose command never comes, though nothing follows it to run.",
-      "file_type": ".ts",
-      "handled_by": "our parser"
+          "handled_by": "our parser"
     }
   ]
 }

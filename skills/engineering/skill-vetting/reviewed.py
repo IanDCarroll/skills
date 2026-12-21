@@ -41,7 +41,7 @@ SECTIONS = {
     "categories": {"rule": RULE, "reason": reason, "reviewed_by": REVIEWER},
     "conditions": {"rule": RULE, "condition": pattern("named_skill_in_library"), "reason": reason, "reviewed_by": REVIEWER},
     "findings": {"repo": REPO, "folder": FOLDER, "rule": RULE, "file": pattern(PATH), "lines": pattern(r"\d+(?:-\d+)?"), "sha256": pattern("[0-9a-f]{64}"), "verdict": pattern("false_positive|accepted"), "reason": reason},
-    "constructs": {"name": pattern("[a-z0-9-]+"), "match": regular_expression, "reason": reason, "file_type": pattern(r"\.[a-z0-9]+"), "handled_by": pattern("our parser|SkillSpector")},
+    "constructs": {"name": pattern("[a-z0-9-]+"), "match": regular_expression, "reason": reason, "handled_by": pattern("our parser|SkillSpector")},
 }
 
 

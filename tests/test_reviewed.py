@@ -10,7 +10,7 @@ from extract_units import Unit  # noqa: E402
 from canary_skillspector import CONSTRUCT_SAMPLES  # noqa: E402
 
 FINDING = {"repo": "owner/name", "folder": None, "rule": "TM1", "file": "skills/a/SKILL.md", "lines": "3-4", "sha256": "0" * 64, "verdict": "accepted", "reason": "runs our own script"}
-CONSTRUCT = {"name": "timeout", "match": r"\Atimeout\Z", "reason": "names a timeout", "file_type": ".ts", "handled_by": "our parser"}
+CONSTRUCT = {"name": "timeout", "match": r"\Atimeout\Z", "reason": "names a timeout", "handled_by": "our parser"}
 
 
 def document(**sections):

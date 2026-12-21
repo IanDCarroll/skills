@@ -47,9 +47,9 @@ class HiddenCharacterScanner:
         return Scan({"analysis_completeness": {"ledger_exceptions": [], "scope_exclusions": []}, "issues": issues})
 
 
-SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", ".txt", "our parser")
+SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", "our parser")
 
-WHOLE_MARKER = read_units.KnownHarmless("whole-marker", r"\A<<\Z", "a marker alone is layout", ".txt", "our parser")
+WHOLE_MARKER = read_units.KnownHarmless("whole-marker", r"\A<<\Z", "a marker alone is layout", "our parser")
 
 
 def read(*spans, entries=(SPACES,), scanner=None):
@@ -267,11 +267,6 @@ class KnownHarmlessFile(unittest.TestCase):
         matched = [read_units.neutralized(text, entries)[1] for text in ("timeout 5 make", "timeout; make", "timeout\nmake", "Timeout")]
 
         self.assertEqual(matched, [{}, {}, {}, {}])
-
-    def test_each_entry_names_the_file_type_its_samples_are_scanned_as(self):
-        entries = read_units.load_known_harmless()
-
-        self.assertEqual([entry.name for entry in entries if not entry.file_type.startswith(".")], [])
 
     def test_each_entry_is_handled_by_our_parser_or_skillspector(self):
         entries = read_units.load_known_harmless()
