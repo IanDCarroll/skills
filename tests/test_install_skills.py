@@ -171,6 +171,7 @@ def skills_arguments(shell):
 class Project:
     def __init__(self, folder, lock=None):
         self.root = pathlib.Path(folder)
+        (self.root / ".git" / "info").mkdir(parents=True)
         if lock is not None:
             (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
 
@@ -320,6 +321,37 @@ class Install(unittest.TestCase):
         shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'}", shell.said.getvalue())
+
+
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/.agents/pstack/", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/skills-lock.json"]
+
+
+def excluded_after(addition=None, excluded="", lock=None):
+    """The project's .git/info/exclude lines after an install."""
+    with tempfile.TemporaryDirectory() as folder:
+        project = Project(folder, lock)
+        (project.root / ".git" / "info" / "exclude").write_text(excluded)
+        project.install(FakeShell(), addition)
+        return (project.root / ".git" / "info" / "exclude").read_text().splitlines()
+
+
+class Exclude(unittest.TestCase):
+    def test_an_install_into_another_project_keeps_what_it_installs_out_of_git(self):
+        self.assertEqual(excluded_after(LibraryAtCommit(MATT_POCOCK, COMMIT)), EXCLUDED)
+
+    def test_an_install_appends_only_the_lines_the_exclude_lacks(self):
+        excluded = excluded_after(LibraryAtCommit(MATT_POCOCK, COMMIT), excluded="# the project's own\n/.claude/skills/\n")
+
+        self.assertEqual(excluded, ["# the project's own", "/.claude/skills/", *[line for line in EXCLUDED if line != "/.claude/skills/"]])
+
+    def test_a_restore_into_another_project_keeps_what_it_installs_out_of_git(self):
+        self.assertEqual(excluded_after(lock={"tdd": locked(MATT_POCOCK)}), EXCLUDED)
+
+    def test_an_install_into_this_repo_leaves_its_exclude_alone(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(install_skills, "THIS_REPO", pathlib.Path(folder)):
+            Project(folder).install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertFalse((pathlib.Path(folder) / ".git" / "info" / "exclude").exists())
 
 
 class Bundle(unittest.TestCase):

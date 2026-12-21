@@ -30,6 +30,8 @@ from short_environment import short_environment  # noqa: E402
 PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
 REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
 AGENTS = ["--agent", "claude-code", "universal"]
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/.agents/pstack/", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/skills-lock.json"]
+"""What an install writes into a project, kept out of git in any project but this repo, whose lock is its release."""
 LISTED_NAME = re.compile(r"^│    (\S+)$", re.MULTILINE)
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -191,6 +193,13 @@ def restore(project, shell):
         shell.run(["bash", str(PSTACK_GLUE), "--missing", commit], project)
 
 
+def exclude(project):
+    """Appends each line of EXCLUDED the checkout's .git/info/exclude lacks, which git reads and never commits."""
+    path = project / ".git" / "info" / "exclude"
+    lines = path.read_text().splitlines() if path.exists() else []
+    path.write_text("".join(f"{line}\n" for line in lines + [line for line in EXCLUDED if line not in lines]))
+
+
 def install(addition, project, shell):
     """Adds the library at its commit, or restores the lock when there is no addition."""
     if addition:
@@ -201,6 +210,8 @@ def install(addition, project, shell):
             shell.run(command, project)
     else:
         restore(project, shell)
+    if project != THIS_REPO:
+        exclude(project)
     shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
 
 
