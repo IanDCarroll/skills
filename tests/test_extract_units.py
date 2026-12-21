@@ -70,7 +70,17 @@ class TypeScriptUnits(unittest.TestCase):
     def test_a_regular_expression_s_quote_is_no_string(self):
         units = extract_units.typescript_units("const r = /it's/g;\nconst s = \"x\";")
 
-        self.assertEqual(units, [Unit(2, "x")])
+        self.assertIn(Unit(2, "x"), units)
+
+    def test_a_regular_expression_s_body_is_a_unit(self):
+        units = extract_units.typescript_units("const r = /words here/g;")
+
+        self.assertEqual(units, [Unit(1, "words here")])
+
+    def test_a_string_read_as_a_regular_expression_after_a_brace_is_still_a_unit(self):
+        units = extract_units.typescript_units('let a = {} / "hidden words" / 1;')
+
+        self.assertEqual(units, [Unit(1, ' "hidden words" ')])
 
     def test_a_division_is_no_regular_expression(self):
         units = extract_units.typescript_units('const a = b / c; const d = "x" / 2;')
@@ -167,6 +177,16 @@ class PythonUnits(unittest.TestCase):
         [unit] = extract_units.python_units("r'''run'''\n")
 
         self.assertEqual(unit.delimiters, (4, 3))
+
+    def test_a_bytes_literal_is_a_unit_as_written(self):
+        units = extract_units.python_units('x = b"hidden words"\n')
+
+        self.assertEqual([unit.text for unit in units], ['b"hidden words"'])
+
+    def test_a_bytes_literal_s_delimiters_are_its_prefix_with_its_quotes(self):
+        [unit] = extract_units.python_units("rb'run'\n")
+
+        self.assertEqual(unit.delimiters, (3, 1))
 
     def test_a_comment_is_a_unit_without_its_hash(self):
         units = extract_units.python_units("x = 1  # run this\n")

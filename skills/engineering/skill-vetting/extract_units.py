@@ -1,6 +1,6 @@
 """Reads the text of a file by its type, with the type's real boundaries, so SkillSpector's rules can run over each piece of text
 alone: an XML file's text nodes, comments, CDATA sections and attribute values, and a JavaScript or TypeScript file's string,
-template-literal and comment bodies, a JSON file's strings, a Python file's string literals as written and comments, and a Markdown file's
+template-literal, regular-expression and comment bodies, a JSON file's strings, a Python file's string and bytes literals as written and comments, and a Markdown file's
 prose lines and fenced code blocks, each block by the reader for its language. Static reading only: nothing here runs or evaluates the file."""
 import ast
 import html
@@ -80,6 +80,7 @@ class TypeScriptReader:
         return offset + 1
 
     def regular_expression(self, at):
+        """A regular expression's body; a division taken for one still has its text read, so nothing between the slashes is skipped."""
         offset, in_class = at + 1, False
         while offset < len(self.text) and self.text[offset] != "\n" and (in_class or self.text[offset] != "/"):
             if self.text[offset] == "\\":
@@ -87,6 +88,7 @@ class TypeScriptReader:
             elif self.text[offset] in "[]":
                 in_class = self.text[offset] == "["
             offset += 1
+        self.unit(at + 1, min(offset, len(self.text)))
         return offset + 1
 
     def code(self, offset, in_expression=False):
@@ -135,7 +137,7 @@ def json_units(text):
 
 def string_delimiters(literal):
     """The length of a string literal's prefix with its opening quotes, and of its closing quotes."""
-    prefix = len(literal) - len(literal.lstrip("rRuU"))
+    prefix = len(literal) - len(literal.lstrip("rRuUbB"))
     quotes = 3 if literal[prefix:prefix + 3] in ('"""', "'''") else 1
     return prefix + quotes, quotes
 
@@ -147,10 +149,10 @@ def python_string_unit(text, node):
 
 
 def python_units(text):
-    """Each string literal as written, a formatted string whole with its fields, and each comment, in the order they appear."""
+    """Each string and bytes literal as written, a formatted string whole with its fields, and each comment, in the order they appear."""
     tree = ast.parse(text)
     in_formatted = {id(inner) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for inner in ast.walk(node) if inner is not node}
-    strings = [((node.lineno, node.col_offset), python_string_unit(text, node)) for node in ast.walk(tree) if id(node) not in in_formatted and (isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str))]
+    strings = [((node.lineno, node.col_offset), python_string_unit(text, node)) for node in ast.walk(tree) if id(node) not in in_formatted and (isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)))]
     comments = [(token.start, Unit(token.start[0], token.string[1:])) for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.COMMENT]
     return [unit for _, unit in sorted(strings + comments, key=lambda found: found[0])]
 
