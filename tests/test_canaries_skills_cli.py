@@ -139,7 +139,7 @@ class FixtureShell:
 
 def install_through_the_glue(project, fixtures, library):
     """scripts/install_skills.py and the pstack glue it calls, reaching the fixtures through FixtureShell."""
-    install_skills.install([library, COMMIT], project, FixtureShell(project, fixtures))
+    install_skills.install(install_skills.LibraryAtCommit(library, COMMIT), project, FixtureShell(project, fixtures))
 
 
 def installed_skills(project):
