@@ -8,8 +8,8 @@ guard can't read, by its quoting or a directory only the shell would expand,
 is blocked too. Otherwise it exits 0 silently, leaving the call to the normal
 permission flow. It follows the line as the shell runs it: one command per
 line, cd and pushd, exported and assigned variables, subshells, pipelines and
-background jobs, eval and a shell's -c text, redirections and here-documents,
-and git aliases."""
+background jobs, eval and a shell's -c text, comments, redirections and
+here-documents, and git aliases."""
 import dataclasses
 import json
 import os
@@ -48,6 +48,8 @@ SHELL_PUNCTUATION = "();<>|&\n"
 SEPARATOR_CHARACTERS = set(";&|()\n")
 OPENING_WORDS = {"{", "}", "!", "if", "then", "elif", "else", "while", "until", "do", "time", "builtin", "command", "exec", "nohup"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
+WORD_STARTS = {"", " ", "\t", "\n", ";", "&", "|", "(", ")"}
+HERE_DOCUMENT = re.compile(r"<<(?P<strip_tabs>-?)[ \t]*(?P<quote>['\"]?)(?P<delimiter>[\w.-]+)(?P=quote)")
 
 
 class Unreadable(Exception):
@@ -238,7 +240,7 @@ def branches_changed(git, current_branch):
     if git.subcommand == "rebase":
         return [rebased_branch(git) or current_branch]
     refspecs = positional_arguments(git.arguments, PUSH_FLAGS_WITH_VALUES, PUSH_LONG_OPTIONS_WITH_VALUES)[1:] if git.subcommand == "push" else []
-    destinations = [refspec.split(":")[-1].removeprefix("refs/heads/") for refspec in refspecs] or [current_branch]
+    destinations = [literal_branch(refspec.split(":")[-1].removeprefix("refs/heads/")) for refspec in refspecs] or [current_branch]
     return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
 
@@ -248,7 +250,19 @@ def rebased_branch(git):
         return None
     positional = positional_arguments(git.arguments, REBASE_FLAGS_WITH_VALUES, REBASE_LONG_OPTIONS_WITH_VALUES)
     named = positional[:1] if "--root" in git.arguments else positional[1:2]
-    return named[0].removeprefix("refs/heads/") if named else None
+    return literal_branch(named[0].removeprefix("refs/heads/")) if named else None
+
+
+def literal_branch(name):
+    """A branch the line names; one the shell would expand first can't be told before it runs."""
+    if is_expanded(name):
+        raise Unreadable(name)
+    return name
+
+
+def is_expanded(word):
+    """Whether the shell expands the word before git sees it."""
+    return any(character in word for character in "$`")
 
 
 def changes_a_branch_elsewhere(git):
@@ -269,6 +283,8 @@ def git_commands(command_line, directory, read=read_git):
         where = repository(git.directory, read)
         git.switched_to = switched.get(where)
         target = branch_switched_to(git)
+        if target and is_expanded(target):
+            target = UNKNOWN_BRANCH
         if target:
             switched[where] = target
         yield git
@@ -308,12 +324,16 @@ def branch_switched_to(git):
 
 def git_commands_as_written(command_line, shell, read):
     """Each git command as the line runs it. A subshell's, a pipeline stage's and a background job's changes of directory and
-    environment end with them; any other command's carry on to the next."""
+    environment end with them; any other command's carry on to the next. bash runs a pipeline's last stage in a subshell and
+    zsh in the current shell, so a change there can't be told."""
     shells = [shell]
     previous = ""
     for segment, separator in segments(command_line):
         stage = copied(shells[-1])
         yield from segment_commands(segment, stage, read)
+        changed = (stage.directory, stage.environment) != (shells[-1].directory, shells[-1].environment)
+        if changed and is_a_pipe(previous) and not runs_in_a_subshell(separator):
+            raise Unreadable(segment)
         if not (runs_in_a_subshell(previous) or runs_in_a_subshell(separator)):
             shells[-1].directory, shells[-1].environment = stage.directory, stage.environment
         shells = shells_after(shells, separator)
@@ -321,48 +341,89 @@ def git_commands_as_written(command_line, shell, read):
 
 
 def segments(command_line):
-    """Each simple command's words with the separator after it, its redirections left out and here-document bodies skipped."""
-    lexer = shlex.shlex(command_line, posix=True, punctuation_chars=SHELL_PUNCTUATION)
+    """Each simple command's words with the separator after it, its redirections left out."""
+    lexer = shlex.shlex(without_comments_and_documents(command_line), posix=True, punctuation_chars=SHELL_PUNCTUATION)
     lexer.whitespace_split = True
     lexer.whitespace = " \t\r"
+    lexer.commenters = ""
     tokens = iter(lexer)
-    segment, documents = [], []
+    segment = []
     for token in tokens:
         if is_redirection(token):
             if segment and segment[-1].isdigit():
                 segment.pop()
-            target = next(tokens, "")
-            if token.startswith("<<") and not token.startswith("<<<"):
-                documents.append(target)
+            next(tokens, "")
         elif set(token) <= SEPARATOR_CHARACTERS:
             yield segment, token
             segment = []
-            if "\n" in token:
-                for delimiter in documents:
-                    skip_document(tokens, delimiter)
-                documents = []
         else:
             segment.append(token)
     yield segment, ""
+
+
+def without_comments_and_documents(text):
+    """The command line with its comments and here-document bodies cut out, as the shell reads them, so neither is read as
+    commands; a here-document the guard can't find the end of can't be read."""
+    kept, documents, quote, index = [], [], "", 0
+    while index < len(text):
+        character = text[index]
+        step = 1
+        if quote == "'":
+            quote = "" if character == "'" else quote
+        elif character == "\\":
+            step = 2
+        elif quote == '"':
+            quote = "" if character == '"' else quote
+        elif character in "'\"":
+            quote = character
+        elif character == "#" and (kept[-1][-1:] if kept else "") in WORD_STARTS:
+            end_of_line = text.find("\n", index)
+            index = len(text) if end_of_line == -1 else end_of_line
+            continue
+        elif text.startswith("<<<", index):
+            step = 3
+        elif text.startswith("<<", index):
+            document = HERE_DOCUMENT.match(text, index)
+            if not document:
+                raise Unreadable(text[index:])
+            documents.append(document)
+            step = len(document[0])
+        elif character == "\n" and documents:
+            kept.append(character)
+            index = after_documents(text, index + 1, documents)
+            documents = []
+            continue
+        kept.append(text[index:index + step])
+        index += step
+    if documents:
+        raise Unreadable(documents)
+    return "".join(kept)
+
+
+def after_documents(text, start, documents):
+    """Where the command line goes on after the bodies of the here-documents opened on one line, each ending at a line that is its
+    delimiter alone, after leading tabs for <<-."""
+    lines = text[start:].split("\n")
+    number = 0
+    for document in documents:
+        while number < len(lines) and (lines[number].lstrip("\t") if document["strip_tabs"] else lines[number]) != document["delimiter"]:
+            number += 1
+        if number == len(lines):
+            raise Unreadable(document["delimiter"])
+        number += 1
+    return min(len(text), start + sum(len(line) + 1 for line in lines[:number]))
 
 
 def is_redirection(token):
     return set(token) <= set(SHELL_PUNCTUATION) and ("<" in token or ">" in token)
 
 
-def skip_document(tokens, delimiter):
-    line = []
-    for token in tokens:
-        if set(token) <= SEPARATOR_CHARACTERS and "\n" in token:
-            if line == [delimiter]:
-                return
-            line = []
-        else:
-            line.append(token)
-
-
 def runs_in_a_subshell(separator):
     return separator.strip("()\n;") in ("|", "|&", "&")
+
+
+def is_a_pipe(separator):
+    return separator.strip("()\n;") in ("|", "|&")
 
 
 def copied(shell):
@@ -417,7 +478,7 @@ def changed_directory(directory, command, operands):
 
 def resolved_directory(directory, path):
     """A path the line names; one the shell would expand first can't be told before it runs."""
-    if any(character in path for character in "$`"):
+    if is_expanded(path):
         raise Unreadable(path)
     return os.path.join(directory, os.path.expanduser(path))
 
@@ -487,17 +548,15 @@ def main():
     command_line = payload["tool_input"]["command"]
     try:
         commands = list(git_commands(command_line, payload["cwd"]))
+        message = next((message for git in commands for rule in RULES if (message := rule(git))), None)
     except (ValueError, Unreadable):
         if GIT_WORD.search(command_line):
             print(UNREADABLE_MESSAGE, file=sys.stderr)
             return 2
         return 0
-    for git in commands:
-        for rule in RULES:
-            message = rule(git)
-            if message:
-                print(message, file=sys.stderr)
-                return 2
+    if message:
+        print(message, file=sys.stderr)
+        return 2
     return 0
 
 

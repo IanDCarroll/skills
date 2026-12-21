@@ -153,17 +153,17 @@ class GuardGit(GuardTestCase):
         self.assertEqual(result.returncode, 0)
 
     def test_a_git_command_whose_quoting_the_guard_cannot_read_is_blocked(self):
-        result = self.run_guard("cat <<EOF > notes.txt\nit's done\nEOF\ngit commit -n -m x")
+        result = self.run_guard("echo 'unclosed\ngit commit -n -m x")
 
         self.assertEqual(result.returncode, 2)
 
     def test_the_unreadable_command_block_message_says_to_run_git_on_its_own(self):
-        result = self.run_guard("cat <<EOF > notes.txt\nit's done\nEOF\ngit commit -m x")
+        result = self.run_guard("echo 'unclosed\ngit commit -m x")
 
         self.assertRegex(result.stderr, r"(?i)on its own")
 
     def test_a_command_with_no_git_whose_quoting_the_guard_cannot_read_is_allowed(self):
-        result = self.run_guard("cat <<EOF > notes.txt\nit's done\nEOF")
+        result = self.run_guard("echo 'unclosed")
 
         self.assertEqual(result.returncode, 0)
 
@@ -577,6 +577,49 @@ class GuardMain(unittest.TestCase):
         repository_on_main = make_repository(self, branch="main")
 
         result = run_guard_in(repository_on_main, f'cd {make_repository(self)} & git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_change_of_directory_in_a_pipelines_last_stage_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'true | cd {repository_on_main}; git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_on_the_line_after_a_comment_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'cd {repository_on_main} # into main\ngit commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_a_tab_stripped_heredoc_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'cat <<-END\n\ta note\n\tEND\ngit commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_whose_heredoc_message_holds_an_apostrophe_is_allowed(self):
+        result = run_guard_in(make_repository(self), "git commit -F - <<'END'\nDon't skip the check\nEND")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_push_to_a_branch_named_by_a_substitution_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git push -u origin $(git branch --show-current)")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_to_a_branch_named_by_a_variable_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git push origin $BRANCH")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_switching_to_a_branch_named_by_a_variable_is_blocked(self):
+        result = run_guard_in(make_repository(self), 'git switch $BRANCH && git commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
 
