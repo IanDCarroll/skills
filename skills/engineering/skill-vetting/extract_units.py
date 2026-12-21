@@ -13,8 +13,10 @@ from typing import NamedTuple
 
 
 class Unit(NamedTuple):
+    """A piece of text at its line, and the suffix of the file SkillSpector reads it as."""
     line: int
     text: str
+    suffix: str = ".txt"
 
 
 def line_at(text, offset):
@@ -165,14 +167,15 @@ def fenced_block_units(lines, first_line, language):
 
 
 def markdown_units(text):
-    """Each prose line alone, and each fenced code block by the reader for its language; a block left open runs to the end."""
+    """Each prose line alone, read as Markdown, so a quote in prose is no shell quote, and each fenced code block by the reader for its
+    language; a block left open runs to the end."""
     lines = text.split("\n")
     units, number = [], 0
     while number < len(lines):
         opening = fence_opening(lines[number])
         if not opening:
             if lines[number].strip():
-                units.append(Unit(number + 1, lines[number]))
+                units.append(Unit(number + 1, lines[number], ".md"))
             number += 1
             continue
         if opening["rest"]:

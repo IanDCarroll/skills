@@ -31,9 +31,11 @@ class Scan:
 class UnitScanner:
     def __init__(self):
         self.scans = []
+        self.names = []
 
     def __call__(self, folder, second_opinion):
         self.scans.append(sorted(path.read_text() for path in folder.iterdir()))
+        self.names += sorted(path.name for path in folder.iterdir())
         return Scan(unit_report(folder))
 
 
@@ -207,9 +209,24 @@ class ReadSpans(unittest.TestCase):
     def test_units_past_the_chunk_size_go_to_another_scan(self):
         scanner = UnitScanner()
 
-        read_units.scan_texts(["a", "b", "c"], scanner, chunk=2)
+        read_units.scan_texts([("a", ".txt"), ("b", ".txt"), ("c", ".txt")], scanner, chunk=2)
 
         self.assertEqual(scanner.scans, [["a", "b"], ["c"]])
+
+
+    def test_a_unit_is_scanned_as_a_file_of_its_suffix(self):
+        scanner = UnitScanner()
+
+        read(read_units.Span("Markdown", 1, [Unit(1, "a", ".md")]), scanner=scanner)
+
+        self.assertEqual([pathlib.PurePath(name).suffix for name in scanner.names], [".md"])
+
+    def test_the_same_text_with_another_suffix_is_scanned_again(self):
+        scanner = UnitScanner()
+
+        read(read_units.Span("Markdown", 1, [Unit(1, "a", ".md"), Unit(2, "a")]), scanner=scanner)
+
+        self.assertEqual(scanner.scans, [["a", "a"]])
 
 
 class Neutralized(unittest.TestCase):

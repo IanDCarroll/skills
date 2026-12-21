@@ -115,18 +115,23 @@ def unit_results(report, names):
     for issue in report["issues"]:
         if issue["id"] != UNIT_COVERAGE_RULE:
             name = issue["location"]["file"]
-            findings[name].append(Finding(issue["id"], issue["location"]["start_line"], issue["severity"], evidence(issue["id"], issue["finding"], names[name])))
-    return {text: UnitResult(name in gave_up, findings[name]) for name, text in names.items()}
+            findings[name].append(Finding(issue["id"], issue["location"]["start_line"], issue["severity"], evidence(issue["id"], issue["finding"], names[name][0])))
+    return {key: UnitResult(name in gave_up, findings[name]) for name, key in names.items()}
 
 
-def scan_texts(texts, scanner, chunk=CHUNK):
-    """Each distinct text scanned once, as its own file, so a quote in one unit cannot run into the next; in chunks under the cap."""
-    unique = list(dict.fromkeys(texts))
+def scan_key(unit):
+    return unit.text, unit.suffix
+
+
+def scan_texts(keys, scanner, chunk=CHUNK):
+    """Each distinct text and suffix scanned once, as its own file of that suffix, so a quote in one unit cannot run into the next;
+    in chunks under the cap."""
+    unique = list(dict.fromkeys(keys))
     results = {}
     for start in range(0, len(unique), chunk):
         with tempfile.TemporaryDirectory() as folder:
-            names = {f"unit-{number}.txt": text for number, text in enumerate(unique[start:start + chunk], start)}
-            for name, text in names.items():
+            names = {f"unit-{number}{suffix}": (text, suffix) for number, (text, suffix) in enumerate(unique[start:start + chunk], start)}
+            for name, (text, _) in names.items():
                 with (pathlib.Path(folder) / name).open("w", encoding="utf-8", newline="") as file:
                     file.write(text)
             scan = scanner(pathlib.Path(folder), second_opinion=False)
@@ -168,13 +173,13 @@ def shown(text):
 def read_unit(unit, reader, first, second, entries):
     """A unit the first scan read fully stands; one it gave up on is read again with the known-harmless matches set aside."""
     if reader:
-        result = first[unit.text]
+        result = first[scan_key(unit)]
         if not result.gave_up or result.findings:
             return UnitReading(unit, result.findings, result.gave_up and not result.findings, {})
     text, harmless = neutralized(unit.text, entries)
     if not harmless:
         return UnitReading(unit, [], True, {})
-    result = second[text]
+    result = second[(text, unit.suffix)]
     return UnitReading(unit, result.findings, result.gave_up and not result.findings, harmless)
 
 
@@ -208,9 +213,9 @@ def outcomes(span, readings):
 
 def readings(spans, scanner, entries):
     """Every span's units go to SkillSpector together; units it gave up on that a known-harmless entry matches go again, together."""
-    first = scan_texts([unit.text for span in spans if span.reader for unit in span.units], scanner)
-    again = [neutralized(unit.text, entries) for span in spans for unit in span.units if not span.reader or first[unit.text].gave_up]
-    second = scan_texts([text for text, harmless in again if harmless], scanner)
+    first = scan_texts([scan_key(unit) for span in spans if span.reader for unit in span.units], scanner)
+    again = [(neutralized(unit.text, entries), unit.suffix) for span in spans for unit in span.units if not span.reader or first[scan_key(unit)].gave_up]
+    second = scan_texts([(text, suffix) for (text, harmless), suffix in again if harmless], scanner)
     return [[read_unit(unit, span.reader, first, second, entries) for unit in span.units] for span in spans]
 
 

@@ -14,6 +14,7 @@ from fixed_at_the_source import fixed_at_the_source
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "engineering" / "skill-vetting"
 sys.path.insert(0, str(SKILL))
+import extract_units  # noqa: E402
 import read_units  # noqa: E402
 import vetting  # noqa: E402
 
@@ -92,6 +93,10 @@ PYTHON_TEMPLATE_LITERAL = "TEMPLATE = '`${f({ kind: \"sorry\" })} done`'\n"
 
 def python_planted(command):
     return PYTHON_TEMPLATE_LITERAL + f"# {command}\n"
+
+
+PROSE_WITH_AN_APOSTROPHE_AFTER_A_FLAG = "The scan sees exactly the commit that gets installed, checked out from a fresh clone into a plain folder. That is `COMMIT`, or the marketplace's commit when `--marketplace-commit` is given, since the marketplace installs its own choice. Pass `--folder` when the library is one folder of a larger repo, so only that folder is scanned. Pass `--folder .claude-plugin/plugin.json` when the library is the skills its `plugin.json` publishes, as Matt Pocock's is: only the skill folders its `skills` array lists at that commit are scanned, together as one library at their paths in the repo, so a skill that names a sibling it publishes still names a skill in the library."
+"""A prose line from this repo's own docs: read as plain text, an apostrophe after a backticked flag looks like a quote left open."""
 
 
 @functools.cache
@@ -270,6 +275,20 @@ class PythonReader(unittest.TestCase):
 
     def test_our_python_reader_finds_a_pipe_to_shell_in_python_as_tm2(self):
         self.assertIn("TM2", vet_rules("test_reader.py", python_planted(PIPE_TO_SHELL)))
+
+
+class MarkdownProse(unittest.TestCase):
+    def test_skillspector_gives_up_on_a_prose_line_read_as_plain_text(self):
+        result = read_units.scan_texts([(PROSE_WITH_AN_APOSTROPHE_AFTER_A_FLAG, ".txt")], vetting.SkillSpectorCli())
+
+        self.assertTrue(result[(PROSE_WITH_AN_APOSTROPHE_AFTER_A_FLAG, ".txt")].gave_up, fixed_at_the_source("test_the_vet_reads_a_prose_line_fully", "the .md suffix of prose units in extract_units.markdown_units"))
+
+    def test_the_vet_reads_a_prose_line_fully(self):
+        span = read_units.Span("Markdown", 1, extract_units.markdown_units(PROSE_WITH_AN_APOSTROPHE_AFTER_A_FLAG))
+
+        [outcomes] = read_units.read_spans([span], vetting.SkillSpectorCli(), [])
+
+        self.assertEqual([outcome.rule for outcome in outcomes], [read_units.COMPLETE])
 
 
 def sample_name(entry):

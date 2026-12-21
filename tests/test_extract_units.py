@@ -102,17 +102,17 @@ class MarkdownUnits(unittest.TestCase):
     def test_each_prose_line_is_a_unit_at_its_line(self):
         units = extract_units.markdown_units("# Title\n\n*\"Is this right?\"* it asks.\n")
 
-        self.assertEqual(units, [Unit(1, "# Title"), Unit(3, '*"Is this right?"* it asks.')])
+        self.assertEqual(units, [Unit(1, "# Title", ".md"), Unit(3, '*"Is this right?"* it asks.', ".md")])
 
     def test_a_fenced_block_goes_to_the_reader_for_its_language(self):
         units = extract_units.markdown_units('Intro\n```ts\nconst a = 1;\nconst b = "two";\n```\n')
 
-        self.assertEqual(units, [Unit(1, "Intro"), Unit(4, "two")])
+        self.assertEqual(units, [Unit(1, "Intro", ".md"), Unit(4, "two")])
 
     def test_a_fenced_block_in_a_language_with_no_reader_is_one_unit(self):
         units = extract_units.markdown_units("```bash\nset -e\nmake\n```\nAfter\n")
 
-        self.assertEqual(units, [Unit(2, "set -e\nmake"), Unit(5, "After")])
+        self.assertEqual(units, [Unit(2, "set -e\nmake"), Unit(5, "After", ".md")])
 
     def test_a_tilde_fence_closes_only_at_a_tilde_fence(self):
         units = extract_units.markdown_units("~~~\none\n```\ntwo\n~~~\n")
@@ -127,7 +127,7 @@ class MarkdownUnits(unittest.TestCase):
     def test_a_line_with_backticks_after_its_opening_backticks_is_prose(self):
         units = extract_units.markdown_units("```run``` this\nnext\n")
 
-        self.assertEqual(units, [Unit(1, "```run``` this"), Unit(2, "next")])
+        self.assertEqual(units, [Unit(1, "```run``` this", ".md"), Unit(2, "next", ".md")])
 
     def test_words_after_a_fence_s_language_are_a_unit(self):
         units = extract_units.markdown_units("```bash title=run this\nmake\n```\n")
