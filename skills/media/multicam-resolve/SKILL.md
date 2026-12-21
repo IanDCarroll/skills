@@ -30,7 +30,7 @@ Done when you know whether a user reference exists, and can name the ask as coac
 ## Sync cameras to the recorder
 
 1. **Inventory**: list every clip per camera and per recorder take, in recording order. A camera that stopped and restarted (a card change, a battery, heat) has a clip for each run, and each one syncs on its own.
-2. **Sync by waveform**: sync each camera clip to the recorder by matching its scratch audio to the recorder's waveform, using Resolve's audio sync. A sharp sound near the start (a clap, a slate, a cue) gives the match something to find.
+2. **Sync by waveform**: sync each camera clip to the recorder with Resolve's Auto Sync Audio, Based on Waveform, which matches the camera's scratch audio to the recorder's sound. A sharp sound near the start (a clap, a slate, a cue) gives the match something to find.
 3. **Check both ends**: on a long recording a camera's clock and the recorder's clock drift apart. Have the user check sync near the start and near the end of each clip. If the end has slipped, split the clip at a quiet moment and sync each part.
 4. **Check the far cameras**: this assumes the recorder sits near the stage, so its sound arrives with almost no delay. Sound reaches a back-of-house camera's microphone later than light reaches its lens, by one frame for every 11 m (36 ft) at 30 frames per second. Syncing that late scratch audio to the recorder moves the clip earlier, so its picture runs ahead of the sound by the same amount. Have the user check lips or a sharp visible action against the recorder on that angle, and slide the angle later by whole frames until it reads as in sync.
 5. **Build the multicam clip**: only once every angle is in sync, make the multicam clip from the synced clips, with the recorder as its sound.
@@ -48,12 +48,12 @@ Done when, at the reference moment, every source reads the same on the meter.
 
 Audio comes before color: finish this stage before you start on the angles' color.
 
-1. **Learn the noise**: on a quiet stretch where only the room is heard, with no dialogue or music, have the user let Resolve's noise reduction learn the noise, then apply it to the recorder's tracks.
-2. **Find reflections**: have the user set one EQ band narrow and at high gain and sweep it slowly across the frequencies. Where the room rings or a reflection jumps out, they cut that frequency, then set the sweep band back.
-3. **Compress gently**: a compressor with a soft knee, to even out the dynamics without the compression being heard.
-4. **Limit the master**: a limiter on the master bus, so no peak clips.
-5. **Listen twice**: have the user listen on good headphones first, then on poor earbuds, and tell you what stood out on each. Fix what they report and listen again.
-6. **Ride the meter to the target**: have the user play it through with the loudness meter in view and ride the level so it lands on the delivery loudness target from their reference, as gain on the timeline so it stays changeable in Resolve.
+1. **Learn the noise**: on a stretch where only the room is heard, with no dialogue or music, have the user run the Learn pass of Resolve's Noise Reduction on the recorder's tracks.
+2. **Find the room's resonances**: have the user set one EQ band narrow and boosted high, and sweep it slowly across the frequencies. Where one frequency rings or booms louder than the rest, they cut it with a narrow band, then set the sweep band back.
+3. **Compress gently**: a compressor with a soft knee and a low ratio evens out the loud and quiet passages. Have the user lower the ratio until they no longer hear it working.
+4. **Limit the master**: a limiter on the master bus, its ceiling at the true-peak limit from the user's reference, so no peak clips.
+5. **Listen twice**: have the user listen on studio headphones first, then on cheap earbuds, and tell you what stood out on each. Fix what they report and listen again.
+6. **Ride the meter to the target**: the delivery loudness target is in the user's reference; if it is missing, ask. Have the user play it through with the loudness meter in view and ride the level, as gain on the timeline, so it lands on the target.
 
 Done when the user has heard the whole recording on both headphones and earbuds without a problem, and the loudness meter reads the target.
 
