@@ -33,7 +33,8 @@ jobs:
       - name: Install actionlint at its pinned version
         run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
       - name: Lint the workflow files
-        run: "$(go env GOPATH)/bin/actionlint"
+        run: |
+          "$(go env GOPATH)/bin/actionlint"
 
   skills-lock:
     runs-on: ubuntu-latest
