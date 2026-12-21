@@ -69,18 +69,21 @@ def newer_release_tags(commit, listing):
 
 
 def release_tags(listing):
-    """Each release tag's commit, oldest version first.
+    """Each release tag's commit, oldest version first: a release tag ends in a version number.
     An annotated tag's commit is on its peeled line, the one ending ^{}."""
     tags = {}
     for line in listing.splitlines():
         sha, name = line.split("\trefs/tags/")
         tags[name.removesuffix("^{}")] = sha
-    return {name: tags[name] for name in sorted(tags, key=version)}
+    return {name: tags[name] for name in sorted((name for name in tags if VERSION.search(name)), key=version)}
+
+
+VERSION = re.compile(r"\d+(\.\d+)*$")
 
 
 def version(tag):
     """The dotted number a tag ends with, so v1.2.0 and a package's skills@1.2.0 both name version 1.2.0."""
-    return tuple(int(part) for part in re.search(r"\d+(\.\d+)*$", tag).group().split("."))
+    return tuple(int(part) for part in VERSION.search(tag).group().split("."))
 
 
 def record_signature(answer):

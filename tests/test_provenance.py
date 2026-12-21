@@ -169,6 +169,13 @@ class NewerReleaseTags(unittest.TestCase):
 
         self.assertEqual(newer, ["skills@1.2.0"])
 
+    def test_a_tag_with_no_version_number_is_no_release_tag(self):
+        listing = tag_lines({"v1.0.0": "a" * 40, "latest": "c" * 40, "v1.1.0": "b" * 40})
+
+        newer = provenance.newer_release_tags("a" * 40, listing)
+
+        self.assertEqual(newer, ["v1.1.0"])
+
     def test_a_commit_on_no_tag_has_no_newer_tags_to_list(self):
         listing = tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40})
 
