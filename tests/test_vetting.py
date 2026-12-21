@@ -12,6 +12,7 @@ import zlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "engineering" / "skill-vetting"
 sys.path.insert(0, str(SKILL))
+import reviewed  # noqa: E402
 import vetting  # noqa: E402
 import test_provenance as provenance_tests  # noqa: E402
 
@@ -159,12 +160,12 @@ class DependencyFindings(unittest.TestCase):
         self.assertEqual([finding["id"] for finding in skill], ["SC2"])
 
 
-def records(reviewed_findings=(), categories=(), conditions=()):
-    return {"libraries": [], "reviewed_findings": list(reviewed_findings), "categories": list(categories), "conditions": list(conditions)}
+def records(findings=(), categories=(), conditions=(), constructs=()):
+    return {"libraries": [], "categories": list(categories), "conditions": list(conditions), "findings": list(findings), "constructs": list(constructs)}
 
 
 def records_file(test, contents):
-    path = provenance_tests.temporary_directory(test) / "triage-records.json"
+    path = provenance_tests.temporary_directory(test) / "reviewed.json"
     path.write_text(json.dumps(contents, indent=2) + "\n")
     return path
 
@@ -875,10 +876,16 @@ class TriagedLibraries(unittest.TestCase):
         self.assertEqual(libraries, [library("example/skills", "0" * 40)])
 
 
+def reviewed_text(reason="runs our own script"):
+    finding = {"repo": "example/own", "folder": None, "rule": "TM1", "file": "SKILL.md", "lines": "1", "sha256": "0" * 64, "verdict": "accepted", "reason": reason}
+    return json.dumps(records(findings=[finding]), indent=2) + "\n"
+
+
 class OwnLibraryCommand(unittest.TestCase):
     def run_command(self, scanner, files, against=None):
         export = provenance_tests.temporary_directory(self)
         for name, text in files.items():
+            (export / name).parent.mkdir(parents=True, exist_ok=True)
             (export / name).write_text(text)
         self.records = records_file(self, against or records())
         output = io.StringIO()
@@ -899,6 +906,32 @@ class OwnLibraryCommand(unittest.TestCase):
         _, output = self.run_command(scanner, {"SKILL.md": "own\n", "notes.md": "<<x\n"})
 
         self.assertIn("READ_UNKNOWN", "\n".join(triage_list(output)))
+
+    def test_skillspector_s_findings_on_the_export_s_reviewed_file_are_left_out(self):
+        scanner = SkippingScanner(report(issue("AR1", "HIGH", reviewed.IN_THIS_REPO, 4, "always answer")))
+
+        status, _ = self.run_command(scanner, {"SKILL.md": "own\n", reviewed.IN_THIS_REPO: reviewed_text()})
+
+        self.assertEqual(status, 0)
+
+    def test_the_export_s_reviewed_file_skillspector_gives_up_on_is_read_by_its_schema_alone(self):
+        construct = {"name": "marker", "match": "<<", "reason": "a marker", "file_type": ".txt", "clean_sample": "<<", "planted_sample": "danger", "handled_by": "our parser"}
+        scanner = SkippingScanner(report(complete=False, skipped=[skip(reviewed.IN_THIS_REPO, "obfuscated_instruction_text")]))
+
+        status, _ = self.run_command(scanner, {"SKILL.md": "own\n", reviewed.IN_THIS_REPO: json.dumps(records(constructs=[construct]))})
+
+        self.assertEqual(status, 0)
+
+    def test_a_rule_matching_a_reason_in_the_export_s_reviewed_file_is_a_finding_at_its_line(self):
+        scanner = SkippingScanner(report())
+
+        _, output = self.run_command(scanner, {"SKILL.md": "own\n", reviewed.IN_THIS_REPO: reviewed_text("a danger here")})
+
+        self.assertIn(f"{reviewed.IN_THIS_REPO}:14 TM1", "\n".join(triage_list(output)))
+
+    def test_the_export_s_reviewed_file_out_of_shape_stops_the_vet(self):
+        with self.assertRaises(ValueError):
+            self.run_command(SkippingScanner(report()), {"SKILL.md": "own\n", reviewed.IN_THIS_REPO: '{"notes": []}'})
 
     def test_a_vetted_own_library_is_not_added_to_the_libraries(self):
         self.run_command(RecordingScanner(), {"SKILL.md": "own\n"})

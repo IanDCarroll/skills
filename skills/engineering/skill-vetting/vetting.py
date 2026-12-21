@@ -20,10 +20,11 @@ import extract_units
 import provenance
 import read_images
 import read_units
+import reviewed
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCANNER = HERE / ".venv" / "bin" / "skillspector"
-RECORDS = HERE / "triage-records.json"
+RECORDS = reviewed.FILE
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
 LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
@@ -68,7 +69,7 @@ def unrecorded_findings(findings, records, repo, folder=None, library_skills=fro
     """A recorded finding is matched by library, rule, file and the SHA-256 of the whole text it flagged, so it survives a moved line
     and a new line carrying the same command holds; the library is its repo and the folder it lives in, so a record cannot match
     the same path in another folder. A reviewed category passes its rule in every library."""
-    recorded = {(match["rule"], match["file"], match["sha256"]) for match in records["reviewed_findings"] if (match["repo"], match["folder"]) == (repo, folder)}
+    recorded = {(match["rule"], match["file"], match["sha256"]) for match in records["findings"] if (match["repo"], match["folder"]) == (repo, folder)}
     allowed = {entry["rule"] for entry in records["categories"]}
     return [issue for issue in findings if issue["id"] not in allowed and (issue["id"], issue["location"]["file"], digest(issue["flagged_line"])) not in recorded and not names_a_skill_in_library(issue, records, library_skills)]
 
@@ -172,13 +173,25 @@ def read_texts(tree, skips, scanner):
     """Every span SkillSpector gave up on, read in one batched scan of their units; each outcome is a finding the vet reports."""
     paths = list(dict.fromkeys(skip["path"] for skip in skips))
     read = read_units.read_spans([text_span(tree, path) for path in paths], scanner, read_units.load_known_harmless())
+    return [issue for path, outcomes in zip(paths, read) for issue in outcome_issues(tree, path, outcomes)]
+
+
+def outcome_issues(tree, path, outcomes):
+    """A passing reading covers the whole file; a finding or an unknown is at its line, an unknown keyed to its unit's text."""
     issues = []
-    for path, outcomes in zip(paths, read):
-        lines = whole_file(tree, path)
-        for outcome in outcomes:
-            at = lines if outcome.rule in read_units.PASSING else LineRange(outcome.line, outcome.line)
-            issues.append(vet_issue(outcome.rule, outcome.severity, path, at, outcome.evidence, outcome.text if outcome.rule == read_units.UNKNOWN else flagged_lines(tree, path, at)))
+    for outcome in outcomes:
+        at = whole_file(tree, path) if outcome.rule in read_units.PASSING else LineRange(outcome.line, outcome.line)
+        issues.append(vet_issue(outcome.rule, outcome.severity, path, at, outcome.evidence, outcome.text if outcome.rule == read_units.UNKNOWN else flagged_lines(tree, path, at)))
     return issues
+
+
+def read_reviewed_file(tree, path, report, scanner):
+    """The own library's reviewed file is read by its strict schema in place of SkillSpector: its shape is checked, failing loudly,
+    and only its reasons are scanned, as prose."""
+    text = file_text(tree, path)
+    reviewed.check(reviewed.parsed(text))
+    [outcomes] = read_units.read_spans([read_units.Span("reviewed-file", 1, reviewed.reason_units(text))], scanner, read_units.load_known_harmless())
+    return report | {"issues": [issue for issue in report["issues"] if issue["location"]["file"] != path] + outcome_issues(tree, path, outcomes)}
 
 
 def read_image(tree, path):
@@ -193,9 +206,10 @@ READ_KINDS = TEXT_SKIPS | IMAGE_SKIPS
 """The kinds of skip the vet reads: text SkillSpector gave up on, by our reader for the file's type, and images by their format."""
 
 
-def read_skipped_files(tree, report, scanner):
-    """Each skipped file is read by the reader for its kind, and each finding the library scan has not reported is added."""
-    skips = skipped_files(report)
+def read_skipped_files(tree, report, scanner, read_already=None):
+    """Each skipped file is read by the reader for its kind, unless the vet has read it already, and each finding the library scan
+    has not reported is added."""
+    skips = [skip for skip in skipped_files(report) if skip["path"] != read_already]
     reported = {(issue["id"], issue["location"]["file"], issue["location"]["start_line"]) for issue in report["issues"]}
     read = read_texts(tree, [skip for skip in skips if skip["reason_code"] in TEXT_SKIPS], scanner)
     read += [found for path in dict.fromkeys(skip["path"] for skip in skips if skip["reason_code"] in IMAGE_SKIPS) for found in read_image(tree, path)]
@@ -238,12 +252,19 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
     return results, scan_tree(scanner, tree, second_opinion)
 
 
-def scan_tree(scanner, tree, second_opinion=False):
-    """The library scan, then the vet's reading of every file it skipped."""
+def scan_tree(scanner, tree, second_opinion=False, reviewed_file=None):
+    """The library scan, then the vet's reading of every file it skipped, and of the own library's reviewed file when it is named."""
     scans = [scanner(tree, second_opinion=False)]
     if second_opinion:
         scans.append(scanner(tree, second_opinion=True))
-    return [replace(scan, report=read_skipped_files(tree, read_flagged_text(tree, scan.report), scanner), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
+    return [replace(scan, report=read_tree(tree, scan.report, scanner, reviewed_file), library_skills=library_skills(tree)) if scan.exit_code != 2 else scan for scan in scans]
+
+
+def read_tree(tree, report, scanner, reviewed_file):
+    flagged = read_flagged_text(tree, report)
+    if not (reviewed_file and (tree / reviewed_file).is_file()):
+        return read_skipped_files(tree, flagged, scanner)
+    return read_skipped_files(tree, read_reviewed_file(tree, reviewed_file, flagged, scanner), scanner, read_already=reviewed_file)
 
 
 class SkillSpectorCli:
@@ -358,9 +379,9 @@ def parse(argv):
 
 def main(argv, host, scanner):
     arguments = parse(argv)
-    records = json.loads(arguments.records.read_text())
+    records = reviewed.load(arguments.records)
     if arguments.export:
-        results, scans = [], scan_tree(scanner, arguments.export, arguments.second_opinion)
+        results, scans = [], scan_tree(scanner, arguments.export, arguments.second_opinion, reviewed.IN_THIS_REPO)
     else:
         with tempfile.TemporaryDirectory() as workdir:
             results, scans = vet(host, scanner, arguments.repo, arguments.commit, pathlib.Path(workdir), arguments.maintainer, arguments.marketplace_commit, arguments.declared_fork, arguments.second_opinion, arguments.folder)

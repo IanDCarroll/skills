@@ -8,6 +8,7 @@ import pathlib
 import sys
 
 import read_units
+import reviewed
 import vetting
 
 
@@ -33,8 +34,8 @@ def main(argv, scanner):
     parser.add_argument("--reason", required=True, help="why the finding is a false positive, or why the user accepted it")
     parser.add_argument("--records", type=pathlib.Path, default=vetting.RECORDS)
     arguments = parser.parse_args(argv)
-    records = json.loads(arguments.records.read_text())
-    records["reviewed_findings"] += [{"repo": arguments.repo, "folder": arguments.folder, "rule": arguments.rule, "file": arguments.file, "lines": arguments.lines, "sha256": vetting.digest(text), "verdict": arguments.verdict, "reason": arguments.reason} for text in flagged_texts(arguments, scanner)]
+    records = reviewed.load(arguments.records)
+    records["findings"] += [{"repo": arguments.repo, "folder": arguments.folder, "rule": arguments.rule, "file": arguments.file, "lines": arguments.lines, "sha256": vetting.digest(text), "verdict": arguments.verdict, "reason": arguments.reason} for text in flagged_texts(arguments, scanner)]
     arguments.records.write_text(json.dumps(records, indent=2) + "\n")
     print(f"RECORDED {arguments.repo} {arguments.rule} {arguments.file} {arguments.verdict}: {arguments.reason}")
     return 0

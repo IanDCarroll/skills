@@ -2,15 +2,13 @@
 rules run over every unit of every span in one batched scan, and each span's reading is one outcome: a finding under the rule that
 matched, unknown when a unit still could not be read, known harmless when an entry matched, or complete. Static reading only: no unit is run or shown to a model."""
 import collections
-import json
 import pathlib
 import re
 import tempfile
 import unicodedata
 from typing import NamedTuple
 
-HERE = pathlib.Path(__file__).resolve().parent
-KNOWN_HARMLESS_FILE = HERE / "known-harmless.json"
+import reviewed
 
 COMPLETE = "READ_COMPLETE"
 KNOWN_HARMLESS = "READ_KNOWN_HARMLESS"
@@ -82,8 +80,8 @@ class KnownHarmless(NamedTuple):
     handled_by: str
 
 
-def load_known_harmless(path=KNOWN_HARMLESS_FILE):
-    return [KnownHarmless(**entry) for entry in json.loads(path.read_text())]
+def load_known_harmless(path=reviewed.FILE):
+    return [KnownHarmless(**entry) for entry in reviewed.load(path)["constructs"]]
 
 
 def neutralized(text, entries):

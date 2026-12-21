@@ -286,7 +286,7 @@ class KnownHarmlessList(unittest.TestCase):
             with self.subTest(entry.name):
                 given_up = [gives_up(sample_name(entry), sample) for sample in (entry.clean_sample, entry.planted_sample)]
 
-                self.assertEqual(given_up, [True, True], f"Fixed at the source: confirm with one full run, then set handled_by to SkillSpector for {entry.name} in known-harmless.json.")
+                self.assertEqual(given_up, [True, True], f"Fixed at the source: confirm with one full run, then set handled_by to SkillSpector for {entry.name} in the constructs of reviewed.json.")
 
     def test_our_parser_reads_each_entry_s_clean_sample_as_known_harmless(self):
         for entry in self.entries(read_units.OUR_PARSER):

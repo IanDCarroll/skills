@@ -18,7 +18,7 @@ trap 'rm -rf "$logs"' EXIT
 vet_library() {
   local source="$1" commit="$2" folder status=0
   echo "== $source $commit"
-  folder="$(jq -r --arg repo "$source" '.libraries[] | select(.repo == $repo) | .folder // empty' "$skill/triage-records.json")"
+  folder="$(jq -r --arg repo "$source" '.libraries[] | select(.repo == $repo) | .folder // empty' "$skill/reviewed.json")"
   python3 "$skill/vetting.py" "$source" "$commit" ${folder:+--folder "$folder"} || status=1
   python3 "$skill/provenance.py" releases "$source" "$commit" || status=1
   return "$status"

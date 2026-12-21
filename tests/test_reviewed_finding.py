@@ -27,8 +27,8 @@ class RecordCommand(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.records = pathlib.Path(directory.name) / "triage-records.json"
-        self.records.write_text(json.dumps({"libraries": [], "categories": [], "reviewed_findings": []}))
+        self.records = pathlib.Path(directory.name) / "reviewed.json"
+        self.records.write_text(json.dumps({"libraries": [], "categories": [], "conditions": [], "findings": [], "constructs": []}))
         self.tree = pathlib.Path(directory.name) / "tree"
         (self.tree / "hooks").mkdir(parents=True)
         (self.tree / "hooks" / "block.sh").write_text("#!/bin/sh\n  blocked='git reset --hard'  \n")
@@ -42,7 +42,7 @@ class RecordCommand(unittest.TestCase):
     def test_a_reviewed_finding_is_recorded(self):
         self.record()
 
-        recorded = json.loads(self.records.read_text())["reviewed_findings"]
+        recorded = json.loads(self.records.read_text())["findings"]
 
         self.assertEqual(recorded, [{"repo": "example/skills", "folder": None, "rule": "TM1", "file": "hooks/block.sh", "lines": "2", "sha256": BLOCKED_LINE_SHA256, "verdict": "false_positive", "reason": "a list of commands the hook blocks"}])
 
@@ -54,7 +54,7 @@ class RecordCommand(unittest.TestCase):
     def test_a_reviewed_finding_names_the_folder_its_library_lives_in(self):
         self.record("--folder", "library")
 
-        recorded = json.loads(self.records.read_text())["reviewed_findings"]
+        recorded = json.loads(self.records.read_text())["findings"]
 
         self.assertEqual(recorded[0]["folder"], "library")
 
@@ -66,7 +66,7 @@ class RecordCommand(unittest.TestCase):
     def test_a_finding_judged_real_may_be_recorded_as_accepted(self):
         self.record("--verdict", "accepted")
 
-        recorded = json.loads(self.records.read_text())["reviewed_findings"]
+        recorded = json.loads(self.records.read_text())["findings"]
 
         self.assertEqual(recorded[0]["verdict"], "accepted")
 
@@ -75,14 +75,14 @@ class RecordCommand(unittest.TestCase):
 
         self.record(finding=("TM1", "hooks/block.sh", "2-3"))
 
-        self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["sha256"], ONE_TWO_SHA256)
+        self.assertEqual(json.loads(self.records.read_text())["findings"][0]["sha256"], ONE_TWO_SHA256)
 
     def test_an_unknown_reading_is_recorded_by_the_text_of_the_unit_it_holds(self):
         (self.tree / "run.ts").write_text('const a = "ok", b = "<<x";\n')
 
         self.record(finding=("READ_UNKNOWN", "run.ts", "1"))
 
-        self.assertEqual([found["sha256"] for found in json.loads(self.records.read_text())["reviewed_findings"]], [vetting_digest("<<x")])
+        self.assertEqual([found["sha256"] for found in json.loads(self.records.read_text())["findings"]], [vetting_digest("<<x")])
 
     def test_an_unknown_reading_at_a_line_holding_no_unit_given_up_on_is_refused(self):
         (self.tree / "run.ts").write_text('const a = "ok";\n')
@@ -95,7 +95,7 @@ class RecordCommand(unittest.TestCase):
 
         self.record(finding=("IMAGE_TEXT", "logo.png", "1"))
 
-        self.assertEqual(json.loads(self.records.read_text())["reviewed_findings"][0]["sha256"], vetting_digest("tEXt chunk Comment: made with a drawing tool"))
+        self.assertEqual(json.loads(self.records.read_text())["findings"][0]["sha256"], vetting_digest("tEXt chunk Comment: made with a drawing tool"))
 
 
 class UnitScanner:
