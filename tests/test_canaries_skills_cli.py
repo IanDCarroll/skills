@@ -180,7 +180,7 @@ class CanaryTestCase(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.fixtures = pathlib.Path(folder.name) / "fixtures"
         self.project = pathlib.Path(folder.name) / "project"
-        (self.project / ".git" / "info").mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.project)], check=True)
         (self.project / "home").mkdir()
         matt_pocock_library(self.fixtures)
         pstack_library(self.fixtures)

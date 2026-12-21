@@ -198,9 +198,11 @@ def restore(project, shell):
         shell.run(["bash", str(PSTACK_GLUE), "--missing", commit], project)
 
 
-def exclude(project):
-    """Appends each line of EXCLUDED the checkout's .git/info/exclude lacks, which git reads and never commits."""
-    path = project / ".git" / "info" / "exclude"
+def exclude(project, shell):
+    """Appends each line of EXCLUDED the checkout's info/exclude lacks, which git reads and never commits. Git names the
+    file, since .git is a file in a worktree or submodule."""
+    path = project / shell.read(["git", "rev-parse", "--git-path", "info/exclude"], project).strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
     lines = path.read_text().splitlines() if path.exists() else []
     path.write_text("".join(f"{line}\n" for line in lines + [line for line in EXCLUDED if line not in lines]))
 
@@ -216,7 +218,7 @@ def install(addition, project, shell):
     else:
         restore(project, shell)
     if project != THIS_REPO:
-        exclude(project)
+        exclude(project, shell)
     shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
 
 

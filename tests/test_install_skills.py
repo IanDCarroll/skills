@@ -155,6 +155,9 @@ class FakeShell:
         self.ran.append((command, cwd))
 
     def read(self, command, cwd):
+        """Answers the skills CLI's listing, and runs any other command, such as git's, for real."""
+        if command[:len(install_skills.skills())] != install_skills.skills():
+            return install_skills.Shell().read(command, cwd)
         self.ran.append((command, cwd))
         return listing(*self.listed)
 
@@ -169,9 +172,12 @@ def skills_arguments(shell):
 
 
 class Project:
-    def __init__(self, folder, lock=None):
+    """A git checkout; with a git folder, its .git is a file naming that folder, as in a worktree or submodule."""
+
+    def __init__(self, folder, lock=None, git_folder=None):
         self.root = pathlib.Path(folder)
-        (self.root / ".git" / "info").mkdir(parents=True)
+        separate = ["--separate-git-dir", str(git_folder)] if git_folder else []
+        subprocess.run(["git", "init", "-q", *separate, str(self.root)], check=True)
         if lock is not None:
             (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
 
@@ -347,11 +353,29 @@ class Exclude(unittest.TestCase):
     def test_a_restore_into_another_project_keeps_what_it_installs_out_of_git(self):
         self.assertEqual(excluded_after(lock={"tdd": locked(MATT_POCOCK)}), EXCLUDED)
 
+    def test_an_install_where_git_is_a_file_keeps_what_it_installs_out_of_git_in_the_folder_it_names(self):
+        with tempfile.TemporaryDirectory() as folder, tempfile.TemporaryDirectory() as git_folder:
+            Project(folder, git_folder=pathlib.Path(git_folder) / "checkout").install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertEqual((pathlib.Path(git_folder) / "checkout" / "info" / "exclude").read_text().splitlines()[-len(EXCLUDED):], EXCLUDED)
+
+    def test_an_install_into_a_checkout_without_an_info_folder_makes_one_for_the_exclude(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Project(folder)
+            shutil.rmtree(project.root / ".git" / "info")
+
+            project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertEqual((project.root / ".git" / "info" / "exclude").read_text().splitlines(), EXCLUDED)
+
     def test_an_install_into_this_repo_leaves_its_exclude_alone(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(install_skills, "THIS_REPO", pathlib.Path(folder)):
-            Project(folder).install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+            project = Project(folder)
+            (project.root / ".git" / "info" / "exclude").write_text("# this repo's own\n")
 
-            self.assertFalse((pathlib.Path(folder) / ".git" / "info" / "exclude").exists())
+            project.install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
+
+            self.assertEqual((project.root / ".git" / "info" / "exclude").read_text(), "# this repo's own\n")
 
 
 class Bundle(unittest.TestCase):
