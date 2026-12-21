@@ -123,6 +123,50 @@ class GuardGit(GuardTestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_a_commit_by_an_inline_alias_that_skips_hooks_is_blocked(self):
+        result = self.run_guard('git -c alias.save=commit save -n -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_by_a_configured_alias_that_skips_hooks_is_blocked(self):
+        repository = make_repository(self)
+        git(repository, "config", "alias.save", "commit -n")
+
+        result = run_guard_in(repository, 'git save -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_by_a_shell_alias_that_skips_hooks_is_blocked(self):
+        repository = make_repository(self)
+        git(repository, "config", "alias.save", "!git commit -n")
+
+        result = run_guard_in(repository, 'git save -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_an_alias_named_for_a_git_command_is_ignored_as_git_ignores_it(self):
+        repository = make_repository(self)
+        git(repository, "config", "alias.status", "commit -n")
+
+        result = run_guard_in(repository, "git status")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_git_command_whose_quoting_the_guard_cannot_read_is_blocked(self):
+        result = self.run_guard("cat <<EOF > notes.txt\nit's done\nEOF\ngit commit -n -m x")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_the_unreadable_command_block_message_says_to_run_git_on_its_own(self):
+        result = self.run_guard("cat <<EOF > notes.txt\nit's done\nEOF\ngit commit -m x")
+
+        self.assertRegex(result.stderr, r"(?i)on its own")
+
+    def test_a_command_with_no_git_whose_quoting_the_guard_cannot_read_is_allowed(self):
+        result = self.run_guard("cat <<EOF > notes.txt\nit's done\nEOF")
+
+        self.assertEqual(result.returncode, 0)
+
 
 class GuardHooksPath(GuardTestCase):
     def test_a_command_that_points_hooks_away_for_one_run_is_blocked(self):
@@ -194,6 +238,11 @@ class GuardHooksPath(GuardTestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_pointing_hooks_away_by_config_variables_exported_earlier_in_the_command_is_blocked(self):
+        result = self.run_guard('export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null; git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
 
 class GuardHooksEnvironment(GuardTestCase):
     def test_a_commit_with_husky_turned_off_is_blocked(self):
@@ -220,6 +269,16 @@ class GuardHooksEnvironment(GuardTestCase):
         result = self.run_guard('GIT_AUTHOR_NAME=Someone git commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 0)
+
+    def test_a_commit_after_exporting_husky_turned_off_is_blocked(self):
+        result = self.run_guard('export HUSKY=0 && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_assigning_husky_turned_off_is_blocked(self):
+        result = self.run_guard('HUSKY=0; git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
 
 
 class GuardForcePush(GuardTestCase):
@@ -367,6 +426,62 @@ class GuardMain(unittest.TestCase):
         result = run_guard_in(make_repository(self), 'git checkout main -- notes.md && git commit -m "Add a thing"')
 
         self.assertEqual(result.returncode, 0)
+
+    def test_a_commit_after_switching_to_main_by_another_path_to_the_same_repository_is_blocked(self):
+        result = run_guard_in(make_repository(self), 'git -C . switch main && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_changing_into_a_repository_on_main_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'cd {repository_on_main} && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_change_of_directory_inside_a_subshell_ends_with_it(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(repository_on_main, f'(cd {make_repository(self)}) && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_changing_into_a_directory_named_by_a_variable_is_blocked(self):
+        result = run_guard_in(make_repository(self), 'cd "$ELSEWHERE" && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_rebase_that_names_main_from_another_branch_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git rebase feature main")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_rebase_onto_another_base_that_names_main_is_blocked(self):
+        result = run_guard_in(make_repository(self), "git rebase --onto feature feature main")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_rebase_that_names_another_branch_from_main_is_allowed(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git rebase main feature")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_a_commit_by_an_inline_alias_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'git -c alias.save=commit save -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_by_a_configured_alias_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+        git(repository, "config", "alias.save", "commit")
+
+        result = run_guard_in(repository, 'git save -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
 
     def test_a_push_of_main_from_another_branch_is_blocked(self):
         result = run_guard_in(make_repository(self), "git push origin main")

@@ -3,11 +3,15 @@
 A Claude Code PreToolUse hook on the Bash tool. It reads the hook's JSON
 payload on stdin, finds each git command in tool_input.command, and checks it
 against every rule in RULES. The first rule that objects blocks the call: its
-message goes to stderr and the script exits 2. Otherwise it exits 0 silently,
-leaving the call to the normal permission flow."""
+message goes to stderr and the script exits 2. A line naming git that the
+guard can't read, by its quoting or a directory only the shell would expand,
+is blocked too. Otherwise it exits 0 silently, leaving the call to the normal
+permission flow. It follows the line as the shell runs it: cd, exported and
+assigned variables, subshells, and git aliases."""
 import dataclasses
 import json
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -30,6 +34,23 @@ TRACK_OPTIONS = {"-t", "--track"}
 DETACH_OPTIONS = {"-d", "--detach"}
 UNKNOWN_BRANCH = "@{-}"
 DETACHED = "(detached HEAD)"
+UNREADABLE_MESSAGE = "Blocked: the guard can't read this command line, so it can't check its git commands. Run each git command on its own, with plain quoting and no variables in the paths it names."
+GIT_WORD = re.compile(r"\bgit\b")
+REBASE_FLAGS_WITH_VALUES = "sXxC"
+REBASE_LONG_OPTIONS_WITH_VALUES = {"--onto", "--strategy", "--strategy-option", "--exec"}
+REBASE_ACTIONS = {"--continue", "--abort", "--skip", "--quit", "--edit-todo", "--show-current-patch"}
+
+
+class Unreadable(Exception):
+    """A command line whose effect the guard can't tell before it runs."""
+
+
+@dataclasses.dataclass
+class Shell:
+    """Where the next command in the line runs, what it inherits, and the aliases already expanded on the way there."""
+    directory: str
+    environment: dict
+    aliases: frozenset = frozenset()
 
 
 @dataclasses.dataclass
@@ -202,28 +223,47 @@ def pushes_every_branch(git):
 
 
 def branches_changed(git, current_branch):
+    if git.subcommand == "rebase":
+        return [rebased_branch(git) or current_branch]
     refspecs = positional_arguments(git.arguments, PUSH_FLAGS_WITH_VALUES, PUSH_LONG_OPTIONS_WITH_VALUES)[1:] if git.subcommand == "push" else []
     destinations = [refspec.split(":")[-1].removeprefix("refs/heads/") for refspec in refspecs] or [current_branch]
     return [current_branch if destination == "HEAD" else destination for destination in destinations]
 
 
+def rebased_branch(git):
+    """The branch a rebase names, which it switches to before rebasing, or None when it rebases the current one."""
+    if git.subcommand != "rebase" or REBASE_ACTIONS & set(git.arguments):
+        return None
+    positional = positional_arguments(git.arguments, REBASE_FLAGS_WITH_VALUES, REBASE_LONG_OPTIONS_WITH_VALUES)
+    named = positional[:1] if "--root" in git.arguments else positional[1:2]
+    return named[0].removeprefix("refs/heads/") if named else None
+
+
 RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_pushes, opts_in_to_trunk_based_work, changes_main]
 
 
-def git_commands(command_line, directory):
-    """Each git command in order, each knowing the branch an earlier command in the line switched its directory to."""
+def git_commands(command_line, directory, read=read_git):
+    """Each git command in order, each knowing the branch an earlier command in the line switched its repository to."""
     switched = {}
-    for git in git_commands_as_written(command_line, directory):
-        git.switched_to = switched.get(git.directory)
+    for git in git_commands_as_written(command_line, Shell(directory, {}), read):
+        where = repository(git.directory, read)
+        git.switched_to = switched.get(where)
         target = branch_switched_to(git)
         if target:
-            switched[git.directory] = target
+            switched[where] = target
         yield git
 
 
+def repository(directory, read):
+    """The work tree a directory is in, so every path to one repository names it alike."""
+    return read(directory, "rev-parse", "--show-toplevel") or os.path.realpath(directory)
+
+
 def branch_switched_to(git):
-    """The branch a checkout or switch leaves the directory on, UNKNOWN_BRANCH when only running it would tell, or None when it
-    switches no branch."""
+    """The branch a checkout, switch or rebase leaves the directory on, UNKNOWN_BRANCH when only running it would tell, or None
+    when it switches no branch."""
+    if git.subcommand == "rebase":
+        return rebased_branch(git)
     if git.subcommand not in ("checkout", "switch") or "--" in git.arguments:
         return None
     for index, argument in enumerate(git.arguments):
@@ -246,24 +286,65 @@ def branch_switched_to(git):
     return positional[0]
 
 
-def git_commands_as_written(command_line, directory):
+def git_commands_as_written(command_line, shell, read):
+    """Each git command as the line runs it; a subshell's changes of directory and environment end with it."""
     lexer = shlex.shlex(command_line, posix=True, punctuation_chars=True)
     lexer.whitespace_split = True
+    shells = [shell]
     segment = []
     for token in lexer:
         if set(token) <= set(";&|()"):
-            yield from git_command_in(segment, directory)
+            yield from segment_commands(segment, shells[-1], read)
             segment = []
+            shells = shells_after(shells, token)
         else:
             segment.append(token)
-    yield from git_command_in(segment, directory)
+    yield from segment_commands(segment, shells[-1], read)
 
 
-def git_command_in(tokens, directory):
+def shells_after(shells, token):
+    for character in token:
+        if character == "(":
+            shells = shells + [dataclasses.replace(shells[-1], environment=dict(shells[-1].environment))]
+        elif character == ")" and len(shells) > 1:
+            shells = shells[:-1]
+    return shells
+
+
+def segment_commands(tokens, shell, read):
+    """A cd or an assignment changes the shell the later commands run in; any other segment may hold a git command."""
+    if tokens[:1] == ["cd"]:
+        shell.directory = changed_directory(shell.directory, [token for token in tokens[1:] if token == "-" or not token.startswith("-")])
+    elif tokens[:1] == ["export"] or (tokens and all(is_assignment(token) for token in tokens)):
+        shell.environment |= assignments(tokens)
+    else:
+        yield from git_command_in(tokens, shell, read)
+
+
+def changed_directory(directory, operands):
+    target = operands[0] if operands else "~"
+    if target == "-":
+        raise Unreadable(target)
+    return resolved_directory(directory, target)
+
+
+def resolved_directory(directory, path):
+    """A path the line names; one the shell would expand first can't be told before it runs."""
+    if any(character in path for character in "$`"):
+        raise Unreadable(path)
+    return os.path.join(directory, os.path.expanduser(path))
+
+
+def assignments(tokens):
+    return dict(token.split("=", 1) for token in tokens if is_assignment(token))
+
+
+def git_command_in(tokens, shell, read):
     positions = [index for index, token in enumerate(tokens) if token == "git" or token.endswith("/git")]
     if not positions:
         return
-    environment = dict(token.split("=", 1) for token in tokens[:positions[0]] if is_assignment(token))
+    environment = shell.environment | assignments(tokens[:positions[0]])
+    directory = shell.directory
     rest = tokens[positions[0] + 1:]
     configuration = []
     while rest and rest[0].startswith("-"):
@@ -271,7 +352,7 @@ def git_command_in(tokens, directory):
         if option in GLOBAL_OPTIONS_WITH_VALUES and rest:
             value = rest.pop(0)
             if option == "-C":
-                directory = os.path.join(directory, value)
+                directory = resolved_directory(directory, value)
             if option == "-c":
                 key, _, setting = value.partition("=")
                 configuration.append((key, setting))
@@ -280,7 +361,31 @@ def git_command_in(tokens, directory):
         elif option.startswith("--config-env="):
             configuration.append((option.removeprefix("--config-env=").partition("=")[0], None))
     if rest:
-        yield GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration, environment=environment)
+        git = GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration, environment=environment)
+        yield from expanded(git, shell.aliases, read)
+
+
+def expanded(git, aliases, read):
+    """The command an alias stands for, as git runs it. git ignores an alias named for one of its commands, and runs a shell
+    alias as a command line with the alias's arguments after it."""
+    name = git.subcommand.lower()
+    body = None if name in aliases else alias_for(git, read)
+    if body is None:
+        yield git
+    elif body.startswith("!"):
+        line = " ".join([body[1:], shlex.join(git.arguments)])
+        yield from git_commands_as_written(line, Shell(git.directory, git.environment, aliases | {name}), read)
+    else:
+        words = shlex.split(body)
+        yield from expanded(dataclasses.replace(git, subcommand=words[0], arguments=words[1:] + git.arguments), aliases | {name}, read)
+
+
+def alias_for(git, read):
+    if git.subcommand in read(git.directory, "--list-cmds=main,others").split():
+        return None
+    key = f"alias.{git.subcommand.lower()}"
+    inline = [value for setting, value in git.configuration if setting.lower() == key and value is not None]
+    return inline[-1] if inline else read(git.directory, "config", "--get", key) or None
 
 
 def is_assignment(token):
@@ -290,7 +395,15 @@ def is_assignment(token):
 
 def main():
     payload = json.load(sys.stdin)
-    for git in git_commands(payload["tool_input"]["command"], payload["cwd"]):
+    command_line = payload["tool_input"]["command"]
+    try:
+        commands = list(git_commands(command_line, payload["cwd"]))
+    except (ValueError, Unreadable):
+        if GIT_WORD.search(command_line):
+            print(UNREADABLE_MESSAGE, file=sys.stderr)
+            return 2
+        return 0
+    for git in commands:
         for rule in RULES:
             message = rule(git)
             if message:
