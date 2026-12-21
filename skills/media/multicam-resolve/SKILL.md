@@ -62,7 +62,7 @@ Done when the user has heard the whole recording on both headphones and earbuds 
 1. **Balance the hero camera first**: have the user balance the hero camera's white, exposure and contrast by the scopes. Every other angle is matched to it.
 2. **Match each other angle to the hero**: one angle at a time, have the user match it to the hero camera by the scopes first, then by eye on the same moment, and tell you what still differs.
 3. **Share one noise-reduction node**: put noise reduction in a node shared by every clip. Keep it off while working, since it slows playback, and turn it on before rendering.
-4. **Share one look per lighting state**: give each lighting state of the show its own shared look, the blue-outs between scenes included. The look supports the lighting design as the audience saw it; it does not redesign it.
+4. **Share one look per lighting state**: give each lighting state of the show its own shared look, the blue-outs between scenes included. Each look reproduces the lighting as the audience saw it.
 
 Applying a shared node or look to many clips is a batch change: follow Safe batch changes.
 
@@ -72,9 +72,9 @@ Done when every angle matches the hero camera by the scopes and by the user's ey
 
 1. **Cut at lighting changes first**: a change of lighting state marks a change in the show, so place a cut at each one before any other cut.
 2. **Then cut on motion**: within each stretch, change angle on a movement, such as an actor's cross, turn or entrance, so the cut hides in the motion.
-3. **Reframe within the delivery resolution**: a reframe may crop into an angle only as far as its source still fills the delivery resolution from the user's reference, never scaling the picture up past it.
+3. **Reframe within the delivery resolution**: a reframe may crop into an angle only as far as its source still has a pixel for every pixel of the delivery resolution in the user's reference. A 3840-pixel-wide source delivered 1920 pixels wide can be cropped to half its width.
 
-Done when every lighting change has its cut, the cuts between them fall on motion, and no reframe scales a source past the delivery resolution.
+Done when every lighting change has its cut, the cuts between them fall on motion, and every reframed angle still has a source pixel for every delivered pixel.
 
 ## Safe batch changes
 
