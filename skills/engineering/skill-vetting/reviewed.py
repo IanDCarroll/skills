@@ -1,6 +1,6 @@
 """What the user reviewed, in one file: the libraries vetted, the rule categories and conditions that pass, each reviewed finding,
 and each construct known to make SkillSpector give up while being harmless. It is read with a strict schema: every field but a
-reason is checked by its shape and an unknown field fails, so only the reasons are prose for the vet to scan."""
+reason and a construct's match is checked by its shape and an unknown field fails, so only those are prose for the vet to scan."""
 import json
 import pathlib
 import re
@@ -82,14 +82,16 @@ def load(path=FILE):
 
 
 KEY_COLON = re.compile(r"\s*:")
+PROSE_FIELDS = ("reason", "match")
+"""The fields whose shape is no guard: a reason takes any prose, and almost any prose compiles as a regular expression."""
 
 
-def reason_units(text):
-    """Each reason's value at its line. Outside its strings a JSON document holds no quote, so a string followed by a colon is a key."""
-    units, after_reason_key = [], False
+def prose_units(text):
+    """Each prose field's value at its line. Outside its strings a JSON document holds no quote, so a string followed by a colon is a key."""
+    units, after_prose_key = [], False
     for match in JSON_STRING.finditer(text):
         is_key = KEY_COLON.match(text, match.end()) is not None
-        if after_reason_key and not is_key:
+        if after_prose_key and not is_key:
             units.append(Unit(line_at(text, match.start()), json.loads(match.group())))
-        after_reason_key = is_key and json.loads(match.group()) == "reason"
+        after_prose_key = is_key and json.loads(match.group()) in PROSE_FIELDS
     return units

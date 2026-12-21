@@ -147,7 +147,7 @@ A well-kept library still has findings: most land on prose in Markdown. So every
 - **`libraries`**: the libraries the user has triaged, each by repo and folder with the commit it was triaged at. `vetting.py` keeps it: a `VETTED` run records the scanned commit, replacing the library's entry when it has one, and a `HELD` or `STOPPED` run leaves it unchanged.
 - **`constructs`**: the known-harmless constructs described under the readings above.
 
-`reviewed.py` reads the file by a strict schema: each field but a reason is checked by its shape, an unknown or missing field fails, and a repeated key fails. When the vet scans this repo's own export, it reads the export's `reviewed.json` by that schema in place of SkillSpector, and scans only its reasons, as prose. So a reason paraphrases what was reviewed and never quotes the words that trigger a rule.
+`reviewed.py` reads the file by a strict schema: each field but a reason and a construct's match is checked by its shape, an unknown or missing field fails, and a repeated key fails. When the vet scans this repo's own export, it reads the export's `reviewed.json` by that schema in place of SkillSpector, and scans only its reasons and its constructs' matches, as prose, since almost any prose compiles as a regular expression. So a reason paraphrases what was reviewed and never quotes the words that trigger a rule.
 
 A new library holds on every finding until each is triaged, and that is intended: a record suppresses one finding in one library, never a whole class. When a large group of findings shares one cause, triage may propose a rule category for the user's review.
 

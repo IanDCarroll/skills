@@ -78,21 +78,28 @@ class Load(unittest.TestCase):
         self.assertLessEqual(names, set(CONSTRUCT_SAMPLES))
 
 
-class ReasonUnits(unittest.TestCase):
-    def test_each_reason_is_a_unit_at_its_line(self):
-        text = json.dumps(document(findings=[FINDING], constructs=[CONSTRUCT]), indent=2)
+class ProseUnits(unittest.TestCase):
+    def test_each_reason_is_a_unit(self):
+        text = json.dumps(document(findings=[FINDING]), indent=2)
 
-        units = reviewed.reason_units(text)
+        units = reviewed.prose_units(text)
 
-        self.assertEqual([unit.text for unit in units], ["runs our own script", "names a timeout"])
+        self.assertEqual([unit.text for unit in units], ["runs our own script"])
+
+    def test_a_construct_s_match_is_a_unit(self):
+        text = json.dumps(document(constructs=[CONSTRUCT | {"match": "any words at all|x"}]), indent=2)
+
+        units = reviewed.prose_units(text)
+
+        self.assertIn("any words at all|x", [unit.text for unit in units])
 
     def test_a_reason_unit_is_at_the_line_of_its_reason(self):
         text = '{\n  "findings": [\n    {\n      "reason": "why"\n    }\n  ]\n}'
 
-        self.assertEqual(reviewed.reason_units(text), [Unit(4, "why")])
+        self.assertEqual(reviewed.prose_units(text), [Unit(4, "why")])
 
     def test_a_value_that_reads_reason_is_no_reason(self):
-        self.assertEqual(reviewed.reason_units('{"name": "reason", "file": "x"}'), [])
+        self.assertEqual(reviewed.prose_units('{"name": "reason", "file": "x"}'), [])
 
 
 if __name__ == "__main__":

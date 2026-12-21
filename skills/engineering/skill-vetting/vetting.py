@@ -203,10 +203,10 @@ def outcome_issues(tree, path, outcomes):
 
 def read_reviewed_file(tree, path, report, scanner):
     """The own library's reviewed file is read by its strict schema in place of SkillSpector: its shape is checked, failing loudly,
-    and only its reasons are scanned, as prose."""
+    and only its prose, the reasons and the constructs' matches, is scanned."""
     text = file_text(tree, path)
     reviewed.check(reviewed.parsed(text))
-    [outcomes] = read_units.read_spans([read_units.Span("reviewed-file", 1, reviewed.reason_units(text))], scanner, read_units.load_known_harmless())
+    [outcomes] = read_units.read_spans([read_units.Span("reviewed-file", 1, reviewed.prose_units(text))], scanner, read_units.load_known_harmless())
     return report | {"issues": [issue for issue in report["issues"] if issue["location"]["file"] != path] + outcome_issues(tree, path, outcomes)}
 
 

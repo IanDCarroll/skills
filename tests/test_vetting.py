@@ -1031,7 +1031,7 @@ class OwnLibraryCommand(unittest.TestCase):
         self.assertEqual(status, 0)
 
     def test_the_export_s_reviewed_file_skillspector_gives_up_on_is_read_by_its_schema_alone(self):
-        construct = {"name": "marker", "match": "<<", "reason": "a marker", "handled_by": "our parser"}
+        construct = {"name": "marker", "match": r"\Amarker\Z", "reason": "a marker", "handled_by": "our parser"}
         scanner = SkippingScanner(report(complete=False, skipped=[skip(reviewed.IN_THIS_REPO, "obfuscated_instruction_text")]))
 
         status, _ = self.run_command(scanner, {"SKILL.md": "own\n", reviewed.IN_THIS_REPO: json.dumps(records(constructs=[construct]))})
