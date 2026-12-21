@@ -43,6 +43,11 @@ class Resolver(unittest.TestCase):
 
         self.assertEqual(targets(installed), [])
 
+    def test_a_skill_the_lock_does_not_record_is_left_to_the_lock_check(self):
+        installed = {"untracked/SKILL.md": "Run `/tdd` first.\n"}
+
+        self.assertEqual(targets(installed), [])
+
     def test_a_name_no_skill_is_installed_under_is_not_a_reference(self):
         installed = {"helper/SKILL.md": "Call `/users` and `/loop`.\n"}
 

@@ -62,11 +62,13 @@ def is_on_base(installed, skill, target_source, target):
 
 
 def references(installed, lock):
-    """Each reference to an installed skill, in the reference forms only: a relative link to its SKILL.md, /name, or "the **name** skill"."""
+    """Each reference to an installed skill, in the reference forms only: a relative link to its SKILL.md, /name, or "the **name** skill".
+    A skill the lock does not record is left to the lock check, which reports it as untracked."""
     return [
         Reference(file, number, form, target, lock[skill]["source"], lock[target]["source"], digest(line), is_on_base(installed, skill, lock[target]["source"], target))
         for file, text in installed.items()
         for skill in [file.split("/")[0]]
+        if skill in lock
         for number, line in enumerate(text.splitlines(), 1)
         for form, target in named_skills(file, line)
         if target in lock
