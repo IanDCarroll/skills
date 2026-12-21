@@ -9,5 +9,5 @@
   "repository": "https://github.com/IanDCarroll/skills",
   "license": "MIT",
   "keywords": ["skills", "discovery", "reuse", "engineering"],
-  "skills": ["./skills/engineering/git-workflow", "./skills/engineering/coding-standards", "./skills/engineering/skill-vetting", "./skills/engineering/implement-spec-serial"]
+  "skills": ["./skills/engineering/git-workflow", "./skills/engineering/coding-standards", "./skills/engineering/skill-vetting", "./skills/engineering/implement-spec-serial", "./skills/media/multicam-resolve"]
 }
