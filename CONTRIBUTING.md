@@ -27,7 +27,7 @@ Reasoning goes in the pull request, not the commit.
 
 1. Make `skills/<bucket>/<name>/SKILL.md` with `name`, `description` and `metadata.status` in its front matter.
 2. List it in the bucket's `README.md`.
-3. Run `python3 scripts/check-skills.py`.
+3. Run `python3 scripts/check_skills.py`.
 
 ### Building on another library's skills
 
@@ -39,22 +39,22 @@ metadata:
   builds-on: "mattpocock/skills: implement-spec, tdd, code-review"
 ```
 
-The Agent Skills spec has no field for a dependency, and its `metadata` is a map of strings to strings, so the declaration is one quoted string. The commit stays in `skills-lock.json`. `scripts/check-skills.py` fails when the declared source is not in the lock, and `scripts/cross-library-references.py` treats the skill's references to the skills it names as intended, with no verdict to record.
+The Agent Skills spec has no field for a dependency, and its `metadata` is a map of strings to strings, so the declaration is one quoted string. The commit stays in `skills-lock.json`. `scripts/check_skills.py` fails when the declared source is not in the lock, and `scripts/cross_library_references.py` treats the skill's references to the skills it names as intended, with no verdict to record.
 
 ## Reviewing references to another library's skills
 
-A skill can refer to another skill by a relative link to its `SKILL.md`, as `/name`, or as "the **name** skill". The reference lands on whatever skill is installed under that name, which may come from another library, as when a renamed library still names its old names. `scripts/cross-library-references.py` finds each reference that reaches another library's skill, by the `skills-lock.json` source of each side, and fails until the reference has a reviewed verdict, unless it reaches a skill the referring skill declares in `metadata.builds-on`. `scripts/install-skills.sh` prints the command that runs it when an install or restore is done. CI's `skills-lock` job runs it as its own step after the restore, and the SessionStart hook `hooks/check-installed-skills.py` runs it and warns about each unreviewed reference. The installed text is never rewritten, since the skills CLI's hash checks would then report it as modified.
+A skill can refer to another skill by a relative link to its `SKILL.md`, as `/name`, or as "the **name** skill". The reference lands on whatever skill is installed under that name, which may come from another library, as when a renamed library still names its old names. `scripts/cross_library_references.py` finds each reference that reaches another library's skill, by the `skills-lock.json` source of each side, and fails until the reference has a reviewed verdict, unless it reaches a skill the referring skill declares in `metadata.builds-on`. `scripts/install-skills.sh` prints the command that runs it when an install or restore is done. CI's `skills-lock` job runs it as its own step after the restore, and the SessionStart hook `hooks/check-installed-skills.py` runs it and warns about each unreviewed reference. The installed text is never rewritten, since the skills CLI's hash checks would then report it as modified.
 
 Run it on the current install:
 
 ```bash
-python3 scripts/cross-library-references.py
+python3 scripts/cross_library_references.py
 ```
 
 Review each reference it prints, then record the verdict with the command it prints:
 
 ```bash
-python3 scripts/cross-library-references.py record poteto-help/SKILL.md 83 --verdict intended --reason "why"
+python3 scripts/cross_library_references.py record poteto-help/SKILL.md 83 --verdict intended --reason "why"
 ```
 
 `intended` means the other library's skill is the one meant; `accepted` means it is not, and you accept that. The record goes into `cross-library-references.json` with the reference's file, line, form, target and a SHA-256 of the line, never the text, so a new or changed reference holds until it is reviewed again.

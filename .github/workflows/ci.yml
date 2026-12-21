@@ -19,7 +19,7 @@ jobs:
       - name: Install the locked skills CLI for its canaries
         run: npm ci --ignore-scripts --no-fund
       - name: Skill front matter
-        run: python3 scripts/check-skills.py
+        run: python3 scripts/check_skills.py
       - name: Tests
         run: python3 -m unittest discover -s tests -v
 
@@ -49,7 +49,7 @@ jobs:
         id: restore
         run: scripts/install-skills.sh
       - name: Check the installed skills' references to other libraries
-        run: python3 scripts/cross-library-references.py
+        run: python3 scripts/cross_library_references.py
       - name: Check the installed skills against the lock
         if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: npx --no-install skills check --project

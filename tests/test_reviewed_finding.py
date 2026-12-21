@@ -1,6 +1,5 @@
 import contextlib
 import hashlib
-import importlib.util
 import io
 import json
 import pathlib
@@ -13,9 +12,7 @@ import zlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "engineering" / "skill-vetting"
 sys.path.insert(0, str(SKILL))
-spec = importlib.util.spec_from_file_location("reviewed_finding", SKILL / "reviewed_finding.py")
-reviewed_finding = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(reviewed_finding)
+import reviewed_finding  # noqa: E402
 
 
 BLOCKED_LINE_SHA256 = "48a99c11da3f221d021e38db088dde3d423f1d21b0671a4e11e4ec8ac7b71d6d"

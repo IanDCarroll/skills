@@ -69,7 +69,7 @@ def project_warnings(project):
 
 
 def cross_library_warnings(project):
-    check = subprocess.run(["python3", str(THIS_REPO / "scripts" / "cross-library-references.py")], cwd=project, capture_output=True, text=True)
+    check = subprocess.run(["python3", str(THIS_REPO / "scripts" / "cross_library_references.py")], cwd=project, capture_output=True, text=True)
     if check.returncode == 0:
         return []
     return [f"Installed skills reach another library's skills without a reviewed verdict:\n{check.stderr.strip()}"]

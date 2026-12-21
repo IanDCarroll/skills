@@ -1,7 +1,6 @@
 import contextlib
 import hashlib
 import itertools
-import importlib.util
 import io
 import json
 import pathlib
@@ -13,12 +12,8 @@ import zlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SKILL = ROOT / "skills" / "engineering" / "skill-vetting"
 sys.path.insert(0, str(SKILL))
-spec = importlib.util.spec_from_file_location("vetting", SKILL / "vetting.py")
-vetting = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(vetting)
-spec = importlib.util.spec_from_file_location("test_provenance", ROOT / "tests" / "test_provenance.py")
-provenance_tests = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(provenance_tests)
+import vetting  # noqa: E402
+import test_provenance as provenance_tests  # noqa: E402
 
 
 class ScanCommand(unittest.TestCase):

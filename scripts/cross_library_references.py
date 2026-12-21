@@ -6,8 +6,8 @@ recorded with its file, line and a SHA-256 of that line, never the text, so a ne
 holds until it is reviewed. A reference to a skill of the library a skill declares in its
 metadata.builds-on is intended, and needs no verdict.
 
-cross-library-references.py                  check the install in .agents/skills
-cross-library-references.py record FILE LINE --verdict {intended,accepted} --reason TEXT"""
+cross_library_references.py                  check the install in .agents/skills
+cross_library_references.py record FILE LINE --verdict {intended,accepted} --reason TEXT"""
 import argparse
 import hashlib
 import json

@@ -1,4 +1,4 @@
-"""Reads a SKILL.md's front matter, shared by check-skills.py and cross-library-references.py."""
+"""Reads a SKILL.md's front matter, shared by check_skills.py and cross_library_references.py."""
 
 
 def front_matter(text):

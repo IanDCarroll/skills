@@ -1,7 +1,6 @@
 """Canaries for the skills CLI problems scripts/install-skills.sh works around, run against the CLI package-lock.json locks.
 
 Each library is a local fixture: the CLI adds it from a folder, and the install script reaches it through stubs for npx and curl."""
-import importlib.util
 import json
 import os
 import pathlib
@@ -9,15 +8,15 @@ import posixpath
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 from fixed_at_the_source import fixed_at_the_source
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("cross_library_references", ROOT / "scripts" / "cross-library-references.py")
-cross_library_references = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cross_library_references)
+sys.path.insert(0, str(ROOT / "scripts"))
+import cross_library_references  # noqa: E402
 SKILLS_CLI = ROOT / "node_modules" / ".bin" / "skills"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 NPX_STUB = """#!/usr/bin/env bash
@@ -113,7 +112,7 @@ def add_with_the_cli(project, fixtures, folder):
 def install_through_the_glue(project, fixtures, library):
     """scripts/install-skills.sh, copied into the project with the pstack glue it calls, reaching the fixtures through npx and curl stubs."""
     (project / "scripts").mkdir(exist_ok=True)
-    for script in ("install-skills.sh", "copy-pstack-glue.sh", "cross-library-references.py"):
+    for script in ("install-skills.sh", "copy-pstack-glue.sh", "cross_library_references.py"):
         shutil.copy(ROOT / "scripts" / script, project / "scripts")
     stubs = project / "stubs"
     stubs.mkdir()

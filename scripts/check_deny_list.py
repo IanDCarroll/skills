@@ -1,6 +1,6 @@
 """Refuses text that holds a term from the local, gitignored .deny-list.
 
-Usage: check-deny-list.py LABEL < text
+Usage: check_deny_list.py LABEL < text
 Prints each hit by line and exits 1 if there is one. With no .deny-list it
 says so and exits 0, so a fresh clone can still commit."""
 import pathlib

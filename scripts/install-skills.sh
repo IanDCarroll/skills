@@ -94,4 +94,4 @@ fi
 if [ "${1:-}" = cursor/plugins ]; then
   bash scripts/copy-pstack-glue.sh "$2"
 fi
-echo "install-skills: check the installed skills' references to another library's skills with: python3 $(pwd -P)/scripts/cross-library-references.py"
+echo "install-skills: check the installed skills' references to another library's skills with: python3 $(pwd -P)/scripts/cross_library_references.py"

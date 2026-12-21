@@ -247,7 +247,7 @@ class CheckInstalledSkills(unittest.TestCase):
 
         result = self.session.start()
 
-        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross-library-references.py'} record", warning(result))
+        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'} record", warning(result))
 
     def test_an_unreviewed_reference_lets_the_session_start(self):
         self.unreviewed_reference()

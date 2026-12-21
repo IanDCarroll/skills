@@ -1,15 +1,14 @@
 import contextlib
-import importlib.util
 import io
 import pathlib
 import subprocess
+import sys
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("provenance", ROOT / "skills" / "engineering" / "skill-vetting" / "provenance.py")
-provenance = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(provenance)
+sys.path.insert(0, str(ROOT / "skills" / "engineering" / "skill-vetting"))
+import provenance  # noqa: E402
 
 
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"

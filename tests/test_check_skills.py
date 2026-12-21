@@ -1,12 +1,11 @@
-import importlib.util
 import pathlib
+import sys
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("check_skills", ROOT / "scripts" / "check-skills.py")
-check_skills = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(check_skills)
+sys.path.insert(0, str(ROOT / "scripts"))
+import check_skills  # noqa: E402
 
 
 def skill(tmp, folder, text):

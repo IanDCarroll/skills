@@ -1,15 +1,14 @@
 import contextlib
-import importlib.util
 import io
 import json
 import pathlib
+import sys
 import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-spec = importlib.util.spec_from_file_location("cross_library_references", ROOT / "scripts" / "cross-library-references.py")
-cross_library_references = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(cross_library_references)
+sys.path.insert(0, str(ROOT / "scripts"))
+import cross_library_references  # noqa: E402
 
 LOCK = {
     "tdd": {"source": "example/one"},
@@ -163,7 +162,7 @@ class Command(unittest.TestCase):
     def test_a_failed_check_gives_the_record_command_by_the_script_s_absolute_path(self):
         _, output = self.run_command()
 
-        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross-library-references.py'} record", output)
+        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'} record", output)
 
     def test_a_recorded_reference_passes_the_check(self):
         self.run_command("record", "helper/SKILL.md", "1", "--verdict", "intended", "--reason", "the other library's tdd is the one meant")

@@ -256,7 +256,7 @@ class CrossLibraryReferenceCheck(unittest.TestCase):
 
             result = repo.install()
 
-        self.assertIn(f"python3 {repo.root / 'scripts' / 'cross-library-references.py'}", result.stdout)
+        self.assertIn(f"python3 {repo.root / 'scripts' / 'cross_library_references.py'}", result.stdout)
 
 
 class CollisionGuard(unittest.TestCase):
