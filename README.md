@@ -2,7 +2,7 @@
 
 Agent skills, and the deterministic tools they use, that travel from client to client, project to project and repo to repo.
 
-Every skill is written for any source of the same kind: an issue tracker, a CI/build server, a code host, a deploy tool. None of them assumes a particular product. See [GLOSSARY.md](./GLOSSARY.md) for the source roles and the other terms the skills share.
+Every skill is written for any source of the same kind: an issue tracker, a CI/build server, a code host, a deploy tool. None of them assumes a particular product. See [GLOSSARY.md](./GLOSSARY.md) for the source roles and the other terms the skills share, and [GLOSSARY-MAP.md](./GLOSSARY-MAP.md) for each bucket's own glossary.
 
 ## Buckets
 

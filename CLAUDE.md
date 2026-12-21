@@ -75,4 +75,4 @@ The five default labels, unchanged. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
-Single-context: `GLOSSARY.md` at the root and decisions in `docs/agents/decisions/`. See `docs/agents/domain.md`.
+Multi-context: a `GLOSSARY.md` per bucket under `skills/`, shared terms in the root `GLOSSARY.md`, all listed in `GLOSSARY-MAP.md`, and decisions in `docs/agents/decisions/`. See `docs/agents/domain.md`.
