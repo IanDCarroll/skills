@@ -13,7 +13,7 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import install_skills  # noqa: E402
-from install_skills import Refused  # noqa: E402
+from install_skills import LibraryAtCommit, Refused  # noqa: E402
 
 PSTACK_GLUE_SCRIPT = ROOT / "scripts" / "copy-pstack-glue.sh"
 SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
@@ -188,8 +188,8 @@ class Project:
         if lock is not None:
             (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
 
-    def install(self, shell, *arguments):
-        install_skills.install(list(arguments), self.root, shell)
+    def install(self, shell, addition=None):
+        install_skills.install(addition, self.root, shell)
         return shell
 
 
@@ -197,16 +197,16 @@ def locked(source):
     return {"commit": COMMIT, "source": source, "sourceType": "github"}
 
 
-def install(*arguments, lock=None, **shell):
+def install(addition=None, lock=None, **shell):
     with tempfile.TemporaryDirectory() as folder:
-        return Project(folder, lock).install(FakeShell(**shell), *arguments)
+        return Project(folder, lock).install(FakeShell(**shell), addition)
 
 
-def refusal(*arguments, lock=None, **shell):
+def refusal(addition, lock=None, **shell):
     fake = FakeShell(**shell)
     with tempfile.TemporaryDirectory() as folder:
         try:
-            Project(folder, lock).install(fake, *arguments)
+            Project(folder, lock).install(fake, addition)
         except Refused as refused:
             return str(refused), fake
     return "", fake
@@ -214,69 +214,69 @@ def refusal(*arguments, lock=None, **shell):
 
 class Install(unittest.TestCase):
     def test_the_locked_skills_cli_installs_in_this_repo_before_anything_runs(self):
-        shell = install(MATT_POCOCK, COMMIT)
+        shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertEqual(shell.ran[0], (["npm", "ci", "--ignore-scripts", "--no-fund"], install_skills.THIS_REPO))
 
     def test_plugin_json_is_fetched_at_that_commit(self):
-        shell = install(MATT_POCOCK, COMMIT)
+        shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertEqual(shell.urls, [f"https://raw.githubusercontent.com/mattpocock/skills/{COMMIT}/.claude-plugin/plugin.json"])
 
     def test_a_commit_adds_each_skill_its_plugin_json_publishes(self):
-        shell = install(MATT_POCOCK, COMMIT)
+        shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertEqual([arguments[1] for arguments in skills_arguments(shell)], [f"mattpocock/skills/skills/engineering/tdd#{COMMIT}", f"mattpocock/skills/skills/productivity/grill-me#{COMMIT}"])
 
     def test_the_skills_cli_installs_into_the_project(self):
         with tempfile.TemporaryDirectory() as folder:
-            shell = Project(folder).install(FakeShell(), MATT_POCOCK, COMMIT)
+            shell = Project(folder).install(FakeShell(), LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertEqual(shell.ran[-1][1], pathlib.Path(folder))
 
     def test_a_missing_plugin_json_is_refused_naming_the_file_and_the_commit(self):
-        message, _ = refusal(MATT_POCOCK, COMMIT, fetched={})
+        message, _ = refusal(LibraryAtCommit(MATT_POCOCK, COMMIT), fetched={})
 
         self.assertIn(f"no .claude-plugin/plugin.json at {COMMIT}", message)
 
     def test_a_refused_plugin_json_runs_nothing(self):
-        _, shell = refusal(MATT_POCOCK, COMMIT, fetched={f"https://raw.githubusercontent.com/{MATT_POCOCK}/{COMMIT}/.claude-plugin/plugin.json": '{"skills": ["../x"]}'})
+        _, shell = refusal(LibraryAtCommit(MATT_POCOCK, COMMIT), fetched={f"https://raw.githubusercontent.com/{MATT_POCOCK}/{COMMIT}/.claude-plugin/plugin.json": '{"skills": ["../x"]}'})
 
         self.assertEqual(shell.ran, [])
 
     def test_a_refused_commit_runs_nothing(self):
-        _, shell = refusal(MATT_POCOCK, "v1.3.2")
+        _, shell = refusal(LibraryAtCommit(MATT_POCOCK, "v1.3.2"))
 
         self.assertEqual(shell.ran, [])
 
     def test_skillspector_lists_its_skills_folder_at_that_commit(self):
-        shell = install(SKILLSPECTOR, COMMIT)
+        shell = install(LibraryAtCommit(SKILLSPECTOR, COMMIT))
 
         self.assertEqual(skills_arguments(shell)[0], ["add", f"NVIDIA/SkillSpector/skills#{COMMIT}", "--list"])
 
     def test_skillspector_adds_its_skills_folder_at_that_commit(self):
-        shell = install(SKILLSPECTOR, COMMIT)
+        shell = install(LibraryAtCommit(SKILLSPECTOR, COMMIT))
 
         self.assertEqual(skills_arguments(shell)[1][:2], ["add", f"NVIDIA/SkillSpector/skills#{COMMIT}"])
 
     def test_a_clash_with_the_project_s_lock_is_refused(self):
-        message, _ = refusal(SKILLSPECTOR, COMMIT, lock={"grill-me": locked(MATT_POCOCK)}, listed=("skill-inspector", "grill-me"))
+        message, _ = refusal(LibraryAtCommit(SKILLSPECTOR, COMMIT), lock={"grill-me": locked(MATT_POCOCK)}, listed=("skill-inspector", "grill-me"))
 
         self.assertIn("grill-me", message)
 
     def test_a_refused_clash_adds_nothing(self):
-        _, shell = refusal(SKILLSPECTOR, COMMIT, lock={"grill-me": locked(MATT_POCOCK)}, listed=("grill-me",))
+        _, shell = refusal(LibraryAtCommit(SKILLSPECTOR, COMMIT), lock={"grill-me": locked(MATT_POCOCK)}, listed=("grill-me",))
 
         self.assertNotIn("--yes", [argument for arguments in skills_arguments(shell) for argument in arguments])
 
     def test_pstack_copies_its_glue_at_that_commit_into_the_project(self):
         with tempfile.TemporaryDirectory() as folder:
-            shell = Project(folder, {"tdd": locked(MATT_POCOCK), "teach": locked(MATT_POCOCK)}).install(FakeShell(listed=("tdd", "teach", "why")), PSTACK, COMMIT)
+            shell = Project(folder, {"tdd": locked(MATT_POCOCK), "teach": locked(MATT_POCOCK)}).install(FakeShell(listed=("tdd", "teach", "why")), LibraryAtCommit(PSTACK, COMMIT))
 
         self.assertEqual(shell.ran[-1], (["bash", str(PSTACK_GLUE_SCRIPT), COMMIT], pathlib.Path(folder)))
 
     def test_a_finished_install_says_the_command_that_runs_the_reference_check_by_its_absolute_path(self):
-        shell = install(MATT_POCOCK, COMMIT)
+        shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT))
 
         self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'}", shell.said.getvalue())
 

@@ -35,6 +35,11 @@ class Refused(Exception):
     pass
 
 
+class LibraryAtCommit(NamedTuple):
+    library: str
+    commit: str
+
+
 class Library(NamedTuple):
     folders: tuple
     renames: dict
@@ -143,9 +148,10 @@ def restore(project, shell):
         shell.run(["bash", str(PSTACK_GLUE), "--missing", commit], project)
 
 
-def install(arguments, project, shell):
-    if arguments:
-        add(*arguments, project, shell)
+def install(addition, project, shell):
+    """Adds the library at its commit, or restores the lock when there is no addition."""
+    if addition:
+        add(addition.library, addition.commit, project, shell)
     else:
         restore(project, shell)
     shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
@@ -180,7 +186,7 @@ def main(argv):
     if (options.library is None) != (options.commit is None):
         parser.error("pass a library and its commit together, or neither to restore the lock")
     try:
-        install([options.library, options.commit] if options.library else [], options.project.resolve(), Shell())
+        install(LibraryAtCommit(options.library, options.commit) if options.library else None, options.project.resolve(), Shell())
     except Refused as refused:
         print(f"install-skills: {refused}", file=sys.stderr)
         return 1
