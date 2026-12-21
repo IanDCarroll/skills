@@ -250,10 +250,13 @@ class CrossLibraryReferenceCheck(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0)
 
-    def test_a_finished_install_prints_the_command_that_runs_the_reference_check(self):
-        result = self.install()
+    def test_a_finished_install_prints_the_command_that_runs_the_reference_check_by_its_absolute_path(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {"why": locked(PSTACK)})
 
-        self.assertIn("python3 scripts/cross-library-references.py", result.stdout)
+            result = repo.install()
+
+        self.assertIn(f"python3 {repo.root / 'scripts' / 'cross-library-references.py'}", result.stdout)
 
 
 class CollisionGuard(unittest.TestCase):
