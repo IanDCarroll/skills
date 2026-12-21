@@ -4,33 +4,18 @@ Any repo can install Matt Pocock's skills at project scope the way this repo doe
 
 ## Install
 
-1. In a clone of this repo, install the pinned CLI without running package scripts:
+1. From a clone of this repo, run its install script once per library, at the commit this repo's `skills-lock.json` records for it, naming the adopting repo with `--project`:
 
    ```bash
-   npm ci --ignore-scripts --no-fund
+   python3 /path/to/this/repo/scripts/install_skills.py mattpocock/skills COMMIT --project /path/to/the/adopting/repo
+   python3 /path/to/this/repo/scripts/install_skills.py NVIDIA/SkillSpector COMMIT --project /path/to/the/adopting/repo
    ```
 
-2. From the root of the repo that adopts the skills, run that CLI once per skill that Matt Pocock's `.claude-plugin/plugin.json` publishes, at the commit this repo's `skills-lock.json` records:
+   The script installs the pinned CLI in this repo's clone with `npm ci --ignore-scripts --no-fund`, then runs it in the adopting repo for the `claude-code` and `universal` agents only. For Matt Pocock's library it fetches `.claude-plugin/plugin.json` at that commit and adds each skill folder its `skills` array publishes, so exactly those install, never the in-progress, misc or deprecated ones. It refuses a listed folder that is not under `skills/` in lowercase letters, digits and hyphens, so a path that climbs out or names another commit never reaches the CLI. For SkillSpector it adds its one ready folder, `skills`. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
 
-   ```bash
-   SKILLS=/path/to/this/repo/node_modules/.bin/skills
-   COMMIT=<the 40-character commit from this repo's skills-lock.json>
-   PUBLISHED=$(curl -fsSL "https://raw.githubusercontent.com/mattpocock/skills/$COMMIT/.claude-plugin/plugin.json" \
-     | python3 -c 'import json, sys; sys.stdout.writelines(path.removeprefix("./") + "\n" for path in json.load(sys.stdin)["skills"])')
-   for skill in $PUBLISHED; do
-     DO_NOT_TRACK=1 "$SKILLS" add "mattpocock/skills/$skill#$COMMIT" --skill '*' --agent claude-code universal --yes
-   done
-   ```
+   Every program the script starts gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, the proxy variables and `DO_NOT_TRACK=1`, so no token in your shell reaches the CLI.
 
-   The path after the repo name selects one skill folder, and `plugin.json`'s `skills` array at that commit lists the skills he publishes, so exactly those install, never the in-progress, misc or deprecated ones. `scripts/install-skills.sh` reads the same list. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
-
-   SkillSpector's skills install the same way, from its one ready folder at the commit this repo's lock records for `NVIDIA/SkillSpector`:
-
-   ```bash
-   DO_NOT_TRACK=1 "$SKILLS" add "NVIDIA/SkillSpector/skills#$COMMIT" --skill '*' --agent claude-code universal --yes
-   ```
-
-3. Ignore both folders whole, and commit only the lock:
+2. Ignore both folders whole, and commit only the lock:
 
    ```bash
    printf '.agents/skills/\n.claude/skills/\n' >> .gitignore
@@ -41,26 +26,21 @@ Any repo can install Matt Pocock's skills at project scope the way this repo doe
 
 ## pstack
 
-pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It installs at the commit this repo's lock records for `cursor/plugins`, with three additions the `skills` CLI does not make. `scripts/install-skills.sh cursor/plugins COMMIT` does all of this in this repo; another repo runs the same steps.
+pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It installs at the commit this repo's lock records for `cursor/plugins`, with three additions the `skills` CLI does not make. The install script makes the first two:
 
-1. **Skills, two renamed.** The CLI overwrites a skill when a second source installs the same name, and pstack's `tdd` and `teach` share their names with Matt Pocock's. Matt Pocock's keep their names, since his other skills call `tdd`, and pstack's install as `pstack-tdd` and `pstack-teach`:
+```bash
+python3 /path/to/this/repo/scripts/install_skills.py cursor/plugins COMMIT --project /path/to/the/adopting/repo
+```
 
-   ```bash
-   DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill '*' --exclude tdd teach --agent claude-code universal --yes
-   DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill tdd --rename pstack-tdd --agent claude-code universal --yes
-   DO_NOT_TRACK=1 "$SKILLS" add "cursor/plugins/pstack#$COMMIT" --skill teach --rename pstack-teach --agent claude-code universal --yes
-   ```
+1. **Skills, two renamed.** The CLI overwrites a skill when a second source installs the same name, and pstack's `tdd` and `teach` share their names with Matt Pocock's. Matt Pocock's keep their names, since his other skills call `tdd`, and pstack's install as `pstack-tdd` and `pstack-teach`. The lock records each renamed skill's original name, so a restore keeps the new names. The install script refuses a library that publishes a name another source already installs, unless the script declares a rename for it. It reads the names from the skill list the CLI resolves at that commit, `skills add <source>#<commit> --list`, before it installs anything.
 
-   The lock records each renamed skill's original name, so a restore keeps the new names. The install script refuses a library that publishes a name another source already installs, unless the script declares a rename for it. It reads the names from the skill list the CLI resolves at that commit, `skills add <source>#<commit> --list`, before it installs anything.
-
-2. **Agents and docs.** The CLI installs no agents. From the root of the adopting repo, run this repo's `scripts/copy-pstack-glue.sh` at the same commit. It fetches each file pstack's glue needs by its exact path at that commit, no tarball and no clone: its two agents into `.claude/agents/`, and `README.md`, the pages of `docs/guide/` and `docs/harness/claude-code.md` into `.agents/pstack/`. The list of files is in the script; an upgrade that adds or drops one updates it.
+2. **Agents and docs.** The CLI installs no agents. The install script runs this repo's `scripts/copy-pstack-glue.sh` in the adopting repo at the same commit. It fetches each file pstack's glue needs by its exact path at that commit, no tarball and no clone: its two agents into `.claude/agents/`, and `README.md`, the pages of `docs/guide/` and `docs/harness/claude-code.md` into `.agents/pstack/`. The list of files is in that script; an upgrade that adds or drops one updates it. Ignore them:
 
    ```bash
-   bash /path/to/this/repo/scripts/copy-pstack-glue.sh "$COMMIT"
    printf '.agents/pstack/\n.claude/agents/comment-sicko.md\n.claude/agents/poteto-agent.md\n' >> .gitignore
    ```
 
-   With `--missing`, the script fetches only the files the repo lacks. The session hook below runs it that way, at the commit the lock records.
+   With `--missing`, the glue script fetches only the files the repo lacks. A restore and the session hook below run it that way, at the commit the lock records.
 
 3. **The project instructions.** Copy the pstack section of this repo's `CLAUDE.md` into the adopting repo's `CLAUDE.md` or `AGENTS.md`, so any agent tool reads it. It says that `<pstack>` is `.agents/pstack` and maps `tdd` and `teach` to their new names. For Claude Code, also copy `.claude/rules/pstack.md` into the adopting repo's `.claude/rules/` and commit it. It tells Claude Code to read pstack's Claude Code harness guide before running a pstack skill and maps pstack's agent and command names. It is Claude Code only, since pstack ships a harness guide for Claude Code alone.
 
@@ -74,16 +54,10 @@ pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It instal
 
 ## Restore
 
-A fresh clone, worktree or cloud session restores exactly what the lock records, naming the agents again so the CLI does not link to whatever it last selected:
+A fresh clone, worktree or cloud session restores exactly what the lock records, naming the agents again so the CLI does not link to whatever it last selected, and with pstack in the lock, its missing agents and docs at the commit the lock records:
 
 ```bash
-DO_NOT_TRACK=1 "$SKILLS" install --frozen-lockfile --agent claude-code universal
-```
-
-With pstack in the lock, also restore its agents and docs, at the commit the lock records for `cursor/plugins`:
-
-```bash
-bash /path/to/this/repo/scripts/copy-pstack-glue.sh --missing "$COMMIT"
+python3 /path/to/this/repo/scripts/install_skills.py --project /path/to/the/adopting/repo
 ```
 
 ## Session start
@@ -113,7 +87,7 @@ At each session start it:
 - warns, naming each one, about skills that differ from the lock or that the lock does not record;
 - warns, naming each one, about an installed skill's reference to another library's skill that has no reviewed verdict in the repo's `cross-library-references.json`.
 
-Each warning says how to fix it. The check never blocks a session. It runs the CLI from this repo's clone, so the clone, with step 1's `npm ci` done, must be on the machine the session runs on.
+Each warning says how to fix it. The check never blocks a session. It runs the CLI from this repo's clone, so the clone, with the install script run once, must be on the machine the session runs on.
 
 The second hook puts SkillSpector's scanner environment in this repo's clone on the session's `PATH`, so the installed `skill-inspector` skill finds `skillspector`. It appends one line to the file Claude Code names in `CLAUDE_ENV_FILE`, and when the clone has no scanner environment it appends nothing and says so on stderr (build it with `scripts/install-scanner.sh`). Neither hook blocks a session. PowerShell hooks don't read that file. Other agents and terminals put the scanner on the `PATH` themselves:
 

@@ -1,13 +1,20 @@
+import contextlib
+import io
 import json
 import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCRIPT = ROOT / "scripts" / "install-skills.sh"
+sys.path.insert(0, str(ROOT / "scripts"))
+import install_skills  # noqa: E402
+from install_skills import Refused  # noqa: E402
+
 PSTACK_GLUE_SCRIPT = ROOT / "scripts" / "copy-pstack-glue.sh"
 SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
 SCANNER_PATH_SCRIPT = ROOT / "scripts" / "scanner-path.sh"
@@ -19,8 +26,6 @@ SKILLSPECTOR = "NVIDIA/SkillSpector"
 PSTACK = "cursor/plugins"
 STUB = """#!/usr/bin/env bash
 echo "{name} $*"
-echo "{name} ran in $PWD"
-echo "{name} DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
 """
 PLUGIN = '{"name": "mattpocock-skills", "skills": ["./skills/engineering/tdd", "./skills/productivity/grill-me"]}'
 CURL_STUB = """#!/usr/bin/env bash
@@ -33,41 +38,13 @@ while [ $# -gt 0 ]; do
     *) url="$1"; shift ;;
   esac
 done
-case "$url" in
-  *plugin.json) printf '%s' '{plugin}' ;;
-  https://raw.githubusercontent.com/cursor/plugins/*)
-    within="${{url#https://raw.githubusercontent.com/cursor/plugins/}}"
-    mkdir -p "$(dirname "$output")"
-    printf '%s at %s' "${{within#*/pstack/}}" "${{within%%/*}}" > "$output"
-    ;;
-esac
-"""
-LIST_NPX_STUB = """#!/usr/bin/env bash
-case " $* " in
-  *" --list "*)
-    echo "npx $*" >&2
-    cyan=$'\\e[36m' plain=$'\\e[39m'
-    [ -n "${{NO_COLOR:-}}" ] && cyan= plain=
-    printf '│\\n◇  Available Skills\\n'
-    for name in {listing}; do
-      printf '│\\n│    %s%s%s\\n│\\n│      A skill that does one thing.\\n' "$cyan" "$name" "$plain"
-    done
-    printf '│\\n└  Use --skill <name> to install specific skills\\n'
-    ;;
-  *)
-    echo "npx $*"
-    echo "npx ran in $PWD"
-    echo "npx DO_NOT_TRACK=${{DO_NOT_TRACK:-}}"
-    ;;
-esac
-"""
-MISSING_CURL_STUB = """#!/usr/bin/env bash
-echo "curl: (22) The requested URL returned error: 404" >&2
-exit 22
+within="${url#https://raw.githubusercontent.com/cursor/plugins/}"
+mkdir -p "$(dirname "$output")"
+printf '%s at %s' "${within#*/pstack/}" "${within%%/*}" > "$output"
 """
 
 
-def run_with_stubs(script, names, *arguments, stubbed=None):
+def run_with_stubs(script, names, *arguments, stubbed=None, cwd=None):
     with tempfile.TemporaryDirectory() as stubs:
         bodies = {name: STUB.format(name=name) for name in names} | (stubbed or {})
         for name, body in bodies.items():
@@ -76,384 +53,366 @@ def run_with_stubs(script, names, *arguments, stubbed=None):
             stub.chmod(0o755)
         return subprocess.run(
             ["bash", str(script), *arguments],
-            cwd=stubs,
+            cwd=cwd or stubs,
             env={**os.environ, "PATH": f"{stubs}:{os.environ['PATH']}"},
             capture_output=True,
             text=True,
         )
 
 
-def curl_stub(plugin=PLUGIN):
-    return CURL_STUB.format(plugin=plugin)
-
-
-def list_npx_stub(listing):
-    return LIST_NPX_STUB.format(listing=" ".join(listing))
-
-
-def install_skills(*arguments, plugin=PLUGIN):
-    return install_skills_with_curl(curl_stub(plugin), *arguments)
-
-
-def install_skills_with_curl(curl, *arguments):
-    return run_with_stubs(SCRIPT, ("npm",), *arguments, stubbed={"curl": curl, "npx": list_npx_stub(("skill-inspector",))})
-
-
 def install_scanner():
     return run_with_stubs(SCANNER_SCRIPT, ("uv",))
 
 
-class InstallSkills(unittest.TestCase):
-    def test_a_commit_adds_a_skill_its_plugin_json_publishes_at_that_commit_for_claude_code_and_universal(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertIn(f"npx --no-install skills add mattpocock/skills/skills/productivity/grill-me#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
-
-    def test_a_commit_adds_only_the_skills_its_plugin_json_publishes(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertEqual(result.stdout.count("skills add"), 2)
-
-    def test_plugin_json_is_read_at_that_commit(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertIn(f"https://raw.githubusercontent.com/mattpocock/skills/{COMMIT}/.claude-plugin/plugin.json", result.stderr)
-
-    def test_a_plugin_json_that_publishes_no_skills_is_refused(self):
-        result = install_skills(MATT_POCOCK, COMMIT, plugin='{"skills": []}')
-
-        self.assertEqual(result.returncode, 1)
-
-    def test_a_refused_plugin_json_says_it_publishes_no_skills(self):
-        result = install_skills(MATT_POCOCK, COMMIT, plugin='{"skills": []}')
-
-        self.assertIn("publishes no skills", result.stderr)
-
-    def test_a_refused_plugin_json_installs_nothing(self):
-        result = install_skills(MATT_POCOCK, COMMIT, plugin='{"skills": []}')
-
-        self.assertEqual(result.stdout, "")
-
-    def test_a_missing_plugin_json_is_refused(self):
-        result = install_skills_with_curl(MISSING_CURL_STUB, MATT_POCOCK, COMMIT)
-
-        self.assertEqual(result.returncode, 1)
-
-    def test_a_missing_plugin_json_names_the_file_and_the_commit(self):
-        result = install_skills_with_curl(MISSING_CURL_STUB, MATT_POCOCK, COMMIT)
-
-        self.assertIn(f"no .claude-plugin/plugin.json at {COMMIT}", result.stderr)
-
-    def test_skillspector_adds_its_skills_folder_at_that_commit_for_claude_code_and_universal(self):
-        result = install_skills(SKILLSPECTOR, COMMIT)
-
-        self.assertIn(f"npx --no-install skills add NVIDIA/SkillSpector/skills#{COMMIT} --skill * --agent claude-code universal --yes", result.stdout)
-
-    def test_a_library_with_no_ready_folders_listed_is_refused(self):
-        result = install_skills("example/skills", COMMIT)
-
-        self.assertEqual(result.returncode, 1)
-
-    def test_a_refused_library_names_the_libraries_it_installs(self):
-        result = install_skills("example/skills", COMMIT)
-
-        self.assertIn("NVIDIA/SkillSpector", result.stderr)
-
-    def test_a_refused_library_installs_nothing(self):
-        result = install_skills("example/skills", COMMIT)
-
-        self.assertEqual(result.stdout, "")
-
-    def test_the_skills_cli_runs_with_telemetry_off(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertIn("npx DO_NOT_TRACK=1", result.stdout)
-
-    def test_the_skills_cli_installs_into_this_repo(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertIn(f"npx ran in {ROOT}", result.stdout)
-
-    def test_the_locked_skills_cli_installs_before_it_runs(self):
-        result = install_skills(MATT_POCOCK, COMMIT)
-
-        self.assertEqual(result.stdout.splitlines()[0], "npm ci --ignore-scripts --no-fund")
+def listing(*names):
+    """The skills CLI's --list output, each name in color as on a terminal."""
+    return "\u2502\n\u25c7  Available Skills\n" + "".join(f"\u2502\n\u2502    \x1b[36m{name}\x1b[39m\n\u2502\n\u2502      A skill.\n" for name in names) + "\u2514  Use --skill <name>\n"
 
 
-    def test_a_tag_is_refused_since_it_can_move(self):
-        result = install_skills(MATT_POCOCK, "v1.3.2")
+class PublishedFolders(unittest.TestCase):
+    def test_each_folder_is_read_without_its_leading_dot(self):
+        self.assertEqual(install_skills.published_folders('{"skills": ["./skills/engineering/tdd"]}'), ["skills/engineering/tdd"])
 
-        self.assertEqual(result.returncode, 1)
+    def test_no_published_skills_is_refused(self):
+        with self.assertRaisesRegex(Refused, "publishes no skills"):
+            install_skills.published_folders('{"skills": []}')
 
-    def test_a_refused_commit_names_the_full_commit_it_needs(self):
-        result = install_skills(MATT_POCOCK, "v1.3.2")
+    def test_a_folder_outside_skills_is_refused(self):
+        with self.assertRaisesRegex(Refused, "docs/tdd"):
+            install_skills.published_folders('{"skills": ["./docs/tdd"]}')
 
-        self.assertIn("full commit", result.stderr)
+    def test_a_folder_that_climbs_out_is_refused(self):
+        with self.assertRaisesRegex(Refused, "skills/../other"):
+            install_skills.published_folders('{"skills": ["./skills/../other"]}')
 
-    def test_a_refused_commit_installs_nothing(self):
-        result = install_skills(MATT_POCOCK, "v1.3.2")
+    def test_a_folder_naming_a_commit_is_refused(self):
+        with self.assertRaisesRegex(Refused, "skills/tdd#"):
+            install_skills.published_folders(f'{{"skills": ["./skills/tdd#{COMMIT}"]}}')
 
-        self.assertEqual(result.stdout, "")
+    def test_a_folder_with_a_capital_letter_is_refused(self):
+        with self.assertRaises(Refused):
+            install_skills.published_folders('{"skills": ["./skills/TDD"]}')
 
 
-class InstallRepo:
-    def __init__(self, folder, lock):
-        self.root = pathlib.Path(folder).resolve()
-        (self.root / "scripts").mkdir(parents=True)
-        shutil.copy(SCRIPT, self.root / "scripts")
-        shutil.copy(PSTACK_GLUE_SCRIPT, self.root / "scripts")
-        (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
+class CheckedCommit(unittest.TestCase):
+    def test_a_full_commit_passes(self):
+        self.assertEqual(install_skills.checked_commit(COMMIT), COMMIT)
 
-    def install(self, *arguments, listing=()):
-        stubbed = {"curl": curl_stub(), "npx": list_npx_stub(listing)}
-        return run_with_stubs(self.root / "scripts" / "install-skills.sh", ("npm",), *arguments, stubbed=stubbed)
+    def test_a_tag_is_refused_naming_the_full_commit_it_needs(self):
+        with self.assertRaisesRegex(Refused, "full commit"):
+            install_skills.checked_commit("v1.3.2")
 
-    def read(self, path):
-        return (self.root / path).read_text()
+
+class Library(unittest.TestCase):
+    def test_pstack_renames_the_names_another_library_installs(self):
+        self.assertEqual(install_skills.library(PSTACK).renames, {"tdd": "pstack-tdd", "teach": "pstack-teach"})
+
+    def test_a_library_with_no_ready_folders_listed_is_refused_naming_the_libraries_it_installs(self):
+        with self.assertRaisesRegex(Refused, SKILLSPECTOR):
+            install_skills.library("example/skills")
+
+
+class ListedNames(unittest.TestCase):
+    def test_the_names_are_read_from_a_listing_in_color(self):
+        self.assertEqual(install_skills.listed_names(listing("skill-inspector", "grill-me")), ["skill-inspector", "grill-me"])
+
+    def test_a_listing_with_no_skills_is_refused(self):
+        with self.assertRaisesRegex(Refused, "listed no skills"):
+            install_skills.listed_names(listing())
+
+
+class Clashes(unittest.TestCase):
+    def test_a_name_another_source_installs_is_a_clash_naming_the_skill_and_the_source(self):
+        clashes = install_skills.clashes(SKILLSPECTOR, ["grill-me"], {}, {"grill-me": {"source": MATT_POCOCK}})
+
+        self.assertIn(f"'grill-me', which {MATT_POCOCK}", clashes[0])
+
+    def test_a_name_the_same_source_installed_before_is_no_clash(self):
+        self.assertEqual(install_skills.clashes(SKILLSPECTOR, ["skill-inspector"], {}, {"skill-inspector": {"source": SKILLSPECTOR}}), [])
+
+    def test_a_declared_rename_is_no_clash(self):
+        self.assertEqual(install_skills.clashes(PSTACK, ["tdd"], {"tdd": "pstack-tdd"}, {"tdd": {"source": MATT_POCOCK}}), [])
+
+
+class AddArguments(unittest.TestCase):
+    def test_each_folder_adds_its_skills_at_the_commit_for_claude_code_and_universal(self):
+        arguments = install_skills.add_arguments(MATT_POCOCK, ["skills/engineering/tdd"], COMMIT, {})
+
+        self.assertEqual(arguments, [["add", f"mattpocock/skills/skills/engineering/tdd#{COMMIT}", "--skill", "*", "--agent", "claude-code", "universal", "--yes"]])
+
+    def test_a_library_with_renames_adds_every_skill_but_the_renamed_ones(self):
+        arguments = install_skills.add_arguments(PSTACK, ["pstack"], COMMIT, {"tdd": "pstack-tdd", "teach": "pstack-teach"})
+
+        self.assertEqual(arguments[0], ["add", f"cursor/plugins/pstack#{COMMIT}", "--skill", "*", "--exclude", "tdd", "teach", "--agent", "claude-code", "universal", "--yes"])
+
+    def test_a_library_with_renames_adds_each_renamed_skill_under_its_new_name(self):
+        arguments = install_skills.add_arguments(PSTACK, ["pstack"], COMMIT, {"tdd": "pstack-tdd"})
+
+        self.assertEqual(arguments[1], ["add", f"cursor/plugins/pstack#{COMMIT}", "--skill", "tdd", "--rename", "pstack-tdd", "--agent", "claude-code", "universal", "--yes"])
+
+
+class FakeShell:
+    """Records each command and where it ran, answers fetches from a table, and answers the skills CLI's listing."""
+
+    def __init__(self, fetched=None, listed=("skill-inspector",)):
+        self.fetched = {f"https://raw.githubusercontent.com/{MATT_POCOCK}/{COMMIT}/.claude-plugin/plugin.json": PLUGIN} if fetched is None else fetched
+        self.listed = listed
+        self.ran = []
+        self.urls = []
+        self.said = io.StringIO()
+
+    def fetch(self, url):
+        self.urls.append(url)
+        return self.fetched.get(url)
+
+    def run(self, command, cwd):
+        self.ran.append((command, cwd))
+
+    def read(self, command, cwd):
+        self.ran.append((command, cwd))
+        return listing(*self.listed)
+
+    def say(self, line):
+        print(line, file=self.said)
+
+
+def skills_arguments(shell):
+    """The arguments of each skills CLI call, after the command that runs the locked CLI."""
+    prefix = install_skills.skills()
+    return [command[len(prefix):] for command, _ in shell.ran if command[:len(prefix)] == prefix]
+
+
+class Project:
+    def __init__(self, folder, lock=None):
+        self.root = pathlib.Path(folder)
+        if lock is not None:
+            (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
+
+    def install(self, shell, *arguments):
+        install_skills.install(list(arguments), self.root, shell)
+        return shell
 
 
 def locked(source):
     return {"commit": COMMIT, "source": source, "sourceType": "github"}
 
 
+def install(*arguments, lock=None, **shell):
+    with tempfile.TemporaryDirectory() as folder:
+        return Project(folder, lock).install(FakeShell(**shell), *arguments)
+
+
+def refusal(*arguments, lock=None, **shell):
+    fake = FakeShell(**shell)
+    with tempfile.TemporaryDirectory() as folder:
+        try:
+            Project(folder, lock).install(fake, *arguments)
+        except Refused as refused:
+            return str(refused), fake
+    return "", fake
+
+
+class Install(unittest.TestCase):
+    def test_the_locked_skills_cli_installs_in_this_repo_before_anything_runs(self):
+        shell = install(MATT_POCOCK, COMMIT)
+
+        self.assertEqual(shell.ran[0], (["npm", "ci", "--ignore-scripts", "--no-fund"], install_skills.THIS_REPO))
+
+    def test_plugin_json_is_fetched_at_that_commit(self):
+        shell = install(MATT_POCOCK, COMMIT)
+
+        self.assertEqual(shell.urls, [f"https://raw.githubusercontent.com/mattpocock/skills/{COMMIT}/.claude-plugin/plugin.json"])
+
+    def test_a_commit_adds_each_skill_its_plugin_json_publishes(self):
+        shell = install(MATT_POCOCK, COMMIT)
+
+        self.assertEqual([arguments[1] for arguments in skills_arguments(shell)], [f"mattpocock/skills/skills/engineering/tdd#{COMMIT}", f"mattpocock/skills/skills/productivity/grill-me#{COMMIT}"])
+
+    def test_the_skills_cli_installs_into_the_project(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shell = Project(folder).install(FakeShell(), MATT_POCOCK, COMMIT)
+
+        self.assertEqual(shell.ran[-1][1], pathlib.Path(folder))
+
+    def test_a_missing_plugin_json_is_refused_naming_the_file_and_the_commit(self):
+        message, _ = refusal(MATT_POCOCK, COMMIT, fetched={})
+
+        self.assertIn(f"no .claude-plugin/plugin.json at {COMMIT}", message)
+
+    def test_a_refused_plugin_json_runs_nothing(self):
+        _, shell = refusal(MATT_POCOCK, COMMIT, fetched={f"https://raw.githubusercontent.com/{MATT_POCOCK}/{COMMIT}/.claude-plugin/plugin.json": '{"skills": ["../x"]}'})
+
+        self.assertEqual(shell.ran, [])
+
+    def test_a_refused_commit_runs_nothing(self):
+        _, shell = refusal(MATT_POCOCK, "v1.3.2")
+
+        self.assertEqual(shell.ran, [])
+
+    def test_skillspector_lists_its_skills_folder_at_that_commit(self):
+        shell = install(SKILLSPECTOR, COMMIT)
+
+        self.assertEqual(skills_arguments(shell)[0], ["add", f"NVIDIA/SkillSpector/skills#{COMMIT}", "--list"])
+
+    def test_skillspector_adds_its_skills_folder_at_that_commit(self):
+        shell = install(SKILLSPECTOR, COMMIT)
+
+        self.assertEqual(skills_arguments(shell)[1][:2], ["add", f"NVIDIA/SkillSpector/skills#{COMMIT}"])
+
+    def test_a_clash_with_the_project_s_lock_is_refused(self):
+        message, _ = refusal(SKILLSPECTOR, COMMIT, lock={"grill-me": locked(MATT_POCOCK)}, listed=("skill-inspector", "grill-me"))
+
+        self.assertIn("grill-me", message)
+
+    def test_a_refused_clash_adds_nothing(self):
+        _, shell = refusal(SKILLSPECTOR, COMMIT, lock={"grill-me": locked(MATT_POCOCK)}, listed=("grill-me",))
+
+        self.assertNotIn("--yes", [argument for arguments in skills_arguments(shell) for argument in arguments])
+
+    def test_pstack_copies_its_glue_at_that_commit_into_the_project(self):
+        with tempfile.TemporaryDirectory() as folder:
+            shell = Project(folder, {"tdd": locked(MATT_POCOCK), "teach": locked(MATT_POCOCK)}).install(FakeShell(listed=("tdd", "teach", "why")), PSTACK, COMMIT)
+
+        self.assertEqual(shell.ran[-1], (["bash", str(PSTACK_GLUE_SCRIPT), COMMIT], pathlib.Path(folder)))
+
+    def test_a_finished_install_says_the_command_that_runs_the_reference_check_by_its_absolute_path(self):
+        shell = install(MATT_POCOCK, COMMIT)
+
+        self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'}", shell.said.getvalue())
+
+
 class Restore(unittest.TestCase):
-    def restore(self):
+    def test_no_library_restores_claude_code_and_universal_from_the_lock_without_changing_it(self):
+        shell = install(lock={"why": locked(PSTACK)})
+
+        self.assertEqual(skills_arguments(shell), [["install", "--frozen-lockfile", "--agent", "claude-code", "universal"]])
+
+    def test_the_restore_copies_pstack_s_missing_glue_at_the_commit_the_lock_records(self):
+        shell = install(lock={"why": locked(PSTACK)})
+
+        self.assertEqual(shell.ran[-1][0], ["bash", str(PSTACK_GLUE_SCRIPT), "--missing", COMMIT])
+
+    def test_a_restore_without_pstack_in_the_lock_copies_no_glue(self):
+        shell = install(lock={"tdd": locked(MATT_POCOCK)})
+
+        self.assertNotIn("bash", [command[0] for command, _ in shell.ran])
+
+
+class Main(unittest.TestCase):
+    def test_a_refusal_exits_1(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(install_skills.main(["example/skills", COMMIT]), 1)
+
+    def test_a_refusal_says_why(self):
+        said = io.StringIO()
+
+        with contextlib.redirect_stderr(said):
+            install_skills.main(["example/skills", COMMIT])
+
+        self.assertIn("install-skills: ", said.getvalue())
+
+
+class ChildEnvironment(unittest.TestCase):
+    def test_a_child_never_sees_a_token_in_the_caller_s_environment(self):
+        with mock.patch.dict(os.environ, {"GITHUB_TOKEN": "planted-token"}):
+            seen = install_skills.Shell().read(["env"], ROOT)
+
+        self.assertNotIn("planted-token", seen)
+
+
+class PstackGlueRepo:
+    def __init__(self, folder):
+        self.root = pathlib.Path(folder).resolve()
+
+    def copy(self, *arguments):
+        return run_with_stubs(PSTACK_GLUE_SCRIPT, (), *arguments, stubbed={"curl": CURL_STUB}, cwd=self.root)
+
+    def write(self, path, text):
+        (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+        (self.root / path).write_text(text)
+
+    def read(self, path):
+        return (self.root / path).read_text()
+
+
+class PstackGlue(unittest.TestCase):
+    def copied(self, path, *arguments):
         with tempfile.TemporaryDirectory() as folder:
-            return InstallRepo(folder, {"why": locked(PSTACK)}).install()
-
-    def test_no_commit_restores_claude_code_and_universal_from_the_lock_without_changing_it(self):
-        result = self.restore()
-
-        self.assertIn("npx --no-install skills install --frozen-lockfile --agent claude-code universal", result.stdout)
-
-    def test_the_restore_runs_with_telemetry_off(self):
-        result = self.restore()
-
-        self.assertIn("npx DO_NOT_TRACK=1", result.stdout)
-
-
-class CrossLibraryReferenceCheck(unittest.TestCase):
-    def install(self, *arguments):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK), "poteto-help": locked(PSTACK)})
-            (repo.root / ".agents" / "skills" / "poteto-help").mkdir(parents=True)
-            (repo.root / ".agents" / "skills" / "poteto-help" / "SKILL.md").write_text("Run `/tdd`.\n")
-            return repo.install(*arguments, listing=("poteto-help",))
-
-    def test_a_restore_leaves_an_unreviewed_reference_to_the_reference_check(self):
-        result = self.install()
-
-        self.assertEqual(result.returncode, 0)
-
-    def test_an_add_leaves_an_unreviewed_reference_to_the_reference_check(self):
-        result = self.install(PSTACK, COMMIT)
-
-        self.assertEqual(result.returncode, 0)
-
-    def test_a_finished_install_prints_the_command_that_runs_the_reference_check_by_its_absolute_path(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"why": locked(PSTACK)})
-
-            result = repo.install()
-
-        self.assertIn(f"python3 {repo.root / 'scripts' / 'cross_library_references.py'}", result.stdout)
-
-
-class CollisionGuard(unittest.TestCase):
-    def test_a_skill_another_source_installs_under_the_same_name_is_refused_without_a_declared_rename(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
-
-        self.assertEqual(result.returncode, 1)
-
-    def test_a_refused_clash_names_the_skill_and_the_source_that_installs_it(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
-
-        self.assertIn(f"'grill-me', which {MATT_POCOCK}", result.stderr)
-
-    def test_a_refused_clash_installs_nothing(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector", "grill-me"))
-
-        self.assertNotIn("--yes", result.stdout)
-
-    def test_the_skill_list_is_the_one_the_skills_cli_resolves_at_that_commit(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector",))
-
-        self.assertIn(f"npx --no-install skills add NVIDIA/SkillSpector/skills#{COMMIT} --list", result.stderr)
-
-    def test_a_clash_is_found_when_the_skills_cli_would_list_in_color(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"grill-me": locked(MATT_POCOCK)})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=("grill-me",))
-
-        self.assertEqual(result.returncode, 1)
-
-    def test_a_library_the_skills_cli_lists_no_skills_for_is_refused(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=())
-
-        self.assertIn("listed no skills", result.stderr)
-
-    def test_a_skill_the_same_source_installed_before_is_not_a_clash(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"skill-inspector": locked(SKILLSPECTOR)})
-
-            result = repo.install(SKILLSPECTOR, COMMIT, listing=("skill-inspector",))
-
-        self.assertEqual(result.returncode, 0)
-
-
-class InstallPstack(unittest.TestCase):
-    def install(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK), "teach": locked(MATT_POCOCK)})
-            return repo.install(PSTACK, COMMIT, listing=("tdd", "teach", "why"))
-
-    def installed(self, path, *arguments):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"why": locked(PSTACK)})
-            repo.install(*arguments, listing=("why",))
+            repo = PstackGlueRepo(folder)
+            repo.copy(*arguments)
             return repo.read(path)
 
-    def test_pstack_files_are_fetched_by_exact_path_at_that_commit(self):
-        result = self.install()
+    def fetched(self):
+        with tempfile.TemporaryDirectory() as folder:
+            return PstackGlueRepo(folder).copy(COMMIT).stderr
 
-        self.assertIn(f"https://raw.githubusercontent.com/cursor/plugins/{COMMIT}/pstack/docs/harness/claude-code.md", result.stderr)
+    def test_pstack_files_are_fetched_by_exact_path_at_that_commit(self):
+        self.assertIn(f"https://raw.githubusercontent.com/cursor/plugins/{COMMIT}/pstack/docs/harness/claude-code.md", self.fetched())
 
     def test_pstack_is_not_fetched_as_a_tarball(self):
-        result = self.install()
-
-        self.assertNotIn("codeload", result.stderr)
+        self.assertNotIn("codeload", self.fetched())
 
     def test_pstack_other_harness_guides_are_not_fetched(self):
-        result = self.install()
-
-        self.assertNotIn("docs/harness/cursor.md", result.stderr)
+        self.assertNotIn("docs/harness/cursor.md", self.fetched())
 
     def test_pstack_comment_sicko_agent_is_copied_into_the_claude_code_agents_folder(self):
-        content = self.installed(".claude/agents/comment-sicko.md", PSTACK, COMMIT)
-
-        self.assertEqual(content, f"agents/comment-sicko.md at {COMMIT}")
+        self.assertEqual(self.copied(".claude/agents/comment-sicko.md", COMMIT), f"agents/comment-sicko.md at {COMMIT}")
 
     def test_pstack_agents_are_copied_into_the_claude_code_agents_folder(self):
-        content = self.installed(".claude/agents/poteto-agent.md", PSTACK, COMMIT)
-
-        self.assertEqual(content, f"agents/poteto-agent.md at {COMMIT}")
+        self.assertEqual(self.copied(".claude/agents/poteto-agent.md", COMMIT), f"agents/poteto-agent.md at {COMMIT}")
 
     def test_pstack_readme_is_copied_into_the_pstack_folder(self):
-        content = self.installed(".agents/pstack/README.md", PSTACK, COMMIT)
-
-        self.assertEqual(content, f"README.md at {COMMIT}")
+        self.assertEqual(self.copied(".agents/pstack/README.md", COMMIT), f"README.md at {COMMIT}")
 
     def test_pstack_guide_is_copied_into_the_pstack_folder(self):
-        content = self.installed(".agents/pstack/docs/guide/01-setup.md", PSTACK, COMMIT)
-
-        self.assertEqual(content, f"docs/guide/01-setup.md at {COMMIT}")
+        self.assertEqual(self.copied(".agents/pstack/docs/guide/01-setup.md", COMMIT), f"docs/guide/01-setup.md at {COMMIT}")
 
     def test_pstack_claude_code_harness_guide_is_copied_into_the_pstack_folder(self):
-        content = self.installed(".agents/pstack/docs/harness/claude-code.md", PSTACK, COMMIT)
-
-        self.assertEqual(content, f"docs/harness/claude-code.md at {COMMIT}")
+        self.assertEqual(self.copied(".agents/pstack/docs/harness/claude-code.md", COMMIT), f"docs/harness/claude-code.md at {COMMIT}")
 
     def test_pstack_skills_stay_out_of_the_pstack_folder(self):
         with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {})
+            repo = PstackGlueRepo(folder)
 
-            repo.install(PSTACK, COMMIT, listing=("why",))
+            repo.copy(COMMIT)
 
             self.assertFalse((repo.root / ".agents" / "pstack" / "skills").exists())
 
-    def test_an_install_overwrites_a_pstack_doc_already_there(self):
+    def test_a_copy_overwrites_a_pstack_doc_already_there(self):
         with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {})
-            (repo.root / ".agents" / "pstack").mkdir(parents=True)
-            (repo.root / ".agents" / "pstack" / "README.md").write_text("older")
+            repo = PstackGlueRepo(folder)
+            repo.write(".agents/pstack/README.md", "older")
 
-            repo.install(PSTACK, COMMIT, listing=("why",))
+            repo.copy(COMMIT)
 
             self.assertEqual(repo.read(".agents/pstack/README.md"), f"README.md at {COMMIT}")
 
-    def test_an_install_deletes_nothing_in_the_pstack_folder_by_folder(self):
+    def test_a_copy_deletes_nothing_in_the_pstack_folder_by_folder(self):
         with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {})
-            (repo.root / ".agents" / "pstack").mkdir(parents=True)
-            (repo.root / ".agents" / "pstack" / "notes.md").write_text("kept")
+            repo = PstackGlueRepo(folder)
+            repo.write(".agents/pstack/notes.md", "kept")
 
-            repo.install(PSTACK, COMMIT, listing=("why",))
+            repo.copy(COMMIT)
 
             self.assertEqual(repo.read(".agents/pstack/notes.md"), "kept")
 
-    def test_the_restore_copies_pstack_agents_at_the_commit_the_lock_records(self):
-        content = self.installed(".claude/agents/poteto-agent.md")
-
-        self.assertEqual(content, f"agents/poteto-agent.md at {COMMIT}")
-
-    def test_the_restore_keeps_a_pstack_file_that_is_already_there(self):
+    def test_copying_the_missing_files_keeps_a_pstack_file_that_is_already_there(self):
         with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"why": locked(PSTACK)})
-            (repo.root / ".claude" / "agents").mkdir(parents=True)
-            (repo.root / ".claude" / "agents" / "poteto-agent.md").write_text("already there")
+            repo = PstackGlueRepo(folder)
+            repo.write(".claude/agents/poteto-agent.md", "already there")
 
-            repo.install()
+            repo.copy("--missing", COMMIT)
 
             self.assertEqual(repo.read(".claude/agents/poteto-agent.md"), "already there")
 
-    def test_the_restore_copies_a_missing_pstack_doc_beside_ones_already_there(self):
+    def test_copying_the_missing_files_copies_a_missing_doc_beside_ones_already_there(self):
         with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"why": locked(PSTACK)})
-            (repo.root / ".agents" / "pstack").mkdir(parents=True)
-            (repo.root / ".agents" / "pstack" / "README.md").write_text("already there")
+            repo = PstackGlueRepo(folder)
+            repo.write(".agents/pstack/README.md", "already there")
 
-            repo.install()
+            repo.copy("--missing", COMMIT)
 
             self.assertEqual(repo.read(".agents/pstack/docs/harness/claude-code.md"), f"docs/harness/claude-code.md at {COMMIT}")
-
-    def test_a_restore_without_pstack_in_the_lock_fetches_nothing_from_it(self):
-        with tempfile.TemporaryDirectory() as folder:
-            repo = InstallRepo(folder, {"tdd": locked(MATT_POCOCK)})
-
-            result = repo.install()
-
-        self.assertNotIn("raw.githubusercontent.com/cursor/plugins", result.stderr)
-
-    def test_pstack_skills_are_listed_by_the_skills_cli_at_that_commit(self):
-        result = self.install()
-
-        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --list", result.stderr)
-
-    def test_a_declared_rename_is_not_a_clash(self):
-        result = self.install()
-
-        self.assertEqual(result.returncode, 0)
-
-    def test_pstack_adds_every_skill_but_the_renamed_ones_at_that_commit_for_claude_code_and_universal(self):
-        result = self.install()
-
-        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --skill * --exclude tdd teach --agent claude-code universal --yes", result.stdout)
-
-    def test_pstack_adds_its_tdd_as_pstack_tdd(self):
-        result = self.install()
-
-        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --skill tdd --rename pstack-tdd --agent claude-code universal --yes", result.stdout)
-
-    def test_pstack_adds_its_teach_as_pstack_teach(self):
-        result = self.install()
-
-        self.assertIn(f"npx --no-install skills add cursor/plugins/pstack#{COMMIT} --skill teach --rename pstack-teach --agent claude-code universal --yes", result.stdout)
 
 
 class InstallScanner(unittest.TestCase):

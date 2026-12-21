@@ -1,0 +1,190 @@
+"""Installs third-party skills at project scope for Claude Code and the universal .agents folder only, through the skills
+CLI pinned in this repo's package-lock.json, into the project given with --project (this repo by default).
+
+With a library and a commit, adds that library's ready skills at that commit and records them in the project's
+skills-lock.json: for mattpocock/skills, each skill folder its .claude-plugin/plugin.json publishes at that commit. Without
+them, restores exactly what the project's skills-lock.json records, and any of pstack's agents and docs the project lacks.
+A skill another source already installs under the same name is refused unless the library declares a rename for it.
+pstack's agents and docs are copied by copy-pstack-glue.sh at the commit the skills come from. Every child runs with
+list arguments and the short environment. When done, it prints the command that checks the installed skills'
+references to another library's skills."""
+import argparse
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.request
+from typing import NamedTuple
+
+from short_environment import short_environment
+
+THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
+PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
+REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
+AGENTS = ["--agent", "claude-code", "universal"]
+PUBLISHED_FOLDER = re.compile(r"skills(?:/[a-z0-9-]+)+")
+LISTED_NAME = re.compile(r"^│    (\S+)$", re.MULTILINE)
+COLOR = re.compile(r"\x1b\[[0-9;]*m")
+
+
+class Refused(Exception):
+    pass
+
+
+class Library(NamedTuple):
+    folders: tuple
+    renames: dict
+
+
+LIBRARIES = {
+    "mattpocock/skills": Library((), {}),
+    "NVIDIA/SkillSpector": Library(("skills",), {}),
+    "cursor/plugins": Library(("pstack",), {"tdd": "pstack-tdd", "teach": "pstack-teach"}),
+}
+"""Each library this script installs, with its ready folders and the renames it declares. mattpocock/skills lists its
+folders in its plugin.json."""
+
+
+def library(name):
+    if name not in LIBRARIES:
+        raise Refused(f"'{name}' has no ready folders listed; this script installs {', '.join(LIBRARIES)}")
+    return LIBRARIES[name]
+
+
+def checked_commit(commit):
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        raise Refused(f"'{commit}' is not a full commit; a tag or branch can move, so pass the 40-character commit")
+    return commit
+
+
+def published_folders(plugin):
+    folders = [path.removeprefix("./") for path in json.loads(plugin)["skills"]]
+    if not folders:
+        raise Refused(".claude-plugin/plugin.json publishes no skills")
+    for folder in folders:
+        if not PUBLISHED_FOLDER.fullmatch(folder):
+            raise Refused(f"plugin.json publishes '{folder}', which is not a skills/ folder of lowercase letters, digits and hyphens")
+    return folders
+
+
+def listed_names(listing):
+    names = LISTED_NAME.findall(COLOR.sub("", listing))
+    if not names:
+        raise Refused("the skills CLI listed no skills")
+    return names
+
+
+def clashes(source, names, renames, installed):
+    """A message for each name the library publishes that another source already installs under that name."""
+    return [
+        f"{source} publishes {name!r}, which {installed[name]['source']} already installs under that name; declare a rename for it"
+        for name in names
+        if name not in renames and installed.get(name, {}).get("source", source) != source
+    ]
+
+
+def add_arguments(source, folders, commit, renames):
+    if not renames:
+        return [["add", f"{source}/{folder}#{commit}", "--skill", "*", *AGENTS, "--yes"] for folder in folders]
+    whole = f"{source}/{folders[0]}#{commit}"
+    return [["add", whole, "--skill", "*", "--exclude", *renames, *AGENTS, "--yes"]] + [
+        ["add", whole, "--skill", name, "--rename", new_name, *AGENTS, "--yes"] for name, new_name in renames.items()
+    ]
+
+
+def skills(*arguments):
+    """The locked skills CLI, run from this repo's node_modules wherever the project is."""
+    return ["npx", "--no-install", "--prefix", str(THIS_REPO), "skills", *arguments]
+
+
+def locked_skills(project):
+    lock = project / "skills-lock.json"
+    return json.loads(lock.read_text())["skills"] if lock.exists() else {}
+
+
+def plugin_url(source, commit):
+    return f"https://raw.githubusercontent.com/{source}/{commit}/.claude-plugin/plugin.json"
+
+
+def folders_to_add(source, commit, shell):
+    folders = library(source).folders
+    if folders:
+        return folders
+    plugin = shell.fetch(plugin_url(source, commit))
+    if plugin is None:
+        raise Refused(f"{source} has no .claude-plugin/plugin.json at {commit}, so there is no list of published skills to add")
+    return published_folders(plugin)
+
+
+def add(source, commit, project, shell):
+    checked_commit(commit)
+    renames = library(source).renames
+    folders = folders_to_add(source, commit, shell)
+    shell.run(["npm", "ci", "--ignore-scripts", "--no-fund"], THIS_REPO)
+    if source != "mattpocock/skills":
+        names = listed_names(shell.read(skills("add", f"{source}/{folders[0]}#{commit}", "--list"), project))
+        found = clashes(source, names, renames, locked_skills(project))
+        if found:
+            raise Refused("\n".join(found))
+    for arguments in add_arguments(source, folders, commit, renames):
+        shell.run(skills(*arguments), project)
+    if source == "cursor/plugins":
+        shell.run(["bash", str(PSTACK_GLUE), commit], project)
+
+
+def restore(project, shell):
+    shell.run(["npm", "ci", "--ignore-scripts", "--no-fund"], THIS_REPO)
+    shell.run(skills("install", "--frozen-lockfile", *AGENTS), project)
+    for commit in sorted({entry["commit"] for entry in locked_skills(project).values() if entry["source"] == "cursor/plugins"}):
+        shell.run(["bash", str(PSTACK_GLUE), "--missing", commit], project)
+
+
+def install(arguments, project, shell):
+    if arguments:
+        add(*arguments, project, shell)
+    else:
+        restore(project, shell)
+    shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
+
+
+class Shell:
+    def fetch(self, url):
+        try:
+            with urllib.request.urlopen(url) as response:
+                return response.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            if error.code == 404:
+                return None
+            raise
+
+    def run(self, command, cwd):
+        subprocess.run(command, cwd=cwd, env=short_environment(os.environ), check=True)
+
+    def read(self, command, cwd):
+        return subprocess.run(command, cwd=cwd, env=short_environment(os.environ), check=True, capture_output=True, text=True).stdout
+
+    def say(self, line):
+        print(line)
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description="Installs locked third-party skills at project scope.")
+    parser.add_argument("library", nargs="?", help="the library to add, such as mattpocock/skills; leave out to restore the lock")
+    parser.add_argument("commit", nargs="?", help="the library's 40-character commit")
+    parser.add_argument("--project", type=pathlib.Path, default=THIS_REPO, help="the project to install into (this repo by default)")
+    options = parser.parse_args(argv)
+    if (options.library is None) != (options.commit is None):
+        parser.error("pass a library and its commit together, or neither to restore the lock")
+    try:
+        install([options.library, options.commit] if options.library else [], options.project.resolve(), Shell())
+    except Refused as refused:
+        print(f"install-skills: {refused}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -47,7 +47,7 @@ jobs:
           node-version: "22"
       - name: Install the locked skills
         id: restore
-        run: scripts/install-skills.sh
+        run: python3 scripts/install_skills.py
       - name: Check the installed skills' references to other libraries
         run: python3 scripts/cross_library_references.py
       - name: Check the installed skills against the lock

@@ -1,12 +1,12 @@
-"""Canaries for the skills CLI problems scripts/install-skills.sh works around, run against the CLI package-lock.json locks.
+"""Canaries for the skills CLI problems scripts/install_skills.py works around, run against the CLI package-lock.json locks.
 
-Each library is a local fixture: the CLI adds it from a folder, and the install script reaches it through stubs for npx and curl."""
+Each library is a local fixture: the CLI adds it from a folder, and the install script reaches it through a shell that
+fetches from the fixtures and runs the CLI on them, and a curl stub for the pstack glue."""
 import json
 import os
 import pathlib
 import posixpath
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -17,19 +17,9 @@ from fixed_at_the_source import fixed_at_the_source
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import cross_library_references  # noqa: E402
+import install_skills  # noqa: E402
 SKILLS_CLI = ROOT / "node_modules" / ".bin" / "skills"
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
-NPX_STUB = """#!/usr/bin/env bash
-shift 2
-arguments=()
-for argument in "$@"; do
-  if [[ "$argument" =~ ^([^/#]+/[^/#]+)/?([^#]*)#[0-9a-f]{40}$ ]]; then
-    argument="$FIXTURES/${BASH_REMATCH[1]}/${BASH_REMATCH[2]}"
-  fi
-  arguments+=("$argument")
-done
-exec "$SKILLS_CLI" "${arguments[@]}"
-"""
 CURL_STUB = """#!/usr/bin/env bash
 output= url=
 while [ $# -gt 0 ]; do
@@ -102,6 +92,7 @@ def run(command, project, fixtures, path=None):
     finished = subprocess.run(command, cwd=project, env=environment, capture_output=True, text=True)
     if finished.returncode != 0:
         raise AssertionError(f"{' '.join(map(str, command))} exited {finished.returncode}:\n{finished.stdout}\n{finished.stderr}")
+    return finished.stdout
 
 
 def add_with_the_cli(project, fixtures, folder):
@@ -109,17 +100,46 @@ def add_with_the_cli(project, fixtures, folder):
     run([SKILLS_CLI, "add", fixtures / folder, "--skill", "*", "--agent", "claude-code", "universal", "--yes"], project, fixtures)
 
 
+LOCKED_SOURCE = re.compile(r"([^/#]+/[^/#]+)/?([^#]*)#[0-9a-f]{40}")
+
+
+class FixtureShell:
+    """The install script's shell, reaching the fixtures: a fetch reads the fixture file, the skills CLI adds a fixture
+    folder for each source at a commit, the CLI needs no install, and the pstack glue fetches through a curl stub."""
+
+    def __init__(self, project, fixtures):
+        self.project, self.fixtures = project, fixtures
+        self.stubs = project / "stubs"
+        self.stubs.mkdir()
+        (self.stubs / "curl").write_text(CURL_STUB)
+        (self.stubs / "curl").chmod(0o755)
+
+    def fetch(self, url):
+        owner, repo, _, within = url.removeprefix("https://raw.githubusercontent.com/").split("/", 3)
+        file = self.fixtures / owner / repo / within
+        return file.read_text() if file.is_file() else None
+
+    def command(self, command):
+        prefix = install_skills.skills()
+        if command[:len(prefix)] != prefix:
+            return command
+        sources = [LOCKED_SOURCE.fullmatch(argument) for argument in command[len(prefix):]]
+        return [SKILLS_CLI, *(self.fixtures / found[1] / found[2] if found else argument for found, argument in zip(sources, command[len(prefix):]))]
+
+    def run(self, command, cwd):
+        if command[0] != "npm":
+            run(self.command(command), cwd, self.fixtures, path=self.stubs)
+
+    def read(self, command, cwd):
+        return run(self.command(command), cwd, self.fixtures)
+
+    def say(self, line):
+        pass
+
+
 def install_through_the_glue(project, fixtures, library):
-    """scripts/install-skills.sh, copied into the project with the pstack glue it calls, reaching the fixtures through npx and curl stubs."""
-    (project / "scripts").mkdir(exist_ok=True)
-    for script in ("install-skills.sh", "copy-pstack-glue.sh", "cross_library_references.py"):
-        shutil.copy(ROOT / "scripts" / script, project / "scripts")
-    stubs = project / "stubs"
-    stubs.mkdir()
-    for name, body in {"npx": NPX_STUB, "curl": CURL_STUB, "npm": "#!/usr/bin/env bash\n"}.items():
-        (stubs / name).write_text(body)
-        (stubs / name).chmod(0o755)
-    run(["bash", project / "scripts" / "install-skills.sh", library, COMMIT], project, fixtures, path=stubs)
+    """scripts/install_skills.py and the pstack glue it calls, reaching the fixtures through FixtureShell."""
+    install_skills.install([library, COMMIT], project, FixtureShell(project, fixtures))
 
 
 def installed_skills(project):
@@ -209,7 +229,7 @@ class TwoSourcesShippingTheSameSkillName(CanaryTestCase):
         self.assertNotIn(
             MATT_POCOCK_TDD,
             installed_descriptions(self.project),
-            fixed_at_the_source("test_the_glue_installs_both_sources_skills_of_the_same_name", "the renames and the name-collision guard in scripts/install-skills.sh"),
+            fixed_at_the_source("test_the_glue_installs_both_sources_skills_of_the_same_name", "the renames and the name-collision guard in scripts/install_skills.py"),
         )
 
     def test_the_glue_installs_both_sources_skills_of_the_same_name(self):
@@ -224,7 +244,7 @@ class TwoSourcesShippingTheSameSkillName(CanaryTestCase):
         self.assertEqual(
             len(lock_entries_for(self.project, "tdd")),
             1,
-            fixed_at_the_source("test_the_glue_s_lock_holds_an_entry_for_each_source_of_a_name", "the renames and the name-collision guard in scripts/install-skills.sh"),
+            fixed_at_the_source("test_the_glue_s_lock_holds_an_entry_for_each_source_of_a_name", "the renames and the name-collision guard in scripts/install_skills.py"),
         )
 
     def test_the_glue_s_lock_holds_an_entry_for_each_source_of_a_name(self):
@@ -240,7 +260,7 @@ class SkillsOutsidePluginJson(CanaryTestCase):
         self.assertNotEqual(
             set(installed_skills(self.project)),
             {"tdd"},
-            fixed_at_the_source("test_the_glue_installs_only_the_skills_plugin_json_publishes", "the plugin.json read in scripts/install-skills.sh"),
+            fixed_at_the_source("test_the_glue_installs_only_the_skills_plugin_json_publishes", "the plugin.json read in scripts/install_skills.py"),
         )
 
     def test_the_glue_installs_only_the_skills_plugin_json_publishes(self):
