@@ -176,6 +176,20 @@ class NewerReleaseTags(unittest.TestCase):
 
         self.assertEqual(newer, ["v1.1.0"])
 
+    def test_a_pre_release_tag_is_no_release_tag(self):
+        listing = tag_lines({"v1.0.0-rc.5": "c" * 40, "v2.0.0": "a" * 40, "v3.0.0-beta.1": "d" * 40, "v3.0.0rc1": "e" * 40})
+
+        newer = provenance.newer_release_tags("a" * 40, listing)
+
+        self.assertEqual(newer, [])
+
+    def test_a_tag_whose_version_follows_a_hyphen_is_a_release_tag(self):
+        listing = tag_lines({"release-1.0": "a" * 40, "release-1.1": "b" * 40})
+
+        newer = provenance.newer_release_tags("a" * 40, listing)
+
+        self.assertEqual(newer, ["release-1.1"])
+
     def test_a_commit_on_no_tag_has_no_newer_tags_to_list(self):
         listing = tag_lines({"v1.0.0": "a" * 40, "v1.1.0": "b" * 40})
 
