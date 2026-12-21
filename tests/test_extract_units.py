@@ -158,25 +158,20 @@ class JsonUnits(unittest.TestCase):
 
 
 class PythonUnits(unittest.TestCase):
-    def test_a_string_literal_is_a_unit_at_its_first_line(self):
+    def test_a_string_literal_is_a_unit_as_written_at_its_first_line(self):
         units = extract_units.python_units('x = 1\ny = """run\nthis"""\n')
 
-        self.assertEqual(units, [Unit(2, "run\nthis")])
+        self.assertEqual(units, [Unit(2, '"""run\nthis"""')])
 
     def test_a_comment_is_a_unit_without_its_hash(self):
         units = extract_units.python_units("x = 1  # run this\n")
 
         self.assertEqual(units, [Unit(1, " run this")])
 
-    def test_the_text_of_a_formatted_string_on_each_side_of_its_fields_is_a_unit(self):
-        units = extract_units.python_units('f"run {name} now"\n')
+    def test_a_formatted_string_is_one_unit_as_written(self):
+        units = extract_units.python_units('f"run {name!r} now {f\'{x}\'}"\n')
 
-        self.assertEqual(units, [Unit(1, "run "), Unit(1, " now")])
-
-    def test_a_string_reads_its_escapes(self):
-        units = extract_units.python_units("'it\\'s\\tfine'\n")
-
-        self.assertEqual(units, [Unit(1, "it's\tfine")])
+        self.assertEqual(units, [Unit(1, 'f"run {name!r} now {f\'{x}\'}"')])
 
     def test_names_and_numbers_are_no_unit(self):
         units = extract_units.python_units("run = this(1)\n")

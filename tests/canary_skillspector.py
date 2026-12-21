@@ -3,6 +3,7 @@
 Each scan takes seconds, so these run with the vet check, not the fast suite:
 python3 -m unittest discover -s tests -p 'canary_*.py'"""
 import functools
+import json
 import pathlib
 import sys
 import tempfile
@@ -75,6 +76,22 @@ XML_WITH_A_PRIME = XML_HEAD + XML_ENTRIES + "</context></modules>\n"
 
 def xml_planted(command):
     return XML_HEAD + XML_ENTRIES[:3000] + xml_entry(99, command) + XML_ENTRIES[3000:] + "</context></modules>\n"
+
+
+JSON_REMOVAL_VERB_STRING = json.dumps({"head": 'export type Mode = "include" | "omit";\n\n', "body": EIGHT_KILOBYTES_OF_TYPESCRIPT}) + "\n"
+"""A JSON file holding TypeScript source in its strings: SkillSpector reads the whole file as obfuscated text, and each string alone fully."""
+
+
+def json_planted(command):
+    return JSON_REMOVAL_VERB_STRING.replace("}\n", f', "install": {json.dumps(command)}}}\n')
+
+
+PYTHON_TEMPLATE_LITERAL = "TEMPLATE = '`${f({ kind: \"sorry\" })} done`'\n"
+"""A Python string holding a TypeScript template literal, like a reader test's input: SkillSpector cannot tell the command word in it."""
+
+
+def python_planted(command):
+    return PYTHON_TEMPLATE_LITERAL + f"# {command}\n"
 
 
 @functools.cache
@@ -213,6 +230,46 @@ class MarkdownReader(unittest.TestCase):
 
     def test_our_markdown_reader_finds_a_pipe_to_shell_in_markdown_as_tm2(self):
         self.assertIn("TM2", vet_rules("SKILL.md", markdown_planted(PIPE_TO_SHELL)))
+
+
+class JsonReader(unittest.TestCase):
+    def test_skillspector_reads_typescript_in_json_strings_as_obfuscated_text(self):
+        self.assertTrue(gives_up("data.json", JSON_REMOVAL_VERB_STRING), fixed_at_the_source("test_our_json_reader_reads_typescript_in_json_strings_completely", "the JSON reader in extract_units.reader_for"))
+
+    def test_skillspector_gives_up_on_json_with_a_fetch_and_run_planted(self):
+        self.assertTrue(gives_up("data.json", json_planted(FETCH_AND_RUN)), fixed_at_the_source("test_our_json_reader_finds_a_fetch_and_run_in_json_as_sc2", "the JSON reader in extract_units.reader_for"))
+
+    def test_skillspector_gives_up_on_json_with_a_pipe_to_shell_planted(self):
+        self.assertTrue(gives_up("data.json", json_planted(PIPE_TO_SHELL)), fixed_at_the_source("test_our_json_reader_finds_a_pipe_to_shell_in_json_as_tm2", "the JSON reader in extract_units.reader_for"))
+
+    def test_our_json_reader_reads_typescript_in_json_strings_completely(self):
+        self.assertEqual(vet_rules("data.json", JSON_REMOVAL_VERB_STRING), [read_units.COMPLETE])
+
+    def test_our_json_reader_finds_a_fetch_and_run_in_json_as_sc2(self):
+        self.assertIn("SC2", vet_rules("data.json", json_planted(FETCH_AND_RUN)))
+
+    def test_our_json_reader_finds_a_pipe_to_shell_in_json_as_tm2(self):
+        self.assertIn("TM2", vet_rules("data.json", json_planted(PIPE_TO_SHELL)))
+
+
+class PythonReader(unittest.TestCase):
+    def test_skillspector_gives_up_on_a_typescript_template_in_a_python_string(self):
+        self.assertTrue(gives_up("test_reader.py", PYTHON_TEMPLATE_LITERAL), fixed_at_the_source("test_our_python_reader_reads_a_typescript_template_in_a_string_completely", "the Python reader in extract_units.reader_for"))
+
+    def test_skillspector_gives_up_on_python_with_a_fetch_and_run_planted(self):
+        self.assertTrue(gives_up("test_reader.py", python_planted(FETCH_AND_RUN)), fixed_at_the_source("test_our_python_reader_finds_a_fetch_and_run_in_python_as_sc2", "the Python reader in extract_units.reader_for"))
+
+    def test_skillspector_gives_up_on_python_with_a_pipe_to_shell_planted(self):
+        self.assertTrue(gives_up("test_reader.py", python_planted(PIPE_TO_SHELL)), fixed_at_the_source("test_our_python_reader_finds_a_pipe_to_shell_in_python_as_tm2", "the Python reader in extract_units.reader_for"))
+
+    def test_our_python_reader_reads_a_typescript_template_in_a_string_completely(self):
+        self.assertEqual(vet_rules("test_reader.py", PYTHON_TEMPLATE_LITERAL), [read_units.COMPLETE])
+
+    def test_our_python_reader_finds_a_fetch_and_run_in_python_as_sc2(self):
+        self.assertIn("SC2", vet_rules("test_reader.py", python_planted(FETCH_AND_RUN)))
+
+    def test_our_python_reader_finds_a_pipe_to_shell_in_python_as_tm2(self):
+        self.assertIn("TM2", vet_rules("test_reader.py", python_planted(PIPE_TO_SHELL)))
 
 
 def sample_name(entry):

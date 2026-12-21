@@ -1,6 +1,6 @@
 """Reads the text of a file by its type, with the type's real boundaries, so SkillSpector's rules can run over each piece of text
 alone: an XML file's text nodes, comments, CDATA sections and attribute values, and a JavaScript or TypeScript file's string,
-template-literal and comment bodies, a JSON file's strings, a Python file's string literals and comments, and a Markdown file's
+template-literal and comment bodies, a JSON file's strings, a Python file's string literals as written and comments, and a Markdown file's
 prose lines and fenced code blocks, each block by the reader for its language. Static reading only: nothing here runs or evaluates the file."""
 import ast
 import html
@@ -130,8 +130,10 @@ def json_units(text):
 
 
 def python_units(text):
-    """Each string literal by its value, a formatted string's text on each side of its fields, and each comment, in the order they appear."""
-    strings = [(node.lineno, node.col_offset, node.value) for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+    """Each string literal as written, a formatted string whole with its fields, and each comment, in the order they appear."""
+    tree = ast.parse(text)
+    in_formatted = {id(inner) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for inner in ast.walk(node) if inner is not node}
+    strings = [(node.lineno, node.col_offset, ast.get_source_segment(text, node)) for node in ast.walk(tree) if id(node) not in in_formatted and (isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str))]
     comments = [(token.start[0], token.start[1], token.string[1:]) for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.COMMENT]
     return [Unit(line, value) for line, _, value in sorted(strings + comments, key=lambda found: found[:2])]
 
