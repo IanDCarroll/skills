@@ -274,6 +274,11 @@ class Install(unittest.TestCase):
 
         self.assertIn("grill-me", message)
 
+    def test_a_folder_plugin_json_publishes_is_refused_when_another_source_installs_its_name(self):
+        message, _ = refusal(LibraryAtCommit(MATT_POCOCK, COMMIT), lock={"grill-me": locked(SKILLSPECTOR)})
+
+        self.assertIn("grill-me", message)
+
     def test_a_refused_clash_adds_nothing(self):
         _, shell = refusal(LibraryAtCommit(SKILLSPECTOR, COMMIT), lock={"grill-me": locked(MATT_POCOCK)}, listed=("grill-me",))
 

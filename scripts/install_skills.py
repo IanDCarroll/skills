@@ -40,18 +40,43 @@ class LibraryAtCommit(NamedTuple):
     commit: str
 
 
+class PluginList:
+    """A library whose .claude-plugin/plugin.json lists each published skill folder, named for its skill."""
+
+    def folders(self, source, commit, shell):
+        plugin = shell.fetch(plugin_url(source, commit))
+        if plugin is None:
+            raise Refused(f"{source} has no .claude-plugin/plugin.json at {commit}, so there is no list of published skills to add")
+        return published_folders(plugin)
+
+    def names(self, source, folders, commit, project, shell):
+        return [pathlib.PurePosixPath(folder).name for folder in folders]
+
+
+class ReadyFolder(NamedTuple):
+    """A library whose ready skills are every skill in one folder, named as the skills CLI lists them at the commit."""
+    folder: str
+
+    def folders(self, source, commit, shell):
+        return [self.folder]
+
+    def names(self, source, folders, commit, project, shell):
+        return listed_names(shell.read(skills("add", f"{source}/{self.folder}#{commit}", "--list"), project))
+
+
 class Library(NamedTuple):
-    folders: tuple
+    listing: PluginList | ReadyFolder
     renames: dict
+    pstack_glue: bool
 
 
 LIBRARIES = {
-    "mattpocock/skills": Library((), {}),
-    "NVIDIA/SkillSpector": Library(("skills",), {}),
-    "cursor/plugins": Library(("pstack",), {"tdd": "pstack-tdd", "teach": "pstack-teach"}),
+    "mattpocock/skills": Library(PluginList(), {}, pstack_glue=False),
+    "NVIDIA/SkillSpector": Library(ReadyFolder("skills"), {}, pstack_glue=False),
+    "cursor/plugins": Library(ReadyFolder("pstack"), {"tdd": "pstack-tdd", "teach": "pstack-teach"}, pstack_glue=True),
 }
-"""Each library this script installs, with its ready folders and the renames it declares. mattpocock/skills lists its
-folders in its plugin.json."""
+"""Each library this script installs: how its ready skills are listed, the renames it declares and whether pstack's agents
+and docs come with it."""
 
 
 def library(name):
@@ -115,29 +140,17 @@ def plugin_url(source, commit):
     return f"https://raw.githubusercontent.com/{source}/{commit}/.claude-plugin/plugin.json"
 
 
-def folders_to_add(source, commit, shell):
-    folders = library(source).folders
-    if folders:
-        return folders
-    plugin = shell.fetch(plugin_url(source, commit))
-    if plugin is None:
-        raise Refused(f"{source} has no .claude-plugin/plugin.json at {commit}, so there is no list of published skills to add")
-    return published_folders(plugin)
-
-
 def add(source, commit, project, shell):
     checked_commit(commit)
-    renames = library(source).renames
-    folders = folders_to_add(source, commit, shell)
+    adding = library(source)
+    folders = adding.listing.folders(source, commit, shell)
     shell.run(["npm", "ci", "--ignore-scripts", "--no-fund"], THIS_REPO)
-    if source != "mattpocock/skills":
-        names = listed_names(shell.read(skills("add", f"{source}/{folders[0]}#{commit}", "--list"), project))
-        found = clashes(source, names, renames, locked_skills(project))
-        if found:
-            raise Refused("\n".join(found))
-    for arguments in add_arguments(source, folders, commit, renames):
+    found = clashes(source, adding.listing.names(source, folders, commit, project, shell), adding.renames, locked_skills(project))
+    if found:
+        raise Refused("\n".join(found))
+    for arguments in add_arguments(source, folders, commit, adding.renames):
         shell.run(skills(*arguments), project)
-    if source == "cursor/plugins":
+    if adding.pstack_glue:
         shell.run(["bash", str(PSTACK_GLUE), commit], project)
 
 
