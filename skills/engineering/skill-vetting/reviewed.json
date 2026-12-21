@@ -2215,6 +2215,16 @@
       "sha256": "2deb786f58f86c6c17655b8fb2e9dbfd34c4c113185ec32de5e8d3af28008845",
       "verdict": "false_positive",
       "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "scripts/copy-pstack-glue.sh",
+      "lines": "43",
+      "sha256": "233fd4015a33a73c7b380deedd508b01f31452b461cee1ae51ab49b170a932d0",
+      "verdict": "accepted",
+      "reason": "Our glue copier removes, by fixed name, only files it writes itself inside the folder it creates in the project it runs in, and nothing else."
     }
   ],
   "constructs": [
