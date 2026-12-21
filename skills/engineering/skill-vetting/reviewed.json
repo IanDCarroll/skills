@@ -2225,6 +2225,16 @@
       "sha256": "233fd4015a33a73c7b380deedd508b01f31452b461cee1ae51ab49b170a932d0",
       "verdict": "accepted",
       "reason": "Our glue copier removes, by fixed name, only files it writes itself inside the folder it creates in the project it runs in, and nothing else."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/canary_skillspector.py",
+      "lines": "364",
+      "sha256": "8bbbfa17683404f47378fdfb1c4ee40fe6a5cae2ab51d0ec0eb1cf98f8caabd1",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
     }
   ],
   "constructs": [
@@ -2232,7 +2242,7 @@
       "name": "timeout",
       "match": "\\A(?:timeout|TIMEOUT)\\Z",
       "reason": "A string that is only the word timeout names a timeout, such as a status or a constant; SkillSpector reads the word alone as a command wrapper whose command never comes, though nothing follows it to run.",
-          "handled_by": "our parser"
+      "handled_by": "our parser"
     }
   ]
 }
