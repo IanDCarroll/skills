@@ -40,10 +40,9 @@ Done when every camera clip is in sync with the recorder at both its start and i
 ## Match levels
 
 1. **One reference moment**: pick a stretch where every source hears the same thing at a steady level, such as a line of dialogue or a held note.
-2. **Bring each source to it**: have the user set each recorder channel's level so that the reference moment reads the same on the meter, before any processing. Use clip or track gain on the timeline, so every level stays visible and changeable in Resolve.
-3. **The target**: the delivery loudness target is in the user's reference. If it is missing, ask.
+2. **Bring each source to it**: have the user set each recorder channel's level so that the reference moment reads the same on the meter, before any processing. Every level change in this skill is clip or track gain on the timeline, so it stays visible and changeable in Resolve.
 
-Done when, at the reference moment, every source reads the same on the meter, with every change made as gain on the timeline.
+Done when, at the reference moment, every source reads the same on the meter.
 
 ## Finish the audio
 
