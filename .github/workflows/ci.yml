@@ -44,7 +44,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install the locked skills and check their references to other libraries
+      - name: Install the locked skills
+        id: restore
         run: scripts/install-skills.sh
+      - name: Check the installed skills' references to other libraries
+        run: python3 scripts/cross-library-references.py
       - name: Check the installed skills against the lock
+        if: ${{ !cancelled() && steps.restore.outcome == 'success' }}
         run: npx --no-install skills check --project
