@@ -9,7 +9,6 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "install-skills.sh"
 PSTACK_GLUE_SCRIPT = ROOT / "scripts" / "copy-pstack-glue.sh"
-CROSS_LIBRARY_SCRIPT = ROOT / "scripts" / "cross-library-references.py"
 SCANNER_SCRIPT = ROOT / "scripts" / "install-scanner.sh"
 SCANNER_PATH_SCRIPT = ROOT / "scripts" / "scanner-path.sh"
 SCANNER_PATH_HOOK = ROOT / "hooks" / "put-scanner-on-path.sh"
@@ -203,7 +202,6 @@ class InstallRepo:
         (self.root / "scripts").mkdir()
         shutil.copy(SCRIPT, self.root / "scripts")
         shutil.copy(PSTACK_GLUE_SCRIPT, self.root / "scripts")
-        shutil.copy(CROSS_LIBRARY_SCRIPT, self.root / "scripts")
         (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
 
     def install(self, *arguments, listing=()):
@@ -242,20 +240,20 @@ class CrossLibraryReferenceCheck(unittest.TestCase):
             (repo.root / ".agents" / "skills" / "poteto-help" / "SKILL.md").write_text("Run `/tdd`.\n")
             return repo.install(*arguments, listing=("poteto-help",))
 
-    def test_a_restore_fails_on_an_unreviewed_reference_to_another_library_s_skill(self):
+    def test_a_restore_leaves_an_unreviewed_reference_to_the_reference_check(self):
         result = self.install()
 
-        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.returncode, 0)
 
-    def test_an_add_fails_on_an_unreviewed_reference_to_another_library_s_skill(self):
+    def test_an_add_leaves_an_unreviewed_reference_to_the_reference_check(self):
         result = self.install(PSTACK, COMMIT)
 
-        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.returncode, 0)
 
-    def test_a_failed_check_names_the_unreviewed_reference(self):
+    def test_a_finished_install_prints_the_command_that_runs_the_reference_check(self):
         result = self.install()
 
-        self.assertIn("poteto-help/SKILL.md:1 slash tdd", result.stderr)
+        self.assertIn("python3 scripts/cross-library-references.py", result.stdout)
 
 
 class CollisionGuard(unittest.TestCase):
