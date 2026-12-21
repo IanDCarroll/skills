@@ -11,7 +11,7 @@ A skills library runs with the agent's permissions, so it is checked before it i
 
 ## Tools
 
-The provenance checks are `provenance.py` and the scan is `vetting.py`. `vetting.py` reads each file SkillSpector skipped: text it gave up on with `read_units.py`, through the readers in `extract_units.py` and the `constructs` in `reviewed.json`, and images with `read_images.py`. Triage records a reviewed finding with `reviewed_finding.py`, in `reviewed.json`, which `reviewed.py` reads. All are beside this file. They need Python 3 and four outside tools:
+The provenance checks are `provenance.py` and the scan is `vetting.py`. `vetting.py` reads each file SkillSpector skipped: text it gave up on with `read_units.py`, through the readers in `extract_units.py` and the `constructs` in `reviewed.json`, and images with `read_images.py`. Triage records a reviewed finding with `reviewed_finding.py`, in `reviewed.json`, which `reviewed.py` reads. Every child they start gets only the variables `short_environment.py` names. All are beside this file. They need Python 3 and four outside tools:
 
 - `git` ([source](https://git-scm.com)): clones the library fresh to check a commit's ancestry, to compare an installed copy and to check out the commit to scan.
 - `gh` ([source](https://cli.github.com)): the code host's CLI, to read the repo's fork flag and owner and the commit's signature.

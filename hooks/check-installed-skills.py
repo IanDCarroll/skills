@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(THIS_REPO / "scripts"))
+sys.path.insert(0, str(THIS_REPO / "skills" / "engineering" / "skill-vetting"))
 from short_environment import short_environment  # noqa: E402
 
 SKILLS_COMMAND = f"DO_NOT_TRACK=1 npx --no-install --prefix {THIS_REPO} skills"

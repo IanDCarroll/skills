@@ -22,14 +22,13 @@ import read_hooks
 import read_images
 import read_units
 import reviewed
+from short_environment import short_environment
 
 HERE = pathlib.Path(__file__).resolve().parent
 SCANNER = HERE / ".venv" / "bin" / "skillspector"
 RECORDS = reviewed.FILE
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
-SHORT_ENVIRONMENT = ("PATH", "HOME", "TMPDIR", "LANG", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy")
-"""The only variables a third-party child gets, by name, so no token in the caller's environment reaches it."""
 CLAUDE_LOGIN = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
 """What the second opinion's claude_cli provider adds, by name, to log in."""
 DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
@@ -43,7 +42,7 @@ def named(environment, names):
 
 
 def scan_command(tree, second_opinion, environment):
-    short = named(environment, SHORT_ENVIRONMENT) | {"DO_NOT_TRACK": "1"}
+    short = short_environment(environment)
     if second_opinion:
         return [str(SCANNER), "scan", "--format", "json", "--", str(tree)], short | named(environment, CLAUDE_LOGIN) | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
     return [str(SCANNER), "scan", "--format", "json", "--no-llm", "--", str(tree)], short

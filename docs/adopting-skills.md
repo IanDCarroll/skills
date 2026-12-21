@@ -13,7 +13,7 @@ Any repo can install Matt Pocock's skills at project scope the way this repo doe
 
    The script installs the pinned CLI in this repo's clone with `npm ci --ignore-scripts --no-fund`, then runs it in the adopting repo for the `claude-code` and `universal` agents only. For Matt Pocock's library it fetches `.claude-plugin/plugin.json` at that commit and adds each skill folder its `skills` array publishes, so exactly those install, never the in-progress, misc or deprecated ones. It refuses a listed folder that is not under `skills/` in lowercase letters, digits and hyphens, so a path that climbs out or names another commit never reaches the CLI. For SkillSpector it adds its one ready folder, `skills`. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
 
-   Every program the script starts gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, the proxy variables and `DO_NOT_TRACK=1`, so no token in your shell reaches the CLI.
+   Every program the script starts gets only the variables `skills/engineering/skill-vetting/short_environment.py` names, with telemetry off, so no token in your shell reaches the CLI.
 
 2. Ignore both folders whole, and commit only the lock:
 

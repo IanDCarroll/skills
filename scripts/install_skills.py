@@ -19,9 +19,10 @@ import urllib.error
 import urllib.request
 from typing import NamedTuple
 
-from short_environment import short_environment
-
 THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(THIS_REPO / "skills" / "engineering" / "skill-vetting"))
+from short_environment import short_environment  # noqa: E402
+
 PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
 REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
 AGENTS = ["--agent", "claude-code", "universal"]

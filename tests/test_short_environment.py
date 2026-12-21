@@ -2,7 +2,7 @@ import pathlib
 import sys
 import unittest
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "scripts"))
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "skills" / "engineering" / "skill-vetting"))
 from short_environment import short_environment  # noqa: E402
 
 

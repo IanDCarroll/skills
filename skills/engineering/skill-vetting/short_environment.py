@@ -1,5 +1,5 @@
-"""The environment a third-party child of our scripts and hooks gets: only these variables, copied by name, so no token in
-the caller's environment reaches it. skill-vetting keeps its own copy, since that skill stands alone."""
+"""The environment a third-party child gets: only these variables, copied by name, so no token in the caller's environment
+reaches it, with telemetry off."""
 KEPT = ("PATH", "HOME", "TMPDIR", "LANG", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy")
 
 
