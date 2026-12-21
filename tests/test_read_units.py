@@ -47,7 +47,7 @@ class HiddenCharacterScanner:
         return Scan({"analysis_completeness": {"ledger_exceptions": [], "scope_exclusions": []}, "issues": issues})
 
 
-SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", ".txt", "", "", "our parser")
+SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", ".txt", "our parser")
 
 
 def read(*spans, entries=(SPACES,), scanner=None):
