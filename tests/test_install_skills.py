@@ -24,6 +24,7 @@ COMMIT = "0123456789abcdef0123456789abcdef01234567"
 MATT_POCOCK = "mattpocock/skills"
 SKILLSPECTOR = "NVIDIA/SkillSpector"
 PSTACK = "cursor/plugins"
+THIS_LIBRARY = "IanDCarroll/skills"
 STUB = """#!/usr/bin/env bash
 echo "{name} $*"
 """
@@ -238,6 +239,11 @@ class Install(unittest.TestCase):
         _, shell = refusal(LibraryAtCommit(MATT_POCOCK, "v1.3.2"))
 
         self.assertEqual(shell.ran, [])
+
+    def test_this_repo_adds_each_skill_its_plugin_json_publishes_at_that_commit(self):
+        shell = install(LibraryAtCommit(THIS_LIBRARY, COMMIT), fetched={f"https://raw.githubusercontent.com/{THIS_LIBRARY}/{COMMIT}/.claude-plugin/plugin.json": '{"skills": ["./skills/engineering/git-workflow"]}'})
+
+        self.assertEqual([arguments[1] for arguments in skills_arguments(shell)], [f"IanDCarroll/skills/skills/engineering/git-workflow#{COMMIT}"])
 
     def test_skillspector_lists_its_skills_folder_at_that_commit(self):
         shell = install(LibraryAtCommit(SKILLSPECTOR, COMMIT))

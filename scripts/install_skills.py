@@ -1,9 +1,9 @@
-"""Installs third-party skills at project scope for Claude Code and the universal .agents folder only, through the skills
+"""Installs locked skills libraries at project scope for Claude Code and the universal .agents folder only, through the skills
 CLI pinned in this repo's package-lock.json, into the project given with --project (this repo by default).
 
 With a library and a commit, adds that library's ready skills at that commit and records them in the project's
-skills-lock.json: for mattpocock/skills, each skill folder its .claude-plugin/plugin.json publishes at that commit. Any skill the
-lock records for that library that it no longer publishes is then removed. Without
+skills-lock.json: for mattpocock/skills and this repo, each skill folder its .claude-plugin/plugin.json publishes at that
+commit. Any skill the lock records for that library that it no longer publishes is then removed. Without
 them, restores exactly what the project's skills-lock.json records, and any of pstack's agents and docs the project lacks.
 A skill another source already installs under the same name is refused unless the library declares a rename for it.
 pstack's agents and docs are copied by copy-pstack-glue.sh at the commit the skills come from. Every child runs with
@@ -76,6 +76,7 @@ class Library(NamedTuple):
 
 LIBRARIES = {
     "mattpocock/skills": Library(PluginList(), {}, pstack_glue=False),
+    "IanDCarroll/skills": Library(PluginList(), {}, pstack_glue=False),
     "NVIDIA/SkillSpector": Library(ReadyFolder("skills"), {}, pstack_glue=False),
     "cursor/plugins": Library(ReadyFolder("pstack"), {"tdd": "pstack-tdd", "teach": "pstack-teach"}, pstack_glue=True),
 }
