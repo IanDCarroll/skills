@@ -84,11 +84,11 @@ def listed_names(listing):
 
 
 def clashes(source, names, renames, installed):
-    """A message for each name the library publishes that another source already installs under that name."""
+    """A message for each name the library would install, after its renames, that another source already installs."""
     return [
-        f"{source} publishes {name!r}, which {installed[name]['source']} already installs under that name; declare a rename for it"
-        for name in names
-        if name not in renames and installed.get(name, {}).get("source", source) != source
+        f"{source} would install {name!r}, which {installed[name]['source']} already installs under that name; declare a rename for it"
+        for name in (renames.get(published, published) for published in names)
+        if installed.get(name, {}).get("source", source) != source
     ]
 
 

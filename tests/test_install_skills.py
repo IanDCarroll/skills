@@ -122,10 +122,20 @@ class ListedNames(unittest.TestCase):
 
 
 class Clashes(unittest.TestCase):
-    def test_a_name_another_source_installs_is_a_clash_naming_the_skill_and_the_source(self):
+    def test_a_name_another_source_installs_is_a_clash_naming_the_skill(self):
         clashes = install_skills.clashes(SKILLSPECTOR, ["grill-me"], {}, {"grill-me": {"source": MATT_POCOCK}})
 
-        self.assertIn(f"'grill-me', which {MATT_POCOCK}", clashes[0])
+        self.assertIn("'grill-me'", clashes[0])
+
+    def test_a_name_another_source_installs_is_a_clash_naming_that_source(self):
+        clashes = install_skills.clashes(SKILLSPECTOR, ["grill-me"], {}, {"grill-me": {"source": MATT_POCOCK}})
+
+        self.assertIn(MATT_POCOCK, clashes[0])
+
+    def test_a_new_name_another_source_installs_is_a_clash_naming_the_new_name(self):
+        clashes = install_skills.clashes(PSTACK, ["tdd"], {"tdd": "pstack-tdd"}, {"pstack-tdd": {"source": SKILLSPECTOR}})
+
+        self.assertIn("'pstack-tdd'", clashes[0])
 
     def test_a_name_the_same_source_installed_before_is_no_clash(self):
         self.assertEqual(install_skills.clashes(SKILLSPECTOR, ["skill-inspector"], {}, {"skill-inspector": {"source": SKILLSPECTOR}}), [])
