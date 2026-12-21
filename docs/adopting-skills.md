@@ -14,7 +14,7 @@ It installs this repo's skills at that commit and every other library this repo'
 
 Every program the script starts gets only the variables `skills/engineering/skill-vetting/short_environment.py` names, with telemetry off, so no token in your shell reaches the CLI.
 
-The script keeps what it installs out of git by appending the lines the checkout lacks to the adopting repo's `info/exclude`, which git reads and never commits, at the path git gives, so a worktree or submodule works too. The lines are `EXCLUDED` in `scripts/install_skills.py` and what `scripts/copy-pstack-glue.sh --paths` prints. It never touches the repo's `.gitignore` and commits nothing there.
+The script keeps what it installs out of git by appending the lines the checkout lacks to the adopting repo's `info/exclude`, which git reads and never commits, at the path git gives, so a worktree or submodule works too. The lines are `EXCLUDED` in `scripts/install_skills.py` and what `scripts/copy-pstack-glue.sh --paths` prints. It never touches the repo's `.gitignore` and commits nothing there. It also declares the session start hooks below in the adopting repo's `.claude/settings.local.json`.
 
 ## Where the install is
 
@@ -41,23 +41,7 @@ pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It instal
 
 ## Session start
 
-Declare this repo's SessionStart hooks in the adopting repo's `.claude/settings.json`, so every session that starts or resumes keeps the installed skills matching the local lock. Whether to commit that file is the adopting repo's call; the hook commands name the clone's path on this machine:
-
-```json
-{
-  "hooks": {
-    "SessionStart": [
-      {
-        "matcher": "startup|resume",
-        "hooks": [
-          { "type": "command", "command": "python3 /path/to/this/repo/hooks/check-installed-skills.py" },
-          { "type": "command", "command": "bash /path/to/this/repo/hooks/put-scanner-on-path.sh" }
-        ]
-      }
-    ]
-  }
-}
-```
+The install script declares this repo's SessionStart hooks in the adopting repo's `.claude/settings.local.json`, so every session that starts or resumes keeps the installed skills matching the local lock. There is nothing to paste. The hook commands name the clone's path on this machine, and that file stays on this machine: the script adds `/.claude/settings.local.json` to the exclude, since Claude Code keeps the file out of git by itself only when Claude Code writes it first. The script keeps everything already in the file and adds its hooks only when the same entry is not there, so running the install again adds nothing.
 
 At each session start it:
 
