@@ -18,6 +18,7 @@ from typing import NamedTuple
 
 import extract_units
 import provenance
+import read_hooks
 import read_images
 import read_units
 import reviewed
@@ -263,8 +264,56 @@ def scan_tree(scanner, tree, second_opinion=False, reviewed_file=None):
 def read_tree(tree, report, scanner, reviewed_file):
     flagged = read_flagged_text(tree, report)
     if not (reviewed_file and (tree / reviewed_file).is_file()):
-        return read_skipped_files(tree, flagged, scanner)
-    return read_skipped_files(tree, read_reviewed_file(tree, reviewed_file, flagged, scanner), scanner, read_already=reviewed_file)
+        return read_unread_kinds(tree, read_skipped_files(tree, flagged, scanner))
+    return read_unread_kinds(tree, read_skipped_files(tree, read_reviewed_file(tree, reviewed_file, flagged, scanner), scanner, read_already=reviewed_file))
+
+
+def scanned_files(tree, report):
+    """Each regular file in the tree that SkillSpector kept in its scope."""
+    excluded = {skip["path"] for skip in report["analysis_completeness"]["scope_exclusions"]}
+    return frozenset(path.relative_to(tree).as_posix() for path in tree.rglob("*") if path.is_file() and not path.is_symlink()) - excluded
+
+
+def link_target(tree, path, scanned):
+    """What a link resolves to, when it is a regular file inside the tree that SkillSpector scanned; SkillSpector never follows a link."""
+    link = tree / path
+    if not link.is_symlink():
+        return None
+    target = link.resolve()
+    if not target.is_relative_to(tree.resolve()):
+        return None
+    relative = target.relative_to(tree.resolve()).as_posix()
+    return relative if relative in scanned else None
+
+
+def root_links_read(tree, scanned):
+    """SkillSpector reports a symlinked entry at the tree's root as a read error at SKILL.md, giving neither the link nor the stage's
+    name in its JSON; with no SKILL.md at the root, the error can only be a root link's, so it passes when every root link does."""
+    links = [child.name for child in tree.iterdir() if child.is_symlink()]
+    if (tree / "SKILL.md").exists() or (tree / "SKILL.md").is_symlink() or not links or not all(link_target(tree, link, scanned) for link in links):
+        return ""
+    return f"the read error of the links at the root ({', '.join(sorted(links))}), each to a file the scan read"
+
+
+def unread_kind_reading(tree, skip, scanned):
+    """What the vet read of a skip of a kind it has no reader for in read_skipped_files, or nothing when it still holds."""
+    if skip["reason_code"] == "not_regular_file":
+        target = link_target(tree, skip["path"], scanned)
+        return f"a link to {target}, which the scan read" if target else ""
+    if skip["reason_code"] == "read_error" and skip["path"] == "SKILL.md":
+        return root_links_read(tree, scanned)
+    if skip["reason_code"] == "opaque_content" and skip.get("analyzers") == ["bundled_execution_surface"] and (tree / skip["path"]).is_file():
+        return "" if read_hooks.held(file_text(tree, skip["path"]), tree, scanned) else "every hook runs a script the scan read"
+    return ""
+
+
+def read_unread_kinds(tree, report):
+    """Each skip the vet reads here is passed with what it read, and listed as read so it no longer holds."""
+    scanned = scanned_files(tree, report)
+    read = [(skip, unread_kind_reading(tree, skip, scanned)) for skip in skipped_files(report) if skip["reason_code"] not in READ_KINDS]
+    passed = [(skip, said) for skip, said in read if said]
+    issues = [vet_issue(read_units.COMPLETE, None, skip["path"], LineRange(1, 1), said, "") for skip, said in passed]
+    return report | {"issues": report["issues"] + issues, "read_by_the_vet": [[skip["path"], skip["reason_code"]] for skip, _ in passed]}
 
 
 class SkillSpectorCli:
@@ -285,8 +334,10 @@ def untriaged(scan, records, repo, folder):
 
 
 def unreadable_skips(report):
-    """A skipped file of a kind the vet has no reader for: nothing passes it, so a new kind of skip holds until the vet reads it."""
-    return [skip for skip in skipped_files(report) if skip["reason_code"] not in READ_KINDS]
+    """A skipped file of a kind the vet has no reader for, or did not pass: nothing passes it, so a new kind of skip holds until the vet
+    reads it."""
+    read = report.get("read_by_the_vet", [])
+    return [skip for skip in skipped_files(report) if skip["reason_code"] not in READ_KINDS and [skip["path"], skip["reason_code"]] not in read]
 
 
 def held_reasons(scan, records, repo, folder):

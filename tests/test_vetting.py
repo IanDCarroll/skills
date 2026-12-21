@@ -436,6 +436,68 @@ def printed(found):
     return vetting.printed_lines(found["location"])
 
 
+HOOKS = '{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "python3 \\"$CLAUDE_PROJECT_DIR/hooks/check.py\\""}]}]}}'
+OPAQUE = {"reason_code": "opaque_content", "analyzers": ["bundled_execution_surface"]}
+SYMLINKED_ENTRY = {"reason_code": "read_error", "phase": "multi_skill_discovery"}
+
+
+class ReadUnreadableSkips(unittest.TestCase):
+    """The vet's own readings of skips SkillSpector has no reading for: a link, the read error a root link causes, and a hooks document."""
+
+    def held(self, files, links, skips):
+        tree = provenance_tests.temporary_directory(self)
+        for name, text in files.items():
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_text(text)
+        for name, target in links.items():
+            (tree / name).symlink_to(target)
+        scanned = report(complete=False, skipped=[skip(path, "x") | fields for path, fields in skips.items() if fields["reason_code"] != "not_regular_file"], excluded=[skip(path, "not_regular_file") for path, fields in skips.items() if fields["reason_code"] == "not_regular_file"])
+        [scan] = vetting.scan_tree(SkippingScanner(scanned), tree)
+        return [found["path"] for found in vetting.unreadable_skips(scan.report)]
+
+    def test_a_link_to_a_file_the_scan_read_passes(self):
+        self.assertEqual(self.held({"CLAUDE.md": "x\n"}, {"AGENTS.md": "CLAUDE.md"}, {"AGENTS.md": {"reason_code": "not_regular_file"}}), [])
+
+    def test_a_link_leaving_the_tree_holds(self):
+        self.assertEqual(self.held({}, {"AGENTS.md": "/etc/hosts"}, {"AGENTS.md": {"reason_code": "not_regular_file"}}), ["AGENTS.md"])
+
+    def test_a_link_to_a_file_the_scan_left_out_holds(self):
+        self.assertEqual(self.held({"notes": "x"}, {"AGENTS.md": "notes", "README.md": "notes"}, {"AGENTS.md": {"reason_code": "not_regular_file"}, "notes": {"reason_code": "not_regular_file"}}), ["AGENTS.md", "notes"])
+
+    def test_the_read_error_of_a_root_link_passes_when_every_root_link_passes(self):
+        skips = {"AGENTS.md": {"reason_code": "not_regular_file"}, "SKILL.md": SYMLINKED_ENTRY}
+
+        self.assertEqual(self.held({"CLAUDE.md": "x\n"}, {"AGENTS.md": "CLAUDE.md"}, skips), [])
+
+    def test_the_read_error_holds_when_a_root_link_holds(self):
+        skips = {"AGENTS.md": {"reason_code": "not_regular_file"}, "SKILL.md": SYMLINKED_ENTRY}
+
+        self.assertIn("SKILL.md", self.held({}, {"AGENTS.md": "/etc/hosts"}, skips))
+
+    def test_the_read_error_holds_when_the_tree_has_a_root_skill(self):
+        skips = {"AGENTS.md": {"reason_code": "not_regular_file"}, "SKILL.md": SYMLINKED_ENTRY}
+
+        self.assertEqual(self.held({"CLAUDE.md": "x\n", "SKILL.md": "x\n"}, {"AGENTS.md": "CLAUDE.md"}, skips), ["SKILL.md"])
+
+    def test_a_hooks_document_running_a_script_the_scan_read_passes(self):
+        self.assertEqual(self.held({"hooks/hooks.json": HOOKS, "hooks/check.py": "print(1)\n"}, {}, {"hooks/hooks.json": OPAQUE}), [])
+
+    def test_a_hooks_document_running_anything_else_holds(self):
+        self.assertEqual(self.held({"hooks/hooks.json": HOOKS.replace("python3", "sh"), "hooks/check.py": "print(1)\n"}, {}, {"hooks/hooks.json": OPAQUE}), ["hooks/hooks.json"])
+
+    def test_another_opaque_file_holds(self):
+        self.assertEqual(self.held({"hooks/hooks.json": HOOKS, "hooks/check.py": "print(1)\n"}, {}, {"hooks/hooks.json": OPAQUE | {"analyzers": ["other"]}}), ["hooks/hooks.json"])
+
+    def test_a_passing_reading_names_what_it_read(self):
+        tree = provenance_tests.temporary_directory(self)
+        (tree / "CLAUDE.md").write_text("x\n")
+        (tree / "AGENTS.md").symlink_to("CLAUDE.md")
+
+        [scan] = vetting.scan_tree(SkippingScanner(report(excluded=[skip("AGENTS.md", "not_regular_file")])), tree)
+
+        self.assertIn("CLAUDE.md", "\n".join(vetting.reading_lines(vetting.passed_readings(scan.report))))
+
+
 class VetAFolder(unittest.TestCase):
     def test_a_library_in_a_folder_is_scanned_alone(self):
         upstream, release = provenance_tests.make_upstream_with_files(self, {"SKILL.md": "repo\n", "library/SKILL.md": "library\n"})

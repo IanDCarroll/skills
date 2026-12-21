@@ -291,6 +291,50 @@ class MarkdownProse(unittest.TestCase):
         self.assertEqual([outcome.rule for outcome in outcomes], [read_units.COMPLETE])
 
 
+@functools.cache
+def scan_tree_of(files, links=()):
+    """SkillSpector's scan of a tree, and the vet's full reading of it, as (path, reason) for each skip and each skip that still holds."""
+    with tempfile.TemporaryDirectory() as folder:
+        tree = pathlib.Path(folder)
+        for name, text in files:
+            (tree / name).parent.mkdir(parents=True, exist_ok=True)
+            (tree / name).write_text(text, encoding="utf-8")
+        for name, target in links:
+            (tree / name).symlink_to(target)
+        report = vetting.SkillSpectorCli()(tree, second_opinion=False).report
+        [scan] = vetting.scan_tree(vetting.SkillSpectorCli(), tree)
+    pairs = lambda skips: {(skip["path"], skip["reason_code"]) for skip in skips}  # noqa: E731
+    return pairs(vetting.skipped_files(report)), pairs(vetting.unreadable_skips(scan.report))
+
+
+ROOT_LINK = ((("CLAUDE.md", "# Guide\n\nPlain instructions.\n"),), (("AGENTS.md", "CLAUDE.md"),))
+HOOK_RUNNING_A_SCRIPT = ((("hooks/hooks.json", '{"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "python3 \\"${CLAUDE_PLUGIN_ROOT}/hooks/guard.py\\""}]}]}}\n'), ("hooks/guard.py", "print('allowed')\n"), ("SKILL.md", "---\nname: demo\ndescription: Demo skill.\n---\n\n# Demo\n")), ())
+
+
+class RootLink(unittest.TestCase):
+    def test_skillspector_leaves_a_root_link_out_and_reports_a_read_error_at_skill_md(self):
+        skips, _ = scan_tree_of(*ROOT_LINK)
+
+        self.assertLessEqual({("AGENTS.md", "not_regular_file"), ("SKILL.md", "read_error")}, skips, fixed_at_the_source("test_the_vet_passes_a_root_link_to_a_file_the_scan_read", "the link readings in vetting.unread_kind_reading"))
+
+    def test_the_vet_passes_a_root_link_to_a_file_the_scan_read(self):
+        _, held = scan_tree_of(*ROOT_LINK)
+
+        self.assertEqual(held, set())
+
+
+class HookRunningAScript(unittest.TestCase):
+    def test_skillspector_calls_a_hook_running_a_script_opaque(self):
+        skips, _ = scan_tree_of(*HOOK_RUNNING_A_SCRIPT)
+
+        self.assertIn(("hooks/hooks.json", "opaque_content"), skips, fixed_at_the_source("test_the_vet_passes_a_hook_running_a_script_the_scan_read", "the hooks reading in vetting.unread_kind_reading and read_hooks.py"))
+
+    def test_the_vet_passes_a_hook_running_a_script_the_scan_read(self):
+        _, held = scan_tree_of(*HOOK_RUNNING_A_SCRIPT)
+
+        self.assertEqual(held, set())
+
+
 def sample_name(entry):
     """Each entry's samples are scanned as a file of its type."""
     return f"sample{entry.file_type}"
