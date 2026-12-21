@@ -198,15 +198,12 @@ def summary(span, readings):
 
 
 def outcomes(span, readings):
-    """The outcome needing the most attention: a finding, then unknown, one for each unit held, then known harmless, then complete,
-    with the whole reading listed."""
+    """Each finding and each unit held as unknown, with the whole reading listed; with neither, known harmless, then complete."""
     said = summary(span, readings)
     found = [Outcome(finding.rule, finding.severity, reading.unit.line + finding.line - 1, f"{finding.evidence} ({said})") for reading in readings for finding in reading.findings]
-    if found:
-        return found
-    held = [reading.unit for reading in readings if reading.unknown]
-    if held:
-        return [Outcome(UNKNOWN, OUTCOME_SEVERITY[UNKNOWN], unit.line, said, unit.text) for unit in held]
+    held = [Outcome(UNKNOWN, OUTCOME_SEVERITY[UNKNOWN], reading.unit.line, said, reading.unit.text) for reading in readings if reading.unknown]
+    if found or held:
+        return found + held
     rule = KNOWN_HARMLESS if any(reading.harmless for reading in readings) else COMPLETE
     return [Outcome(rule, OUTCOME_SEVERITY[rule], span.line, said)]
 

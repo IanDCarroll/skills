@@ -165,13 +165,13 @@ class ReadSpans(unittest.TestCase):
 
         self.assertEqual(found, [(read_units.KNOWN_HARMLESS, 4)])
 
-    def test_a_finding_outranks_an_unknown_in_the_same_span(self):
+    def test_a_unit_held_beside_a_finding_in_the_same_span_is_still_unknown(self):
         found = outcome(read_units.Span("XML", 1, [Unit(2, "<<x"), Unit(3, "danger")]))
 
-        self.assertEqual(found, [("TM1", 3)])
+        self.assertEqual(found, [("TM1", 3), (read_units.UNKNOWN, 2)])
 
     def test_a_finding_lists_the_rest_of_its_span_s_reading(self):
-        [[found]] = read(read_units.Span("XML", 1, [Unit(2, "<<x"), Unit(3, "danger")]))
+        [[found, _]] = read(read_units.Span("XML", 1, [Unit(2, "<<x"), Unit(3, "danger")]))
 
         self.assertIn("line 2", found.evidence)
 
