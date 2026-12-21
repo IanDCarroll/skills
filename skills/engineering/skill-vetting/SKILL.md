@@ -29,7 +29,7 @@ It makes `.venv` beside this file afresh with `uv venv --managed-python --python
 The installed `skill-inspector` skill runs `skillspector` from the `PATH`. In Claude Code, this library's SessionStart hook `hooks/put-scanner-on-path.sh` puts this environment on the session's `PATH`. Elsewhere, from the library's root:
 
 ```bash
-eval "$(scripts/scanner-path.sh)"
+bin="$(scripts/scanner-path.sh)" && export PATH="$bin:$PATH"
 ```
 
 It installs from git, never from PyPI: the `skillspector` name on PyPI has carried malicious releases ([MAL-2026-6561](https://osv.dev/vulnerability/MAL-2026-6561)).

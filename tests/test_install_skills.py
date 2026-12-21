@@ -199,7 +199,7 @@ class InstallSkills(unittest.TestCase):
 class InstallRepo:
     def __init__(self, folder, lock):
         self.root = pathlib.Path(folder).resolve()
-        (self.root / "scripts").mkdir()
+        (self.root / "scripts").mkdir(parents=True)
         shutil.copy(SCRIPT, self.root / "scripts")
         shutil.copy(PSTACK_GLUE_SCRIPT, self.root / "scripts")
         (self.root / "skills-lock.json").write_text(json.dumps({"skills": lock}))
@@ -471,7 +471,7 @@ class InstallScanner(unittest.TestCase):
 class ScannerRepo:
     def __init__(self, folder, with_environment):
         self.root = pathlib.Path(folder).resolve()
-        (self.root / "scripts").mkdir()
+        (self.root / "scripts").mkdir(parents=True)
         shutil.copy(SCANNER_PATH_SCRIPT, self.root / "scripts")
         (self.root / "hooks").mkdir()
         shutil.copy(SCANNER_PATH_HOOK, self.root / "hooks")
@@ -495,15 +495,23 @@ class ScannerRepo:
 
 
 class ScannerPath(unittest.TestCase):
-    def test_a_built_scanner_environment_prints_the_line_that_puts_its_bin_folder_first_on_the_path(self):
+    def test_a_built_scanner_environment_prints_its_bin_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             repo = ScannerRepo(folder, with_environment=True)
 
             result = repo.scanner_path()
 
-        self.assertEqual(result.stdout, f'export PATH="{repo.bin}:$PATH"\n')
+        self.assertEqual(result.stdout, f"{repo.bin}\n")
 
-    def test_no_scanner_environment_prints_nothing(self):
+    def test_no_scanner_environment_exits_non_zero(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(folder, with_environment=False)
+
+            result = repo.scanner_path()
+
+        self.assertNotEqual(result.returncode, 0)
+
+    def test_no_scanner_environment_prints_no_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             repo = ScannerRepo(folder, with_environment=False)
 
@@ -520,7 +528,16 @@ class ScannerPathHook(unittest.TestCase):
 
             repo.session_start({"CLAUDE_ENV_FILE": str(repo.env_file)})
 
-            self.assertEqual(repo.env_file.read_text(), f'export ANOTHER_HOOK=1\nexport PATH="{repo.bin}:$PATH"\n')
+            self.assertEqual(repo.env_file.read_text(), f'export ANOTHER_HOOK=1\nexport PATH={repo.bin}:"$PATH"\n')
+
+    def test_session_start_s_line_puts_a_clone_folder_with_shell_characters_first_on_the_path_as_written(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = ScannerRepo(pathlib.Path(folder) / 'clone "$(touch ran)" `x`', with_environment=True)
+            repo.session_start({"CLAUDE_ENV_FILE": str(repo.env_file)})
+
+            path = subprocess.run(["bash", "-c", '. "$1"; printf %s "$PATH"', "bash", str(repo.env_file)], cwd=folder, capture_output=True, text=True).stdout
+
+            self.assertEqual(path.split(":")[0], str(repo.bin))
 
 
     def test_session_start_without_a_claude_env_file_exits_0(self):
