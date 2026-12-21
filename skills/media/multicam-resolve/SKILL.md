@@ -1,8 +1,8 @@
 ---
 name: multicam-resolve
-description: Editing multicam recordings of live performances in DaVinci Resolve, with several cameras and a separate audio recorder. Use when syncing cameras to the recorder, matching levels, changing many clips on a timeline at once, or coaching the user through a Resolve procedure.
+description: Editing multicam recordings of live performances in DaVinci Resolve, with several cameras and a separate audio recorder. Use when syncing cameras to the recorder, matching levels, finishing the audio, coloring the angles, cutting the edit, changing many clips on a timeline at once, or coaching the user through a Resolve procedure.
 metadata:
-  status: draft
+  status: ready
 ---
 
 # multicam-resolve
@@ -44,6 +44,38 @@ Done when every camera clip is in sync with the recorder at both its start and i
 3. **The target**: the delivery loudness target is in the user's reference. If it is missing, ask.
 
 Done when, at the reference moment, every source reads the same on the meter, with every change made as gain on the timeline.
+
+## Finish the audio
+
+Audio comes before color: finish this stage before you start on the angles' color.
+
+1. **Learn the noise**: on a quiet stretch where only the room is heard, with no dialogue or music, have the user let Resolve's noise reduction learn the noise, then apply it to the recorder's tracks.
+2. **Find reflections**: have the user set one EQ band narrow and at high gain and sweep it slowly across the frequencies. Where the room rings or a reflection jumps out, they cut that frequency, then set the sweep band back.
+3. **Compress gently**: a compressor with a soft knee, to even out the dynamics without the compression being heard.
+4. **Limit the master**: a limiter on the master bus, so no peak clips.
+5. **Listen twice**: have the user listen on good headphones first, then on poor earbuds, and tell you what stood out on each. Fix what they report and listen again.
+6. **Ride the meter to the target**: have the user play it through with the loudness meter in view and ride the level so it lands on the delivery loudness target from their reference, as gain on the timeline so it stays changeable in Resolve.
+
+Done when the user has heard the whole recording on both headphones and earbuds without a problem, and the loudness meter reads the target.
+
+## Color the angles
+
+1. **Balance the hero camera first**: have the user balance the hero camera's white, exposure and contrast by the scopes. Every other angle is matched to it.
+2. **Match each other angle to the hero**: one angle at a time, have the user match it to the hero camera by the scopes first, then by eye on the same moment, and tell you what still differs.
+3. **Share one noise-reduction node**: put noise reduction in a node shared by every clip. Keep it off while working, since it slows playback, and turn it on before rendering.
+4. **Share one look per lighting state**: give each lighting state of the show its own shared look, the blue-outs between scenes included. The look supports the lighting design as the audience saw it; it does not redesign it.
+
+Applying a shared node or look to many clips is a batch change: follow Safe batch changes.
+
+Done when every angle matches the hero camera by the scopes and by the user's eye, each lighting state has its shared look, and the shared noise-reduction node is on before rendering.
+
+## Cut the edit
+
+1. **Cut at lighting changes first**: a change of lighting state marks a change in the show, so place a cut at each one before any other cut.
+2. **Then cut on motion**: within each stretch, change angle on a movement, such as an actor's cross, turn or entrance, so the cut hides in the motion.
+3. **Reframe within the delivery resolution**: a reframe may crop into an angle only as far as its source still fills the delivery resolution from the user's reference, never scaling the picture up past it.
+
+Done when every lighting change has its cut, the cuts between them fall on motion, and no reframe scales a source past the delivery resolution.
 
 ## Safe batch changes
 
