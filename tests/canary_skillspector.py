@@ -313,10 +313,15 @@ HOOK_RUNNING_A_SCRIPT = ((("hooks/hooks.json", '{"hooks": {"PreToolUse": [{"matc
 
 
 class RootLink(unittest.TestCase):
-    def test_skillspector_leaves_a_root_link_out_and_reports_a_read_error_at_skill_md(self):
+    def test_skillspector_leaves_a_root_link_out(self):
         skips, _ = scan_tree_of(*ROOT_LINK)
 
-        self.assertLessEqual({("AGENTS.md", "not_regular_file"), ("SKILL.md", "read_error")}, skips, fixed_at_the_source("test_the_vet_passes_a_root_link_to_a_file_the_scan_read", "the link readings in vetting.unread_kind_reading"))
+        self.assertIn(("AGENTS.md", "not_regular_file"), skips, fixed_at_the_source("test_the_vet_passes_a_root_link_to_a_file_the_scan_read", "the link readings in vetting.unread_kind_reading"))
+
+    def test_skillspector_reports_a_read_error_at_skill_md_beside_a_root_link(self):
+        skips, _ = scan_tree_of(*ROOT_LINK)
+
+        self.assertIn(("SKILL.md", "read_error"), skips, fixed_at_the_source("test_the_vet_passes_a_root_link_to_a_file_the_scan_read", "the link readings in vetting.unread_kind_reading"))
 
     def test_the_vet_passes_a_root_link_to_a_file_the_scan_read(self):
         _, held = scan_tree_of(*ROOT_LINK)

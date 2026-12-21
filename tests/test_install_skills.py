@@ -145,7 +145,7 @@ class Clashes(unittest.TestCase):
 
 
 class AddArguments(unittest.TestCase):
-    def test_each_folder_adds_its_skills_at_the_commit_for_claude_code_and_universal(self):
+    def test_each_folder_adds_its_skills_at_the_commit_for_the_two_agents(self):
         arguments = install_skills.add_arguments(MATT_POCOCK, ["skills/engineering/tdd"], COMMIT, {})
 
         self.assertEqual(arguments, [["add", f"mattpocock/skills/skills/engineering/tdd#{COMMIT}", "--skill", "*", "--agent", "claude-code", "universal", "--yes"]])
@@ -244,10 +244,15 @@ class Install(unittest.TestCase):
 
         self.assertEqual(shell.ran[-1][1], pathlib.Path(folder))
 
-    def test_a_missing_plugin_json_is_refused_naming_the_file_and_the_commit(self):
+    def test_a_missing_plugin_json_is_refused_naming_the_file(self):
         message, _ = refusal(LibraryAtCommit(MATT_POCOCK, COMMIT), fetched={})
 
-        self.assertIn(f"no .claude-plugin/plugin.json at {COMMIT}", message)
+        self.assertIn(".claude-plugin/plugin.json", message)
+
+    def test_a_missing_plugin_json_is_refused_naming_the_commit(self):
+        message, _ = refusal(LibraryAtCommit(MATT_POCOCK, COMMIT), fetched={})
+
+        self.assertIn(COMMIT, message)
 
     def test_a_refused_plugin_json_runs_nothing(self):
         _, shell = refusal(LibraryAtCommit(MATT_POCOCK, COMMIT), fetched={f"https://raw.githubusercontent.com/{MATT_POCOCK}/{COMMIT}/.claude-plugin/plugin.json": '{"skills": ["../x"]}'})
@@ -297,10 +302,15 @@ class Install(unittest.TestCase):
 
 
 class Restore(unittest.TestCase):
-    def test_no_library_restores_claude_code_and_universal_from_the_lock_without_changing_it(self):
+    def test_no_library_restores_the_lock_without_changing_it(self):
         shell = install(lock={"why": locked(PSTACK)})
 
-        self.assertEqual(skills_arguments(shell), [["install", "--frozen-lockfile", "--agent", "claude-code", "universal"]])
+        self.assertEqual(skills_arguments(shell)[0][:2], ["install", "--frozen-lockfile"])
+
+    def test_the_restore_installs_for_the_two_agents(self):
+        shell = install(lock={"why": locked(PSTACK)})
+
+        self.assertEqual(skills_arguments(shell)[0][2:], ["--agent", "claude-code", "universal"])
 
     def test_the_restore_copies_pstack_s_missing_glue_at_the_commit_the_lock_records(self):
         shell = install(lock={"why": locked(PSTACK)})
