@@ -4,7 +4,7 @@ Any repo can install Matt Pocock's skills and this repo's own at project scope t
 
 ## Install
 
-1. From a clone of this repo, run its install script once per library, naming the adopting repo with `--project`. A third-party library installs at the commit this repo's `skills-lock.json` records for it; this repo's own skills install at a commit of its default branch, vetted as the Vetting section below says:
+1. From a clone of this repo, run its install script once per library, at the commit this repo's `skills-lock.json` records for it, naming the adopting repo with `--project`:
 
    ```bash
    python3 /path/to/this/repo/scripts/install_skills.py mattpocock/skills COMMIT --project /path/to/the/adopting/repo
@@ -98,7 +98,7 @@ bin="$(/path/to/this/repo/scripts/scanner-path.sh)" && export PATH="$bin:$PATH"
 
 ## Vetting
 
-Both `skill-vetting` stages must pass on a commit before any repo installs it. When the commit is the one this repo already locked, its `VETTED` record in `skills/engineering/skill-vetting/reviewed.json` (under `libraries`, by repo and commit) covers it: reuse it rather than vetting again. A different commit is vetted here first, then locked here, then adopted. This repo's own skills are vetted at the chosen commit as `skill-vetting`'s Your own library section says.
+Both `skill-vetting` stages must pass on a commit before any repo installs it. When the commit is the one this repo already locked, its `VETTED` record in `skills/engineering/skill-vetting/reviewed.json` (under `libraries`, by repo and commit) covers it: reuse it rather than vetting again. This repo's own skills have no such record: they are vetted as `skill-vetting`'s Your own library section says before this repo locks them, so their locked commit is a vetted one. A different commit is vetted here first, then locked here, then adopted.
 
 ## Upgrading
 
