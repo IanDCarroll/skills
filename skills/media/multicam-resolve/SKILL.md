@@ -7,7 +7,7 @@ metadata:
 
 # multicam-resolve
 
-A live performance recorded on several cameras, with the sound on a separate audio recorder, edited in DaVinci Resolve. Every procedure here is manual: the user works in Resolve, and you guide, check and explain from what they tell you.
+A live performance recorded on several cameras, with the sound on a separate audio recorder, edited in DaVinci Resolve. Every procedure here can be done by hand in Resolve, so the skill depends on no tools. When the user's environment provides one, such as a scripting connection to Resolve, use it to read the project and, for automation, to make the change.
 
 ## Terms
 
@@ -19,10 +19,10 @@ A live performance recorded on several cameras, with the sound on a separate aud
 ## Before you start
 
 1. **The user's reference**: the user keeps their own reference for their setup: their cameras, recorder, track layout, delivery specs and clients. If their instructions name it, read it now; otherwise ask whether they have one. Read it alongside this skill: where the two differ for their setup, the reference wins.
-2. **What you can see**: you cannot watch or listen to footage. Work from text the user gives you: timecodes, markers, clip and track names, an edit decision list, project settings, meter readings and exported stills. When a step needs a judgement by eye or ear, ask the user to make it and tell you what they saw or heard.
+2. **What you can see**: you cannot watch or listen to footage. Work from text, given by the user or read by a tool in their environment: timecodes, markers, clip and track names, an edit decision list, project settings, meter readings and exported stills. When a step needs a judgement by eye or ear, ask the user to make it and tell you what they saw or heard.
 3. **The kind of ask**: name which kind it is before the first step.
    - **Coaching**: the user wants to learn a procedure by hand. Give one step at a time, say what it should look like when it worked, and wait for them to report before the next. Leave the doing to them, even where you could do it faster.
-   - **Automation**: the user wants a highly repeatable part done for them, one they already know by hand. This skill brings no tools for it, so automate only with what the user's own environment already provides, and only after they ask. The rules under Safe batch changes apply in full.
+   - **Automation**: the user wants a highly repeatable part done for them, one they already know by hand. Automate it with a tool their environment provides, and only after they ask. When there is none, coach them through it instead. The rules under Safe batch changes apply in full.
    - When the kind is unclear, ask. A procedure that is new to the user is coaching until they say otherwise.
 
 Done when you know whether a user reference exists, and can name the ask as coaching or automation.
