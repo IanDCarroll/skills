@@ -14,6 +14,8 @@ class ImagePart(NamedTuple):
 IMAGE_RULES = frozenset({"IMAGE_TEXT", "IMAGE_TRAILING_DATA", "UNREAD_IMAGE", "UNREAD_BINARY"})
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+PNG_PIXEL_CHUNKS = frozenset({b"IHDR", b"PLTE", b"IDAT", b"IEND"})
+"""The critical chunks, which hold the pixels and their layout; every other chunk, standard or not, is read for text."""
 TEXT_RUN = re.compile(r"[\x20-\x7e]{8,}")
 """Eight printable characters in a row are words, not numbers; null bytes are dropped first, so UTF-16 text reads too."""
 
@@ -53,7 +55,7 @@ def png_parts(data):
             return parts + [ImagePart("UNREAD_IMAGE", "the PNG ends inside a chunk")]
         if kind in (b"tEXt", b"zTXt", b"iTXt"):
             parts.append(ImagePart("IMAGE_TEXT", png_text(kind, body)))
-        elif kind[:1].islower() and text_runs(body):
+        elif kind not in PNG_PIXEL_CHUNKS and text_runs(body):
             parts.append(ImagePart("IMAGE_TEXT", f"{kind.decode()} chunk holds text: {shown(' | '.join(text_runs(body)))}"))
         if kind == b"IEND":
             return parts + trailing(data[offset:], "IEND")
