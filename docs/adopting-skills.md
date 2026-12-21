@@ -1,17 +1,18 @@
 # Adopting the skills in another repo
 
-Any repo can install Matt Pocock's skills at project scope the way this repo does: from one vetted commit, through this repo's pinned `skills` CLI, for the `claude-code` and `universal` agents only. Installs are per project only; nothing goes into `~/.claude/skills` or `~/.agents/skills`.
+Any repo can install Matt Pocock's skills and this repo's own at project scope the way this repo does: from one vetted commit, through this repo's pinned `skills` CLI, for the `claude-code` and `universal` agents only. Installs are per project only; nothing goes into `~/.claude/skills` or `~/.agents/skills`.
 
 ## Install
 
-1. From a clone of this repo, run its install script once per library, at the commit this repo's `skills-lock.json` records for it, naming the adopting repo with `--project`:
+1. From a clone of this repo, run its install script once per library, naming the adopting repo with `--project`. A third-party library installs at the commit this repo's `skills-lock.json` records for it; this repo's own skills install at a commit of its default branch, vetted as the Vetting section below says:
 
    ```bash
    python3 /path/to/this/repo/scripts/install_skills.py mattpocock/skills COMMIT --project /path/to/the/adopting/repo
    python3 /path/to/this/repo/scripts/install_skills.py NVIDIA/SkillSpector COMMIT --project /path/to/the/adopting/repo
+   python3 /path/to/this/repo/scripts/install_skills.py IanDCarroll/skills COMMIT --project /path/to/the/adopting/repo
    ```
 
-   The script installs the pinned CLI in this repo's clone with `npm ci --ignore-scripts --no-fund`, then runs it in the adopting repo for the `claude-code` and `universal` agents only. For Matt Pocock's library it fetches `.claude-plugin/plugin.json` at that commit and adds each skill folder its `skills` array publishes, so exactly those install, never the in-progress, misc or deprecated ones. It refuses a listed folder that is not under `skills/` in lowercase letters, digits and hyphens, so a path that climbs out or names another commit never reaches the CLI. For SkillSpector it adds its one ready folder, `skills`. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
+   The script installs the pinned CLI in this repo's clone with `npm ci --ignore-scripts --no-fund`, then runs it in the adopting repo for the `claude-code` and `universal` agents only. For Matt Pocock's library and this repo's own it fetches `.claude-plugin/plugin.json` at that commit and adds each skill folder its `skills` array publishes, so exactly those install, never the in-progress, misc or deprecated ones. It refuses a listed folder that is not under `skills/` in lowercase letters, digits and hyphens, so a path that climbs out or names another commit never reaches the CLI. For SkillSpector it adds its one ready folder, `skills`. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
 
    Every program the script starts gets only the variables `skills/engineering/skill-vetting/short_environment.py` names, with telemetry off, so no token in your shell reaches the CLI.
 
@@ -97,7 +98,7 @@ bin="$(/path/to/this/repo/scripts/scanner-path.sh)" && export PATH="$bin:$PATH"
 
 ## Vetting
 
-Both `skill-vetting` stages must pass on a commit before any repo installs it. When the commit is the one this repo already locked, its `VETTED` record in `skills/engineering/skill-vetting/reviewed.json` (under `libraries`, by repo and commit) covers it: reuse it rather than vetting again. A different commit is vetted here first, then locked here, then adopted.
+Both `skill-vetting` stages must pass on a commit before any repo installs it. When the commit is the one this repo already locked, its `VETTED` record in `skills/engineering/skill-vetting/reviewed.json` (under `libraries`, by repo and commit) covers it: reuse it rather than vetting again. A different commit is vetted here first, then locked here, then adopted. This repo's own skills are vetted at the chosen commit as `skill-vetting`'s Your own library section says.
 
 ## Upgrading
 
