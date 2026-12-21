@@ -31,6 +31,7 @@ printf '%s at %s' "${within#*/pstack/}" "${within%%/*}" > "$output"
 """
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 PSTACK_LOCK = {"skills": {"why": {"source": "cursor/plugins", "sourceType": "github", "commit": COMMIT}}}
+CROSS_LIBRARY_LOCK = {"skills": {"tdd": {"source": "mattpocock/skills", "sourceType": "github", "commit": COMMIT}, "poteto-help": {"source": "cursor/plugins", "sourceType": "github", "commit": COMMIT}}}
 
 
 def row(name, status):
@@ -224,6 +225,25 @@ class CheckInstalledSkills(unittest.TestCase):
     def test_a_failed_pstack_restore_lets_the_session_start(self):
         (self.session.project / "skills-lock.json").write_text(json.dumps(PSTACK_LOCK))
         self.session.environment["STUB_CURL_ERROR"] = "curl: (22) The requested URL returned error: 404"
+
+        result = self.session.start()
+
+        self.assertEqual(result.returncode, 0)
+
+    def unreviewed_reference(self):
+        (self.session.project / "skills-lock.json").write_text(json.dumps(CROSS_LIBRARY_LOCK))
+        (self.session.project / ".agents" / "skills" / "poteto-help").mkdir(parents=True)
+        (self.session.project / ".agents" / "skills" / "poteto-help" / "SKILL.md").write_text("Run `/tdd`.\n")
+
+    def test_an_unreviewed_reference_to_another_library_s_skill_is_named_in_a_warning(self):
+        self.unreviewed_reference()
+
+        result = self.session.start()
+
+        self.assertIn("poteto-help/SKILL.md:1 slash tdd", warning(result))
+
+    def test_an_unreviewed_reference_lets_the_session_start(self):
+        self.unreviewed_reference()
 
         result = self.session.start()
 

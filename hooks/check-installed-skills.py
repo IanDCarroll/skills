@@ -4,8 +4,9 @@ A Claude Code SessionStart hook. It reads the hook's JSON payload on stdin and
 checks the project in its cwd with the skills CLI pinned in this repo's
 package-lock.json. Skills the lock records but the project lacks are restored
 with a frozen install, and so are any of pstack's agents and docs the project
-lacks, at the commit the lock records. Any other difference from the lock becomes a warning
-that says how to fix it, shown to the user and to Claude. It never blocks the
+lacks, at the commit the lock records. Any other difference from the lock, and any installed
+skill's unreviewed reference to another library's skill, becomes a warning that says how to fix
+it, shown to the user and to Claude. It never blocks the
 session: it always exits 0."""
 import json
 import os
@@ -64,7 +65,14 @@ def project_warnings(project):
         warnings = locked_skills_warnings(project)
     except SkillsCliFailed as failure:
         warnings = [f"The skills CLI could not list this project's skills: {failure}. Install the pinned CLI with `npm ci --ignore-scripts --no-fund` in {THIS_REPO}."]
-    return warnings + pstack_glue_warnings(project)
+    return warnings + pstack_glue_warnings(project) + cross_library_warnings(project)
+
+
+def cross_library_warnings(project):
+    check = subprocess.run(["python3", str(THIS_REPO / "scripts" / "cross-library-references.py")], cwd=project, capture_output=True, text=True)
+    if check.returncode == 0:
+        return []
+    return [f"Installed skills reach another library's skills without a reviewed verdict:\n{check.stderr.strip()}"]
 
 
 def pstack_glue_warnings(project):
