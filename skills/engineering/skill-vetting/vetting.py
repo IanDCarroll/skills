@@ -117,11 +117,11 @@ def file_text(tree, path):
 
 
 def read_flagged_text(tree, report):
-    """Each finding's whole flagged line, read from the scanned tree before it is gone. A finding is read and recorded at its start line,
+    """Each finding's whole flagged line, read from the scanned tree before it is gone. A finding is read and recorded at its start line, or over a whole document,
     so one SkillSpector reports over several lines, or with no end, ends there too."""
     def at_start_line(issue):
         location = issue["location"]
-        lines = LineRange(location["start_line"], location["start_line"])
+        lines = whole_document_lines(tree, issue) or LineRange(location["start_line"], location["start_line"])
         found = read_units.evidence(issue["id"], issue["finding"], file_text(tree, location["file"])) if issue["id"] == read_units.HIDDEN_CHARACTER_RULE else issue["finding"]
         return issue | {"location": location | {"end_line": lines.last}, "flagged_line": flagged_lines(tree, location["file"], lines), "finding": found}
     return report | {"issues": [at_start_line(issue) for issue in report["issues"]]}
@@ -130,6 +130,15 @@ def read_flagged_text(tree, report):
 class LineRange(NamedTuple):
     first: int
     last: int
+
+
+def whole_document_lines(tree, issue):
+    """SkillSpector reports a finding on a whole document at its line 1 with the document's path as the evidence; it is read
+    over every line, so any edit to the document holds it again."""
+    location = issue["location"]
+    if location["start_line"] != 1 or issue["finding"] not in (location["file"], f"document:{location['file']}"):
+        return None
+    return LineRange(1, len(file_text(tree, location["file"]).splitlines()))
 
 
 def vet_issue(rule, severity, path, lines, evidence, flagged):

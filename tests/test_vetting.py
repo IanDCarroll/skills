@@ -156,6 +156,30 @@ class FlaggedText(unittest.TestCase):
         self.assertIn("SKILL.md:3 PE2", vetting.finding_lines(flagged["issues"])[0])
 
 
+class WholeDocumentFindings(unittest.TestCase):
+    def setUp(self):
+        self.tree = provenance_tests.temporary_directory(self)
+        (self.tree / "hooks").mkdir()
+        (self.tree / "hooks" / "hooks.json").write_text('{\n  "hooks": {}\n}\n')
+
+    def flagged(self, finding):
+        found = issue("BH1", "LOW", "hooks/hooks.json", 1, finding)
+        found["location"]["end_line"] = None
+        return vetting.read_flagged_text(self.tree, report(found))["issues"][0]
+
+    def test_a_finding_on_a_whole_document_carries_the_document_s_whole_text(self):
+        self.assertEqual(self.flagged("document:hooks/hooks.json")["flagged_line"], '{\n"hooks": {}\n}')
+
+    def test_a_finding_on_a_whole_document_is_reported_over_all_its_lines(self):
+        self.assertIn("hooks/hooks.json:1-3 BH1", vetting.finding_lines([self.flagged("document:hooks/hooks.json")])[0])
+
+    def test_a_finding_naming_its_file_is_on_the_whole_document(self):
+        self.assertEqual(self.flagged("hooks/hooks.json")["location"]["end_line"], 3)
+
+    def test_a_finding_at_line_1_with_other_evidence_is_read_at_line_1(self):
+        self.assertEqual(self.flagged("{")["flagged_line"], "{")
+
+
 class HiddenCharacters(unittest.TestCase):
     def test_a_hidden_character_finding_with_no_evidence_names_the_hidden_characters_codepoints(self):
         tree = provenance_tests.temporary_directory(self)
