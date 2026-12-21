@@ -28,18 +28,25 @@ SCANNER = HERE / ".venv" / "bin" / "skillspector"
 RECORDS = reviewed.FILE
 FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 
-LEFT_OUT = ("SKILLSPECTOR_PROVIDER", "LANGCHAIN_TRACING_V2", "LANGSMITH_TRACING")
+SHORT_ENVIRONMENT = ("PATH", "HOME", "TMPDIR", "LANG", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "no_proxy", "all_proxy")
+"""The only variables a third-party child gets, by name, so no token in the caller's environment reaches it."""
+CLAUDE_LOGIN = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
+"""What the second opinion's claude_cli provider adds, by name, to log in."""
 DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
 PLUGIN_LIST = ".claude-plugin/plugin.json"
 NAMED_SKILL = re.compile(r"skills?/(?P<name>[^/\s]+)/SKILL\.md", re.IGNORECASE)
 IMAGE_SEVERITY = "MEDIUM"
 
 
+def named(environment, names):
+    return {name: environment[name] for name in names if name in environment}
+
+
 def scan_command(tree, second_opinion, environment):
-    environment = {name: value for name, value in environment.items() if name not in LEFT_OUT}
+    short = named(environment, SHORT_ENVIRONMENT) | {"DO_NOT_TRACK": "1"}
     if second_opinion:
-        return [str(SCANNER), "scan", "--format", "json", "--", str(tree)], environment | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
-    return [str(SCANNER), "scan", "--format", "json", "--no-llm", "--", str(tree)], environment
+        return [str(SCANNER), "scan", "--format", "json", "--", str(tree)], short | named(environment, CLAUDE_LOGIN) | {"SKILLSPECTOR_PROVIDER": "claude_cli"}
+    return [str(SCANNER), "scan", "--format", "json", "--no-llm", "--", str(tree)], short
 
 
 def split_findings(report):

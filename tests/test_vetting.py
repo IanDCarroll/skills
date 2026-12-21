@@ -43,6 +43,36 @@ class ScanCommand(unittest.TestCase):
 
         self.assertNotIn("SKILLSPECTOR_PROVIDER", environment)
 
+    def test_a_scan_never_sees_a_token_from_the_environment(self):
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={"GH_TOKEN": "planted", "PATH": "/bin"})
+
+        self.assertNotIn("planted", environment.values())
+
+    def test_a_scan_keeps_the_path(self):
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={"PATH": "/bin"})
+
+        self.assertEqual(environment["PATH"], "/bin")
+
+    def test_a_scan_keeps_the_proxy_settings(self):
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={"HTTPS_PROXY": "http://proxy.invalid"})
+
+        self.assertEqual(environment["HTTPS_PROXY"], "http://proxy.invalid")
+
+    def test_a_scan_asks_for_no_tracking(self):
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={})
+
+        self.assertEqual(environment["DO_NOT_TRACK"], "1")
+
+    def test_a_second_opinion_keeps_the_claude_login_variables(self):
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=True, environment={"CLAUDE_CODE_OAUTH_TOKEN": "login"})
+
+        self.assertEqual(environment["CLAUDE_CODE_OAUTH_TOKEN"], "login")
+
+    def test_a_static_scan_never_sees_the_claude_login_variables(self):
+        _, environment = vetting.scan_command(pathlib.Path("tree"), second_opinion=False, environment={"CLAUDE_CODE_OAUTH_TOKEN": "login"})
+
+        self.assertNotIn("CLAUDE_CODE_OAUTH_TOKEN", environment)
+
     def test_a_scan_sends_no_tracing(self):
         inherited = {"LANGCHAIN_TRACING_V2": "true", "LANGSMITH_TRACING": "true"}
 
