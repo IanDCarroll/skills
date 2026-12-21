@@ -1,18 +1,16 @@
 # Adopting the skills in another repo
 
-Any repo can install Matt Pocock's skills and this repo's own at project scope the way this repo does: from one vetted commit, through this repo's pinned `skills` CLI, for the `claude-code` and `universal` agents only. Installs are per project only; nothing goes into `~/.claude/skills` or `~/.agents/skills`.
+Any repo can install this repo's skills, with Matt Pocock's skills, pstack and SkillSpector's skills, at project scope the way this repo does: from one vetted commit, through this repo's pinned `skills` CLI, for the `claude-code` and `universal` agents only. Installs are per project only; nothing goes into `~/.claude/skills` or `~/.agents/skills`.
 
 ## Install
 
-1. From a clone of this repo, run its install script once per library, at the commit this repo's `skills-lock.json` records for it, naming the adopting repo with `--project`:
+1. From a clone of this repo, run its install script once, at the commit this repo's `skills-lock.json` records for `IanDCarroll/skills`, naming the adopting repo with `--project`:
 
    ```bash
-   python3 /path/to/this/repo/scripts/install_skills.py mattpocock/skills COMMIT --project /path/to/the/adopting/repo
-   python3 /path/to/this/repo/scripts/install_skills.py NVIDIA/SkillSpector COMMIT --project /path/to/the/adopting/repo
    python3 /path/to/this/repo/scripts/install_skills.py IanDCarroll/skills COMMIT --project /path/to/the/adopting/repo
    ```
 
-   The script installs the pinned CLI in this repo's clone with `npm ci --ignore-scripts --no-fund`, then runs it in the adopting repo for the `claude-code` and `universal` agents only. For Matt Pocock's library and this repo's own it fetches `.claude-plugin/plugin.json` at that commit and adds each skill folder its `skills` array publishes, so exactly those install, never the in-progress, misc or deprecated ones. It refuses a listed folder that is not under `skills/` in lowercase letters, digits and hyphens, so a path that climbs out or names another commit never reaches the CLI. For SkillSpector it adds its one ready folder, `skills`. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
+   It installs this repo's skills at that commit and every other library this repo's `skills-lock.json` records at that commit, each at the commit that lock records for it, and the adopting repo's `skills-lock.json` records them all. The script installs the pinned CLI in this repo's clone with `npm ci --ignore-scripts --no-fund`, then runs it in the adopting repo for the `claude-code` and `universal` agents only. For Matt Pocock's library and this repo's own it fetches `.claude-plugin/plugin.json` at that commit and adds each skill folder its `skills` array publishes, so exactly those install, never the in-progress, misc or deprecated ones. It refuses a listed folder that is not under `skills/` in lowercase letters, digits and hyphens, so a path that climbs out or names another commit never reaches the CLI. For SkillSpector it adds its one ready folder, `skills`. Naming the two agents keeps every write inside `.agents/skills` and `.claude/skills`; `--agent '*'` writes into dozens of other agents' folders, including a repo's own `skills/`.
 
    Every program the script starts gets only the variables `skills/engineering/skill-vetting/short_environment.py` names, with telemetry off, so no token in your shell reaches the CLI.
 
@@ -27,11 +25,7 @@ Any repo can install Matt Pocock's skills and this repo's own at project scope t
 
 ## pstack
 
-pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It installs at the commit this repo's lock records for `cursor/plugins`, with three additions the `skills` CLI does not make. The install script makes the first two:
-
-```bash
-python3 /path/to/this/repo/scripts/install_skills.py cursor/plugins COMMIT --project /path/to/the/adopting/repo
-```
+pstack is the `pstack` folder of `cursor/plugins`, written for Cursor. It installs with this repo's skills, at the commit this repo's lock records for `cursor/plugins`, with three additions the `skills` CLI does not make. The install script makes the first two.
 
 1. **Skills, two renamed.** The CLI overwrites a skill when a second source installs the same name, and pstack's `tdd` and `teach` share their names with Matt Pocock's. Matt Pocock's keep their names, since his other skills call `tdd`, and pstack's install as `pstack-tdd` and `pstack-teach`. The lock records each renamed skill's original name, so a restore keeps the new names. The install script refuses a library that publishes a name another source already installs, unless the script declares a rename for it. It reads the names from the skill list the CLI resolves at that commit, `skills add <source>#<commit> --list`, before it installs anything.
 
