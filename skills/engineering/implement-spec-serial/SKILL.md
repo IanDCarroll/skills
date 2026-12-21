@@ -36,4 +36,4 @@ Pass each lesson forward into the next implementer's prompt, and up to the user 
 
 ## License
 
-This skill is derived from `implement-spec` in `mattpocock/skills`, under the MIT License. Its notice is in [`NOTICE`](./NOTICE).
+This skill is derived from `implement-spec` in `mattpocock/skills`, under the MIT License. The repository's `LICENSE` covers it.
