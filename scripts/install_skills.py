@@ -3,6 +3,7 @@ CLI pinned in this repo's package-lock.json, into the project given with --proje
 
 With a library and a commit, adds that library's ready skills at that commit and records them in the project's
 skills-lock.json: for mattpocock/skills and this repo, each skill folder its .claude-plugin/plugin.json publishes at that
+commit. For this repo, every other library its skills-lock.json records at that commit is added first, each at its locked
 commit. Any skill the lock records for that library that it no longer publishes is then removed. Without
 them, restores exactly what the project's skills-lock.json records, and any of pstack's agents and docs the project lacks.
 A skill another source already installs under the same name is refused unless the library declares a rename for it.
@@ -72,16 +73,17 @@ class Library(NamedTuple):
     listing: PluginList | ReadyFolder
     renames: dict
     pstack_glue: bool
+    bundle: bool = False
 
 
 LIBRARIES = {
     "mattpocock/skills": Library(PluginList(), {}, pstack_glue=False),
-    "IanDCarroll/skills": Library(PluginList(), {}, pstack_glue=False),
+    "IanDCarroll/skills": Library(PluginList(), {}, pstack_glue=False, bundle=True),
     "NVIDIA/SkillSpector": Library(ReadyFolder("skills"), {}, pstack_glue=False),
     "cursor/plugins": Library(ReadyFolder("pstack"), {"tdd": "pstack-tdd", "teach": "pstack-teach"}, pstack_glue=True),
 }
-"""Each library this script installs: how its ready skills are listed, the renames it declares and whether pstack's agents
-and docs come with it."""
+"""Each library this script installs: how its ready skills are listed, the renames it declares, whether pstack's agents
+and docs come with it and whether every other library its own skills-lock.json records at the commit comes with it."""
 
 
 def library(name):
@@ -146,6 +148,12 @@ def plugin_url(source, commit):
     return f"https://raw.githubusercontent.com/{source}/{commit}/{plugin_list.PATH}"
 
 
+def bundled(source, commit, shell):
+    """Each other library the library's skills-lock.json records at the commit, at the commit it locks."""
+    lock = json.loads(shell.fetch(f"https://raw.githubusercontent.com/{source}/{commit}/skills-lock.json"))["skills"]
+    return sorted({LibraryAtCommit(entry["source"], entry["commit"]) for entry in lock.values() if entry["source"] != source})
+
+
 def add(source, commit, project, shell):
     checked_commit(commit)
     adding = library(source)
@@ -174,6 +182,9 @@ def restore(project, shell):
 def install(addition, project, shell):
     """Adds the library at its commit, or restores the lock when there is no addition."""
     if addition:
+        if library(addition.library).bundle:
+            for other in bundled(addition.library, checked_commit(addition.commit), shell):
+                add(other.library, other.commit, project, shell)
         add(addition.library, addition.commit, project, shell)
     else:
         restore(project, shell)
