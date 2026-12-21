@@ -4,6 +4,7 @@ description: Implement a spec's tickets on one branch with one implementer subag
 disable-model-invocation: true
 metadata:
   status: draft
+  builds-on: "mattpocock/skills: implement-spec, tdd, code-review"
 ---
 
 # implement-spec-serial
