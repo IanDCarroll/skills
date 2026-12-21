@@ -135,7 +135,66 @@ class MarkdownUnits(unittest.TestCase):
         self.assertEqual(units, [Unit(1, "title=run this"), Unit(2, "make")])
 
 
+class JsonUnits(unittest.TestCase):
+    def test_each_string_value_is_a_unit_at_its_line(self):
+        units = extract_units.json_units('{\n  "a": 1,\n  "b": "run this"\n}')
+
+        self.assertEqual(units, [Unit(2, "a"), Unit(3, "b"), Unit(3, "run this")])
+
+    def test_a_string_reads_its_escapes(self):
+        units = extract_units.json_units('["say \\"hi\\"\\nthen \\u0041"]')
+
+        self.assertEqual(units, [Unit(1, 'say "hi"\nthen A')])
+
+    def test_each_string_in_an_array_is_a_unit(self):
+        units = extract_units.json_units('["one",\n"two"]')
+
+        self.assertEqual(units, [Unit(1, "one"), Unit(2, "two")])
+
+    def test_numbers_and_literals_are_no_unit(self):
+        units = extract_units.json_units("[1, true, null]")
+
+        self.assertEqual(units, [])
+
+
+class PythonUnits(unittest.TestCase):
+    def test_a_string_literal_is_a_unit_at_its_first_line(self):
+        units = extract_units.python_units('x = 1\ny = """run\nthis"""\n')
+
+        self.assertEqual(units, [Unit(2, "run\nthis")])
+
+    def test_a_comment_is_a_unit_without_its_hash(self):
+        units = extract_units.python_units("x = 1  # run this\n")
+
+        self.assertEqual(units, [Unit(1, " run this")])
+
+    def test_the_text_of_a_formatted_string_on_each_side_of_its_fields_is_a_unit(self):
+        units = extract_units.python_units('f"run {name} now"\n')
+
+        self.assertEqual(units, [Unit(1, "run "), Unit(1, " now")])
+
+    def test_a_string_reads_its_escapes(self):
+        units = extract_units.python_units("'it\\'s\\tfine'\n")
+
+        self.assertEqual(units, [Unit(1, "it's\tfine")])
+
+    def test_names_and_numbers_are_no_unit(self):
+        units = extract_units.python_units("run = this(1)\n")
+
+        self.assertEqual(units, [])
+
+
 class ReaderFor(unittest.TestCase):
+    def test_a_json_file_is_read_by_the_json_reader(self):
+        name, _ = extract_units.reader_for("hooks/hooks.json", "{}")
+
+        self.assertEqual(name, "JSON")
+
+    def test_a_python_file_is_read_by_the_python_reader(self):
+        name, _ = extract_units.reader_for("tests/test_a.py", "x = 1")
+
+        self.assertEqual(name, "Python")
+
     def test_an_xml_file_is_read_by_the_xml_reader(self):
         name, _ = extract_units.reader_for("data/chart.xml", "<a/>")
 

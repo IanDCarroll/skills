@@ -1,10 +1,14 @@
 """Reads the text of a file by its type, with the type's real boundaries, so SkillSpector's rules can run over each piece of text
 alone: an XML file's text nodes, comments, CDATA sections and attribute values, and a JavaScript or TypeScript file's string,
-template-literal and comment bodies, and a Markdown file's prose lines and fenced code blocks, each block by the reader for its
-language. Static reading only: nothing here runs or evaluates the file."""
+template-literal and comment bodies, a JSON file's strings, a Python file's string literals and comments, and a Markdown file's
+prose lines and fenced code blocks, each block by the reader for its language. Static reading only: nothing here runs or evaluates the file."""
+import ast
 import html
+import io
+import json
 import pathlib
 import re
+import tokenize
 from typing import NamedTuple
 
 
@@ -117,6 +121,21 @@ def typescript_units(text):
     return reader.units
 
 
+JSON_STRING = re.compile(r'"(?:[^"\\\n]|\\.)*"')
+"""Outside its strings a JSON document holds no quote, so each match is one whole string, a key or a value."""
+
+
+def json_units(text):
+    return [Unit(line_at(text, match.start()), json.loads(match.group())) for match in JSON_STRING.finditer(text)]
+
+
+def python_units(text):
+    """Each string literal by its value, a formatted string's text on each side of its fields, and each comment, in the order they appear."""
+    strings = [(node.lineno, node.col_offset, node.value) for node in ast.walk(ast.parse(text)) if isinstance(node, ast.Constant) and isinstance(node.value, str)]
+    comments = [(token.start[0], token.start[1], token.string[1:]) for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.COMMENT]
+    return [Unit(line, value) for line, _, value in sorted(strings + comments, key=lambda found: found[:2])]
+
+
 TYPESCRIPT_SUFFIXES = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"})
 
 FENCE_OPENING = re.compile(r" {0,3}(?P<fence>`{3,}|~{3,})\s*(?P<language>[^\s`]*)\s*(?P<rest>.*)")
@@ -170,4 +189,8 @@ def reader_for(path, text):
         return "Markdown", markdown_units
     if pathlib.PurePath(path).suffix == ".xml" or text.startswith("<?xml"):
         return "XML", xml_units
+    if pathlib.PurePath(path).suffix == ".json":
+        return "JSON", json_units
+    if pathlib.PurePath(path).suffix == ".py":
+        return "Python", python_units
     return "", None
