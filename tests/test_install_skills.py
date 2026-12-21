@@ -377,6 +377,26 @@ class InstallPstack(unittest.TestCase):
 
             self.assertFalse((repo.root / ".agents" / "pstack" / "skills").exists())
 
+    def test_an_install_overwrites_a_pstack_doc_already_there(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {})
+            (repo.root / ".agents" / "pstack").mkdir(parents=True)
+            (repo.root / ".agents" / "pstack" / "README.md").write_text("older")
+
+            repo.install(PSTACK, COMMIT, listing=("why",))
+
+            self.assertEqual(repo.read(".agents/pstack/README.md"), f"README.md at {COMMIT}")
+
+    def test_an_install_deletes_nothing_in_the_pstack_folder_by_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = InstallRepo(folder, {})
+            (repo.root / ".agents" / "pstack").mkdir(parents=True)
+            (repo.root / ".agents" / "pstack" / "notes.md").write_text("kept")
+
+            repo.install(PSTACK, COMMIT, listing=("why",))
+
+            self.assertEqual(repo.read(".agents/pstack/notes.md"), "kept")
+
     def test_the_restore_copies_pstack_agents_at_the_commit_the_lock_records(self):
         content = self.installed(".claude/agents/poteto-agent.md")
 

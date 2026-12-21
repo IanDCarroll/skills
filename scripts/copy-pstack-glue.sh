@@ -4,8 +4,9 @@ set -euo pipefail
 # Copies the pstack files its glue needs, at one commit of cursor/plugins, into
 # the project in the working directory: its agents into .claude/agents, and its
 # README, guide and Claude Code harness guide into .agents/pstack. Each file is
-# fetched by its exact path at that commit. With --missing, fetches only the
-# files the project lacks and keeps the rest.
+# fetched by its exact path at that commit, overwriting the copy in place. With
+# --missing, fetches only the files the project lacks and keeps the rest. A file
+# dropped from these lists goes on the retired list, which removes it by name.
 
 missing_only=false
 if [ "$1" = --missing ]; then
@@ -29,6 +30,7 @@ docs=(
   docs/guide/09-make-it-yours.md
   docs/guide/10-recipes-and-pitfalls.md
 )
+retired=()
 
 fetch() {
   if [ "$missing_only" = true ] && [ -e "$2" ]; then
@@ -37,9 +39,9 @@ fetch() {
   curl -fsSL --create-dirs -o "$2" "https://raw.githubusercontent.com/cursor/plugins/$commit/pstack/$1"
 }
 
-if [ "$missing_only" = false ]; then
-  rm -rf .agents/pstack
-fi
+for doc in ${retired[@]+"${retired[@]}"}; do
+  rm -f ".agents/pstack/$doc"
+done
 for agent in "${agents[@]}"; do
   fetch "agents/$agent" ".claude/agents/$agent"
 done
