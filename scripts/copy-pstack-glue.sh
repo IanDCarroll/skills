@@ -5,15 +5,18 @@ set -euo pipefail
 # the project in the working directory: its agents into .claude/agents, and its
 # README, guide and Claude Code harness guide into .agents/pstack. Each file is
 # fetched by its exact path at that commit, overwriting the copy in place. With
-# --missing, fetches only the files the project lacks and keeps the rest. A file
-# dropped from these lists goes on the retired list, which removes it by name.
+# --missing, fetches only the files the project lacks and keeps the rest. With
+# --paths, fetches nothing and prints what it writes, relative to the project:
+# each agent file, and the docs folder, which it writes alone. A file dropped
+# from these lists goes on the retired list, which removes it by name.
 
 missing_only=false
-if [ "$1" = --missing ]; then
-  missing_only=true
-  shift
-fi
-commit="$1"
+case "${1-}" in
+  --missing) missing_only=true; shift ;;
+  --paths) paths_only=true ;;
+esac
+agents_folder=.claude/agents
+docs_folder=.agents/pstack
 agents=(comment-sicko.md poteto-agent.md)
 docs=(
   README.md
@@ -32,6 +35,13 @@ docs=(
 )
 retired=()
 
+if [ "${paths_only-}" = true ]; then
+  printf "$agents_folder/%s\n" "${agents[@]}"
+  echo "$docs_folder/"
+  exit
+fi
+commit="$1"
+
 fetch() {
   if [ "$missing_only" = true ] && [ -e "$2" ]; then
     return
@@ -40,11 +50,11 @@ fetch() {
 }
 
 for doc in ${retired[@]+"${retired[@]}"}; do
-  rm -f ".agents/pstack/$doc"
+  rm -f "$docs_folder/$doc"
 done
 for agent in "${agents[@]}"; do
-  fetch "agents/$agent" ".claude/agents/$agent"
+  fetch "agents/$agent" "$agents_folder/$agent"
 done
 for doc in "${docs[@]}"; do
-  fetch "$doc" ".agents/pstack/$doc"
+  fetch "$doc" "$docs_folder/$doc"
 done

@@ -329,7 +329,7 @@ class Install(unittest.TestCase):
         self.assertIn(f"python3 {ROOT / 'scripts' / 'cross_library_references.py'}", shell.said.getvalue())
 
 
-EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/.agents/pstack/", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/skills-lock.json"]
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/.agents/pstack/"]
 
 
 def excluded_after(addition=None, excluded="", lock=None):

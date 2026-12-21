@@ -31,8 +31,9 @@ from short_environment import short_environment  # noqa: E402
 PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
 REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
 AGENTS = ["--agent", "claude-code", "universal"]
-EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/.agents/pstack/", "/.claude/agents/comment-sicko.md", "/.claude/agents/poteto-agent.md", "/skills-lock.json"]
-"""What an install writes into a project, kept out of git in any project but this repo, whose lock is its release."""
+EXCLUDED = ["/.agents/skills/", "/.claude/skills/", "/skills-lock.json"]
+"""What an install writes into a project, besides pstack's glue, kept out of git in any project but this repo, whose lock
+is its release."""
 LISTED_NAME = re.compile(r"^│    (\S+)$", re.MULTILINE)
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -198,13 +199,18 @@ def restore(project, shell):
         shell.run(["bash", str(PSTACK_GLUE), "--missing", commit], project)
 
 
+def excluded(project, shell):
+    """EXCLUDED, then each path pstack's glue script says it writes, anchored at the project's root."""
+    return EXCLUDED + [f"/{path}" for path in shell.read(["bash", str(PSTACK_GLUE), "--paths"], project).split()]
+
+
 def exclude(project, shell):
-    """Appends each line of EXCLUDED the checkout's info/exclude lacks, which git reads and never commits. Git names the
+    """Appends each excluded line the checkout's info/exclude lacks, which git reads and never commits. Git names the
     file, since .git is a file in a worktree or submodule."""
     path = project / shell.read(["git", "rev-parse", "--git-path", "info/exclude"], project).strip()
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = path.read_text().splitlines() if path.exists() else []
-    path.write_text("".join(f"{line}\n" for line in lines + [line for line in EXCLUDED if line not in lines]))
+    path.write_text("".join(f"{line}\n" for line in lines + [line for line in excluded(project, shell) if line not in lines]))
 
 
 def install(addition, project, shell):
