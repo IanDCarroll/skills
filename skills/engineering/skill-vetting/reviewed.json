@@ -2245,6 +2245,66 @@
       "sha256": "8537577970492dcc9e7496e4997f9efc7519b2c87bff5cd4701d312e36c7310d",
       "verdict": "accepted",
       "reason": "A test runs our own script in a temporary folder with list arguments, with stub tools in place of the ones the script starts."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS1",
+      "file": "docs/adopting-skills.md",
+      "lines": "44",
+      "sha256": "84c8d4efba56312b0c5a5cf97fc0ed74563b4d108fe53bd58e851ebdbab3648f",
+      "verdict": "accepted",
+      "reason": "The install declares this repo's session-start hooks in an adopting project's uncommitted local settings, by design, and keeps that file out of git."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS1",
+      "file": "scripts/install_skills.py",
+      "lines": "36",
+      "sha256": "8273923dc6f86ea34687831602d5ac66f77169795490015ce578623a94dc2422",
+      "verdict": "accepted",
+      "reason": "The install declares this repo's session-start hooks in an adopting project's uncommitted local settings, by design, and keeps that file out of git."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS1",
+      "file": "tests/test_install_skills.py",
+      "lines": "332",
+      "sha256": "fa2464678a67af8ba964501579d8ba35ccb16507b32c12f787835a6663183bf8",
+      "verdict": "accepted",
+      "reason": "The install declares this repo's session-start hooks in an adopting project's uncommitted local settings, by design, and keeps that file out of git."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "scripts/copy-pstack-glue.sh",
+      "lines": "53",
+      "sha256": "17617ca363dfd07baac0c2a77af19f3dbe2081c92e8a702b9be8e682097488a6",
+      "verdict": "accepted",
+      "reason": "Removes retired pstack doc files from the script's own list, inside the fixed pstack docs folder."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "183",
+      "sha256": "48c7ff1b27dcb8eb075f68b0261b6eeb3e8f2708c3f075aa042243d79cdfeae2",
+      "verdict": "accepted",
+      "reason": "A test fixture creates a git checkout in a temporary folder with list arguments."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_install_skills.py",
+      "lines": "180",
+      "sha256": "38533694d57eec959394d4210d73cec903748eb3e4724412fcea5710234708af",
+      "verdict": "accepted",
+      "reason": "A test fixture creates a git checkout in a temporary folder with list arguments."
     }
   ],
   "constructs": [
