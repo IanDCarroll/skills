@@ -5,10 +5,12 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import cross_library_references  # noqa: E402
+import install_skills  # noqa: E402
 
 LOCK = {
     "tdd": {"source": "example/one"},
@@ -77,6 +79,7 @@ class Resolver(unittest.TestCase):
 
 
 HELPER = {"helper/SKILL.md": "Run /tdd.\n", "guide/SKILL.md": "Run /tdd.\n"}
+RELEASE = "0123456789abcdef0123456789abcdef01234567"
 RUN_TDD_SHA256 = "162bb14001b3dd54621efd4d0ae18762df0d26371f24033d5ab05d38214c0615"
 
 
@@ -143,11 +146,22 @@ class Command(unittest.TestCase):
             (self.root / ".agents" / "skills" / file).parent.mkdir(parents=True)
             (self.root / ".agents" / "skills" / file).write_text(text)
 
-    def run_command(self, *arguments):
+    def run_command(self, *arguments, fetched=None):
+        self.urls = []
         output = io.StringIO()
         with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-            status = cross_library_references.main(list(arguments), self.root)
+            status = cross_library_references.main(list(arguments), self.root, self.fetcher(fetched or {}))
         return status, output.getvalue()
+
+    def fetcher(self, fetched):
+        def fetch(url):
+            self.urls.append(url)
+            return fetched.get(url)
+        return fetch
+
+    def released_at(self, commit):
+        (self.root / "skills-lock.json").write_text(json.dumps({"skills": LOCK | {"git-workflow": {"source": install_skills.THIS_LIBRARY, "commit": commit}}}))
+        return {f"https://raw.githubusercontent.com/{install_skills.THIS_LIBRARY}/{commit}/cross-library-references.json": json.dumps({"reviewed_references": [reviewed()]})}
 
     def test_an_unreviewed_reference_to_another_library_s_skill_fails_the_check(self):
         status, _ = self.run_command()
@@ -193,3 +207,18 @@ class Command(unittest.TestCase):
             self.run_command("record", "guide/SKILL.md", "1", "--verdict", "intended", "--reason", "a reason")
 
         self.assertIn("no reference to another library", str(refused.exception))
+
+    def test_a_reference_reviewed_at_the_release_commit_passes_the_check(self):
+        fetched = self.released_at(RELEASE)
+
+        status, _ = self.run_command(fetched=fetched)
+
+        self.assertEqual(status, 0)
+
+    def test_a_check_in_this_repo_fetches_nothing(self):
+        self.released_at(RELEASE)
+
+        with mock.patch.object(install_skills, "THIS_REPO", self.root):
+            self.run_command()
+
+        self.assertEqual(self.urls, [])

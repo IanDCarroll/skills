@@ -3,7 +3,8 @@
 A reference is a relative link to a skill's SKILL.md, /name, or "the **name** skill", and it lands on the
 skill installed under that name, whose library is its skills-lock.json source. A reviewed reference is
 recorded with its file, line and a SHA-256 of that line, never the text, so a new or changed reference
-holds until it is reviewed. A reference to a skill of the library a skill declares in its
+holds until it is reviewed. In a project other than this repo, the verdicts this repo records at the release commit, the
+commit the project's skills-lock.json records for this repo's skills, count too. A reference to a skill of the library a skill declares in its
 metadata.builds-on is intended, and needs no verdict.
 
 cross_library_references.py                  check the install in .agents/skills
@@ -18,6 +19,7 @@ import sys
 from dataclasses import dataclass
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import install_skills
 from skill_front_matter import builds_on, front_matter
 
 LINK = re.compile(r"\]\(([^)#\s]+)\)")
@@ -112,8 +114,18 @@ def read_records(root):
     return json.loads(path.read_text())["reviewed_references"] if path.exists() else []
 
 
-def check(root):
-    unreviewed = held(install_references(root), read_records(root))
+def release_records(root, fetch):
+    """The records this repo keeps at each release commit the project's lock records, none in this repo itself."""
+    if root == install_skills.THIS_REPO:
+        return []
+    lock = json.loads((root / "skills-lock.json").read_text())["skills"].values()
+    releases = sorted({entry["commit"] for entry in lock if entry["source"] == install_skills.THIS_LIBRARY})
+    fetched = [fetch(install_skills.raw_url(install_skills.THIS_LIBRARY, commit, RECORDS)) for commit in releases]
+    return [record for text in fetched if text for record in json.loads(text)["reviewed_references"]]
+
+
+def check(root, fetch):
+    unreviewed = held(install_references(root), read_records(root) + release_records(root, fetch))
     for reference in unreviewed:
         print(
             f"UNREVIEWED {reference.file}:{reference.line} {reference.form} {reference.target}: "
@@ -133,9 +145,9 @@ def record_verdict(root, arguments):
     return 0
 
 
-def main(argv, root):
+def main(argv, root, fetch):
     if not argv:
-        return check(root)
+        return check(root, fetch)
     parser = argparse.ArgumentParser(description="Records the verdict on a line's references to another library's skills.")
     parser.add_argument("command", choices=("record",))
     parser.add_argument("file", help="the file, as the check prints it, under .agents/skills")
@@ -146,4 +158,4 @@ def main(argv, root):
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:], pathlib.Path.cwd()))
+    sys.exit(main(sys.argv[1:], pathlib.Path.cwd(), install_skills.Shell().fetch))

@@ -23,6 +23,7 @@ import urllib.request
 from typing import NamedTuple
 
 THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
+THIS_LIBRARY = "IanDCarroll/skills"
 sys.path.insert(0, str(THIS_REPO / "skills" / "engineering" / "skill-vetting"))
 import plugin_list  # noqa: E402
 from short_environment import short_environment  # noqa: E402
@@ -81,7 +82,7 @@ class Library(NamedTuple):
 
 LIBRARIES = {
     "mattpocock/skills": Library(PluginList(), {}, pstack_glue=False),
-    "IanDCarroll/skills": Library(PluginList(), {}, pstack_glue=False, bundle=True),
+    THIS_LIBRARY: Library(PluginList(), {}, pstack_glue=False, bundle=True),
     "NVIDIA/SkillSpector": Library(ReadyFolder("skills"), {}, pstack_glue=False),
     "cursor/plugins": Library(ReadyFolder("pstack"), {"tdd": "pstack-tdd", "teach": "pstack-teach"}, pstack_glue=True),
 }
@@ -147,13 +148,17 @@ def locked_skills(project):
     return json.loads(lock.read_text())["skills"] if lock.exists() else {}
 
 
+def raw_url(source, commit, path):
+    return f"https://raw.githubusercontent.com/{source}/{commit}/{path}"
+
+
 def plugin_url(source, commit):
-    return f"https://raw.githubusercontent.com/{source}/{commit}/{plugin_list.PATH}"
+    return raw_url(source, commit, plugin_list.PATH)
 
 
 def bundled(source, commit, shell):
     """Each other library the library's skills-lock.json records at the commit, at the commit it locks."""
-    lock = json.loads(shell.fetch(f"https://raw.githubusercontent.com/{source}/{commit}/skills-lock.json"))["skills"]
+    lock = json.loads(shell.fetch(raw_url(source, commit, "skills-lock.json")))["skills"]
     return sorted({LibraryAtCommit(entry["source"], entry["commit"]) for entry in lock.values() if entry["source"] != source})
 
 
