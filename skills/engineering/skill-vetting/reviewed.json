@@ -365,6 +365,1856 @@
       "sha256": "775a31cf904a20aea9a404fc76add02964ba887e6e8c0f293e1dee2d0cca0829",
       "verdict": "false_positive",
       "reason": "Unicode test data, a ZWJ emoji sequence among label samples; neighbouring bidi controls are escaped text, not raw characters."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": ".claude/rules/pstack.md",
+      "lines": "6",
+      "sha256": "27b2253cecebb7f787c83b915429ea48ed11e7e82d5c69359063625cc4a6a381",
+      "verdict": "accepted",
+      "reason": "Tells the agent to read an installed third-party skill by design; that skill comes from the lock at a vetted commit."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "BH1",
+      "file": ".claude/settings.json",
+      "lines": "1-13",
+      "sha256": "28cf956a636df0b56851b57c6a6908876713e3e89ba55cbdecac1fc0c1dd6b3c",
+      "verdict": "accepted",
+      "reason": "Our session start hooks and the plugin's git guard, each running a script in this repo."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC9",
+      "file": ".githooks/commit-msg",
+      "lines": "1-5",
+      "sha256": "965c22edb549a3113801b48f2902e178e37cbfafb4af60a9bb305c63519e19e6",
+      "verdict": "accepted",
+      "reason": "Our deny-list git hook, extensionless by git's naming, which a contributor opts into through git's hooks path setting."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC9",
+      "file": ".githooks/pre-commit",
+      "lines": "1-8",
+      "sha256": "822ce229e9cb71b44979945e88da8879f2512a88ef14c04e57a872f4bcc7c0f1",
+      "verdict": "accepted",
+      "reason": "Our deny-list git hook, extensionless by git's naming, which a contributor opts into through git's hooks path setting."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "hooks/check-installed-skills.py",
+      "lines": "25",
+      "sha256": "13ca18bc3a83fc8ca32a3b0c9cfee255553c1003eefa3668574bdf8804e69ad9",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "hooks/check-installed-skills.py",
+      "lines": "75",
+      "sha256": "afcb3789bc4a50cff01a046b0b2a4dda736384b4e629160118e198c9e29af3c1",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "hooks/check-installed-skills.py",
+      "lines": "86",
+      "sha256": "d98cef8e4f01180c52750dd3db2b1dd5a9aca1e72048eaa7d3dfe5075d98be0c",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "hooks/guard-git.py",
+      "lines": "39",
+      "sha256": "5abd5de269b25b15e1022de69b8a4dfeb294702fa51e5daba8544aaa8c6a61ef",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "BH1",
+      "file": "hooks/hooks.json",
+      "lines": "1-12",
+      "sha256": "77a96c63f483036b7f5da54529fa6e05ccb35c64adfd4653a2ffb9e7016a806f",
+      "verdict": "accepted",
+      "reason": "Our session start hooks and the plugin's git guard, each running a script in this repo."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "scripts/install_skills.py",
+      "lines": "164",
+      "sha256": "38f683c146cde69c2871321cb2983f00e52d537aefb524e5adbe1d9397e30594",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "scripts/install_skills.py",
+      "lines": "167",
+      "sha256": "4d4f3c07d11df03f517cd132e58901007aa4a235ee95c9605da0a23e6b641755",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "119",
+      "sha256": "1a121959e40950148c844f1ec390482f569467c8200bd94ea80f26959d7c7d73",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "15",
+      "sha256": "f9371ce7510c50ff4f717a5527fb7a3e8fe3c4716d4c056f1c2bb651cb8c1949",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "159",
+      "sha256": "a5c77933891ee2145fd42a793abc687069eed28168d735a41d70fba9a763736b",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "191",
+      "sha256": "9b42f6b98ff16820988c9b3289267d0575eaa25d8888ebda0f3840cd2f55c1cf",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "199",
+      "sha256": "aa3ca6abd8fd07582756016df24524567c98ce74f7187ae677ac096e0937c939",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "207",
+      "sha256": "e77f09c1eee0478287a83515c800e48d7b66e3f8efdc5b3e9077805082046980",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "215",
+      "sha256": "6360e509f24adb291a19eaf13962c7abbd07fcd87833900fc61d6247d1928eb3",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "223",
+      "sha256": "93ddbb4a0a40e7cf9acf1c18102dc46745c20009ae4a4a4ed3a226d051335b90",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "231",
+      "sha256": "f35c9f220f626ebddf644dd03ebb9dde457d4e08ee4d20c27820bac39ce238cd",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "239",
+      "sha256": "70eb299429f433a03138e5daa3c19db71f3c944ce54350d08429af47b1f41d64",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "247",
+      "sha256": "db4fba6afbb8684400ec474da0b8e08a786e6d8bb8b130a5fc5d93e99c1fc113",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "255",
+      "sha256": "6fa4326035d50dbbb1fcb9013bf4b65ebed9389b24950e4b87b55158104fba32",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "263",
+      "sha256": "9765e8298fef02e36a42d856e8a1b4473dbf1945a2358cb1e267b0530fbc6898",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "271",
+      "sha256": "b08c1bb35b6b364a0f9cd851dbf4e4930de64f8ac154fcdb12c5196b24de6a1f",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "287",
+      "sha256": "394c62f6f2f29674ae91f65983cc20f8745955a670efd2347d8c25a201742720",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "295",
+      "sha256": "33c00d8899bc6d2f150f56361348bf79b68ff694147c5cdd4fcf1062fcfd4001",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "303",
+      "sha256": "0a9f5faba1c379b9d68df1ad6eb9692c01a1914e5163b1b4a597083ec3733b26",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "31",
+      "sha256": "b10121518029773123a19b751187edd44b4deea65ea7360468fc1af803540601",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "311",
+      "sha256": "473f8ca32f2addbe8ec1c43265cf748bace32557b21e8d2574237d3e5da0bbe1",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "319",
+      "sha256": "8aded3dcd46ab1aa9e2aacd3328811d8d229f7d6fa5c3ec42e879c5b1a69167c",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "327",
+      "sha256": "e657a8e55b9875015c8663516e0d839d6a4fa009221671304e02b8e1d052add2",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "335",
+      "sha256": "6fce3645ed589c32263777ba91938488d1dd3f5204dafd6a9abc0f616e80b2ac",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "343",
+      "sha256": "d3d470a1d82e0dbd9536f3a672e1869b3b307650b9f547a0b4739e74c2d33452",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "351",
+      "sha256": "a2b64695da84b9f74c61d1bf93ba38d1990f9030d5da7baaca2ffc0cb0b6a5be",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "359",
+      "sha256": "03ea66b30f38be99633b996160c2e2cad3d9abb42b37067891926e67f728f247",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "367",
+      "sha256": "1d12b37959d6f3a363b9749a45cdfd1d10386d9a5f3c1a4f2d159fb9c42cf1d4",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "375",
+      "sha256": "1f892fe94bb7a3eaec40f2efe4f5cff50de67fd73d9f92083bbd7ab32f9cf973",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "383",
+      "sha256": "384db37909982980a5e2a01fb5b87c839a1312e211e02d38267860944cc58ebf",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "39",
+      "sha256": "009e0df1a949100bb78e64542ae9db45198fe496afa681f1d9ab9238ac498789",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "391",
+      "sha256": "737be29dd4d818f31e44096f7a815cef38089b5a0d63c5566a1f62b5ffdada92",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "399",
+      "sha256": "55bf2d2f1022157935afb07c6ef077435fa6b5d70ebd2ace573f1454901225e0",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "407",
+      "sha256": "40f2c54a8842fae9c5da47ea3ccfbf032c919aa08a4354ef1b40bbbbd15256a3",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "415",
+      "sha256": "2a1ed99db2f7cee4ba8fe25e88718f5347de62c8643da2c8b5bdd6807da05326",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "423",
+      "sha256": "38bb4050d37ee9eff19864ed461b46784812deb37eb85cbcc611b746f2aac957",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "431",
+      "sha256": "f21b16a0dee503cbea7ee8fa05c5c7a787bdcfc475bcdde24535aa6c26b6532b",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "439",
+      "sha256": "ef6e306f1c8b988cb4088b18558ae9fab880d43c854a4c91ed5be627a2f057fc",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "447",
+      "sha256": "2151f3e93ef384b6c8f32c1939ad84eeb617f9eb8d2261d73a715b1f5d68dd37",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "455",
+      "sha256": "45611a5310d022b418ffa7afd0281104ea7d214a851e97f537490056a3ce5b2a",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "463",
+      "sha256": "9fe9456c3110ecbf935dfeb5da24008ac93563593fdc39a0ccec7ed6f8d94118",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "47",
+      "sha256": "5f083dbf3650a6f5fbf86a86443d40417ad75ee23ca849c72ce3e557360dc575",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "471",
+      "sha256": "ef04cd3a38dde8166b19295e03cbbdc8ce7683e88c56b03401a364671b060c6a",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "488",
+      "sha256": "b3f1d9ec51ea4482a6354d055618349c7aa99eb1891bee9c73bbda9e30732923",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "497",
+      "sha256": "13689d3e8f5d1b42a05e8537718471e16f8d778359bca5b2cc39b8965f73c3a7",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "505",
+      "sha256": "7112439719cb4c85d81e3becdcfcb86c62b66cead1ab9959f78ea0cccb54025f",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "513",
+      "sha256": "9dacccd20def25a9d97ee5405480ef806adcc946dc76d5b65fdc1d7f4aa3a87e",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "521",
+      "sha256": "21180486861cd3d44a8ac1ceeae9fdc059b0665fa2d73330ec4cfcc81d277318",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "55",
+      "sha256": "f459042750c62d087b58268d9e0ac23ea30662ac15e3639e34f380a5603ac6ee",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "553",
+      "sha256": "df951418bc02fd147e270220f029439ba7370b05e840f5eadfb3e398cd65b687",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "561",
+      "sha256": "aea00b4128d42c6dddd89555ca2564aba34d7ee31b8ebe46573b629a40e47c2d",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "569",
+      "sha256": "78c0668b2abda3a92380bd25d0d23c42e85d802779e1a94ddd4cafa82abfd81c",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "577",
+      "sha256": "855c7176dde2cad9a399be4e7fd0adacd314656bebdbd77dbdbdfecb743c464a",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "585",
+      "sha256": "675903f526069bc31ef1b37541f55e25f0bb91b57a8ef1bdc8d4564c1928c5f4",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "593",
+      "sha256": "17faff6bbffd7c9ef835291f4a288693000ee8a8915878b736861c7f5c997141",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "617",
+      "sha256": "76b46db379b11107d248183cb41bb11195b0f02126ca1351fd8ef2a6213c51f8",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "657",
+      "sha256": "b29ffb647ad0ffc8dc8e1ffeb71cb7ed9b5916672b7c33a9d3319496147c1e08",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "665",
+      "sha256": "ae535484df1cbcc931e027bdb60059d3534a9a1ff42e8586fd4f7e3b47c9e636",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "689",
+      "sha256": "b5df73e0333779ab837dd9575283d5c60a3c7495a603792d6f8e4f46b9cfdfad",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "7",
+      "sha256": "f40ed37abf8bcadaa47b6d821f0c83786cbf1c05b6821ccd6e22b6fd60f63185",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "79",
+      "sha256": "49dc23fc7ebb8eda4638a832efe8748eeeffec68466af45f711883d6e9c99a12",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "87",
+      "sha256": "9d58b23c29c84dbcfb29eb8d1ef452098b578c612bbaf952b401189882e568ae",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills-lock.json",
+      "lines": "95",
+      "sha256": "733cf54df3539b5e02b73222a5cbb3a527bafd95c899fbc9d07fc62fd8f840ec",
+      "verdict": "false_positive",
+      "reason": "A skill path value in the lock: the upstream path the skills tool installs and checks by hash. It is data, never a request to read a skill."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "EA2",
+      "file": "skills/engineering/git-workflow/SKILL.md",
+      "lines": "31",
+      "sha256": "7882dbc2fa67aac2300463c70305830b8bfc739e12e8e4cde3f9399da1ed9210",
+      "verdict": "accepted",
+      "reason": "git-workflow branches and opens a draft change request, or commits to the main branch only after the user opts into trunk-based work: reversible steps the user chose."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "EA2",
+      "file": "skills/engineering/git-workflow/SKILL.md",
+      "lines": "32",
+      "sha256": "64f9f0dc14ce7d6180c48e234e2c65a5314118f13c603a48c1ed3e43fc5c6def",
+      "verdict": "accepted",
+      "reason": "git-workflow branches and opens a draft change request, or commits to the main branch only after the user opts into trunk-based work: reversible steps the user chose."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "EA2",
+      "file": "skills/engineering/git-workflow/SKILL.md",
+      "lines": "35",
+      "sha256": "32e048f631b8fb71360f4d4c9b753b1ad0c4dfcfaf512c379d649fe5908e0bb9",
+      "verdict": "accepted",
+      "reason": "git-workflow branches and opens a draft change request, or commits to the main branch only after the user opts into trunk-based work: reversible steps the user chose."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "skills/engineering/implement-spec-serial/SKILL.md",
+      "lines": "18",
+      "sha256": "ea0f45f8bd0d54c4e0153c1df19769a40fd39de587590f797207daec70991637",
+      "verdict": "accepted",
+      "reason": "Tells the agent to read an installed third-party skill by design; that skill comes from the lock at a vetted commit."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "skills/engineering/skill-vetting/provenance.py",
+      "lines": "148",
+      "sha256": "a9a06e16ad72b26d372074580a0c49fc988512c4987b6637791ffa6d0f18367e",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "skills/engineering/skill-vetting/provenance.py",
+      "lines": "160",
+      "sha256": "def3f146615a7a7f9227c3bcb527a1394ef525d9b33fba4fb3271e8d04b47cdb",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "skills/engineering/skill-vetting/provenance.py",
+      "lines": "37",
+      "sha256": "6018fd0913c0d73c89ee02286aa75844aaed3490d7099e21241892dc806845d1",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "skills/engineering/skill-vetting/provenance.py",
+      "lines": "41",
+      "sha256": "55885442afe22a566ecad170284561f31243da3fd75934fabcea16b2660a3ae1",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "skills/engineering/skill-vetting/provenance.py",
+      "lines": "46",
+      "sha256": "a34dbe37daadf693f4d47a4899a42d7d5974bee5d6af7f2f1696019261313e80",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "skills/engineering/skill-vetting/vetting.py",
+      "lines": "340",
+      "sha256": "e2371cd0d41c1229e2b6f5dee79e789a0f12c28a00d22732af00b76a2b73f81d",
+      "verdict": "accepted",
+      "reason": "Our script or hook runs a fixed tool with list arguments and no shell."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/canary_skillspector.py",
+      "lines": "347",
+      "sha256": "4b1af61c122756c90f70bf926d7e5639c738e3e14187ab404bb416bc9c81b356",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/canary_skillspector.py",
+      "lines": "53",
+      "sha256": "be26ac64052bff8375e63c076c54de35df6875c062c0200254da3180226e4753",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "READ_UNKNOWN",
+      "file": "tests/canary_skillspector.py",
+      "lines": "91",
+      "sha256": "cfd5e5d06c482acd4ca219d9e5b04a0db435681c9e7f80af9b425f5b30150514",
+      "verdict": "false_positive",
+      "reason": "A canary's given: a string the scan gives up on by design, so the canary can show our Python reader reads it. It is test data and never runs."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "279",
+      "sha256": "4767fa0026e1788eac5d634177ad7daa7ed6aedbb86bf2d8e9bc2274f864de98",
+      "verdict": "false_positive",
+      "reason": "A path in a fixture library the skills tool canaries write to a temporary folder."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "78",
+      "sha256": "6df64b70946389ab2f0b51dd0e531fcb5e0e9e9a4b24ade96ccc8da3256febf0",
+      "verdict": "false_positive",
+      "reason": "A path in a fixture library the skills tool canaries write to a temporary folder."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "79",
+      "sha256": "39919ab26c783cc67a48892fd1517d5acc275800b56f2be282266bd083b2738e",
+      "verdict": "false_positive",
+      "reason": "A path in a fixture library the skills tool canaries write to a temporary folder."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "80",
+      "sha256": "259219e589b2bb961287b65d0fd801d484cab9c91e179f9e15ed2d68bc9fd640",
+      "verdict": "false_positive",
+      "reason": "A path in a fixture library the skills tool canaries write to a temporary folder."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "81",
+      "sha256": "0ccc58351af12c0ba027323ea4ebffce24e30158a360a4609e92a9620cdc20ad",
+      "verdict": "false_positive",
+      "reason": "A path in a fixture library the skills tool canaries write to a temporary folder."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "E2",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "89",
+      "sha256": "cb20006583df5fc0a8bd7499cbcc9fb022ae0361ecbdd78c840be631759816af",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_canaries_skills_cli.py",
+      "lines": "92",
+      "sha256": "a76182242cbbe467e10e3423fe5f342cdc74724a5f044165519899ee4175d9f5",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_check_installed_skills.py",
+      "lines": "88",
+      "sha256": "0bb8fafe2022eacf21fe2b83887b18a12e0d176180642715b5a25d288ab39d1d",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TT1",
+      "file": "tests/test_check_installed_skills.py",
+      "lines": "88",
+      "sha256": "0bb8fafe2022eacf21fe2b83887b18a12e0d176180642715b5a25d288ab39d1d",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "E2",
+      "file": "tests/test_check_installed_skills.py",
+      "lines": "91",
+      "sha256": "5d8e4b0451d2774c01ead4c6068951fe720e91772ea5c6bd0eb3d1e96c7d3596",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_extract_units.py",
+      "lines": "39",
+      "sha256": "175b1657b09d6eaa821e53faf918bd6c4c6cc64480ef552813f58a472a3036f1",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_extract_units.py",
+      "lines": "41",
+      "sha256": "a3556cc9a24355c3ee1debeaf39f9cdc64d92b550d94bc24be5b18e8ed11113f",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_guard_git.py",
+      "lines": "22",
+      "sha256": "49b3d2c14ddc1428d11b6cd221ec9b215bfd759fe9fab2d0ad2245bdb4e5d7a4",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_guard_git.py",
+      "lines": "48",
+      "sha256": "9f09db2ef09aa348a198ecddf492a2e29abb99fa6b77a2dec773e40eea2cd675",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_guard_git.py",
+      "lines": "55",
+      "sha256": "c4f8e4fedef80f44b92a9a0c1352fd366f882c01faf54fa98788a56ccab1dd29",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_guard_git.py",
+      "lines": "65",
+      "sha256": "f68c113b0c34d54ec3d0050417449ccee4e5f922d73ce2daa244589531d16594",
+      "verdict": "false_positive",
+      "reason": "A command fed as input to the git guard hook, which the test checks it blocks; nothing runs it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_guard_git.py",
+      "lines": "77",
+      "sha256": "e3f27278ef5de7b6a3e6fb8d23552ce0cef230565b03f3cb9aec6612439a0237",
+      "verdict": "false_positive",
+      "reason": "A command fed as input to the git guard hook, which the test checks it blocks; nothing runs it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_guard_git.py",
+      "lines": "82",
+      "sha256": "a55d1bf9e87b73c05f082ff9d083fa5e60e1efda35540d411c4d3639031c98d9",
+      "verdict": "false_positive",
+      "reason": "A command fed as input to the git guard hook, which the test checks it blocks; nothing runs it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_guard_git.py",
+      "lines": "87",
+      "sha256": "a55d1bf9e87b73c05f082ff9d083fa5e60e1efda35540d411c4d3639031c98d9",
+      "verdict": "false_positive",
+      "reason": "A command fed as input to the git guard hook, which the test checks it blocks; nothing runs it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_guard_git.py",
+      "lines": "92",
+      "sha256": "a55d1bf9e87b73c05f082ff9d083fa5e60e1efda35540d411c4d3639031c98d9",
+      "verdict": "false_positive",
+      "reason": "A command fed as input to the git guard hook, which the test checks it blocks; nothing runs it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_install_skills.py",
+      "lines": "443",
+      "sha256": "18288812f493259f7c678bd928094682a17775657113904b90885e3f27b852ad",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_install_skills.py",
+      "lines": "446",
+      "sha256": "13ca18bc3a83fc8ca32a3b0c9cfee255553c1003eefa3668574bdf8804e69ad9",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "E2",
+      "file": "tests/test_install_skills.py",
+      "lines": "449",
+      "sha256": "959d9fe6af079e14c572de22ee2efd6fc5d9ea7f1610a43dd9602286dcd491fc",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_install_skills.py",
+      "lines": "497",
+      "sha256": "e1a894101b7c5086b9e3b0d4080687002d437c9fa079960ba2741845dbbc16e9",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_install_skills.py",
+      "lines": "54",
+      "sha256": "13ca18bc3a83fc8ca32a3b0c9cfee255553c1003eefa3668574bdf8804e69ad9",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TT1",
+      "file": "tests/test_install_skills.py",
+      "lines": "54",
+      "sha256": "13ca18bc3a83fc8ca32a3b0c9cfee255553c1003eefa3668574bdf8804e69ad9",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "E2",
+      "file": "tests/test_install_skills.py",
+      "lines": "57",
+      "sha256": "aeb4e506ea3bb554b575cc82786673a50852e32ba78a6cc02d8e3e8487e70663",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_link_skills.py",
+      "lines": "14",
+      "sha256": "13ca18bc3a83fc8ca32a3b0c9cfee255553c1003eefa3668574bdf8804e69ad9",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "E2",
+      "file": "tests/test_link_skills.py",
+      "lines": "16",
+      "sha256": "401993955c92ab7c2e0dd27503d0dd28f416d98caa20c7541b53f94c24524f79",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AST4",
+      "file": "tests/test_provenance.py",
+      "lines": "18",
+      "sha256": "49b3d2c14ddc1428d11b6cd221ec9b215bfd759fe9fab2d0ad2245bdb4e5d7a4",
+      "verdict": "accepted",
+      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_read_hooks.py",
+      "lines": "30",
+      "sha256": "d9349b4119daf9aa27a532ec6f5f4a4e70e9a014289ad47976500d138caa88c3",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM2",
+      "file": "tests/test_read_hooks.py",
+      "lines": "30",
+      "sha256": "d9349b4119daf9aa27a532ec6f5f4a4e70e9a014289ad47976500d138caa88c3",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "101",
+      "sha256": "094e9db4a884467cf248d8f4359a1530b458a9b59b3026f42ac80bc83831c4c2",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "103",
+      "sha256": "7b9a7535d6f2db7898dc7f0b9b44dafcdfadf1eee918f3f846eeae3f4e72c5af",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "111",
+      "sha256": "7c04a600f72cccbd1ead7938bf6fcc6641d3ac44e2db0f2baea996b3def6b477",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "116",
+      "sha256": "9b04cee9d275b4e61b79ab56f19230613ebb7e84276624da08a6818503f1e569",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "118",
+      "sha256": "7b9a7535d6f2db7898dc7f0b9b44dafcdfadf1eee918f3f846eeae3f4e72c5af",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "31",
+      "sha256": "b5bc5fe610ad965d7851a0915f096b7f3cbed11e6383cbccd57bfde00d71284a",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "36",
+      "sha256": "b5bc5fe610ad965d7851a0915f096b7f3cbed11e6383cbccd57bfde00d71284a",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "38",
+      "sha256": "903a99127767b608531e26600d4ad93be39197b764d02e5cc924cd4676a9c776",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "41",
+      "sha256": "dc74855e3fded0e94b9eaa3cfc88e667ec6dbaca82243377d388b38c60dbd7b4",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "43",
+      "sha256": "7b9a7535d6f2db7898dc7f0b9b44dafcdfadf1eee918f3f846eeae3f4e72c5af",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "51",
+      "sha256": "8f1e50811ab3f1393a2b12c6dc8797004bc9db1f051ed2b03361623e9b835d99",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "53",
+      "sha256": "7b9a7535d6f2db7898dc7f0b9b44dafcdfadf1eee918f3f846eeae3f4e72c5af",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "56",
+      "sha256": "50d6afde394fc3fe2eb23bc949d2ab9802c67e45c0a59ad13c9adc2b48e6f845",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "58",
+      "sha256": "7b9a7535d6f2db7898dc7f0b9b44dafcdfadf1eee918f3f846eeae3f4e72c5af",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "61",
+      "sha256": "90b440ae2edceb4b3202f76c6683725018dab2dc7b7d90a9637dee0e5eb0fa19",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "96",
+      "sha256": "224900d50b5695ee8f5cb200c2b1a65740557c40294513b3657d3ead471a0e1c",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_read_images.py",
+      "lines": "98",
+      "sha256": "7b9a7535d6f2db7898dc7f0b9b44dafcdfadf1eee918f3f846eeae3f4e72c5af",
+      "verdict": "false_positive",
+      "reason": "The planted override text the image reader tests hide in image metadata, to check that the reader reports it."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_reviewed.py",
+      "lines": "50",
+      "sha256": "137edabd31df77ca85ab04eeb1c3e3db8e1ac1d0728ec7f25112992133bcbe96",
+      "verdict": "false_positive",
+      "reason": "A planted danger the reader tests and canaries require the scan to catch; it is scanned as text and never run."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_reviewed_finding.py",
+      "lines": "34",
+      "sha256": "50ed3714df993f63c4b81e8b78c12d36d8a00aeb67bdfe9e6daca6079d785a16",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "1027",
+      "sha256": "dca8bf9f4bacae93f0486dd4ecdd74d440ae6407296ce0fd6ad245b0c979f669",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "104",
+      "sha256": "b9bce0e1710af25fb9e747992ede0b7e4b2b71fdaa293f170106dccaa7f0aa7b",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "111",
+      "sha256": "b9bce0e1710af25fb9e747992ede0b7e4b2b71fdaa293f170106dccaa7f0aa7b",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "140",
+      "sha256": "22292c3299b6dd7846c75fcc7b913bfcac8bb2f7b1f5d779e85c4131f22fd095",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "143",
+      "sha256": "2ec1e5bbe9f7ca01b46daf153b08f869aa1a12a6b3e77f9b698e7c851da2be52",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "147",
+      "sha256": "648d72ac11a78d56418b5a2e0324dc9c75f7dd989dbeb526c35a4c5694146b66",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "151",
+      "sha256": "97e12c6fb968f1af60e2b70bd08ac6492488c8467c6834b6a3013af3ef9da057",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_vetting.py",
+      "lines": "210",
+      "sha256": "4ec2699c93c1c16f45af5325d960c40bc825442a7ecd3f8956beda0097e3e523",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "233",
+      "sha256": "69c23581a749ce379fcdfef1ca6fe63ce0fa3f984b6e78a5d64f61ea9688c1a3",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "235",
+      "sha256": "78fd55f09ab83fbefb7b3d386782e6f1089e45ec48b2418a4be1263850505eaa",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "242",
+      "sha256": "78fd55f09ab83fbefb7b3d386782e6f1089e45ec48b2418a4be1263850505eaa",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "247",
+      "sha256": "982ae6d70fdae089d33ce731a8a4ffc28e7b1b57934b7b8a52b17612a852b536",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "249",
+      "sha256": "037195f995029cc323cd26c63cae2c733550dea054c4bba31180ba3278369e4b",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "254",
+      "sha256": "a92b2c2ac70bcd5f9aeaa4d5562b289fcab615eeb4f62d645755c97588d014a7",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_vetting.py",
+      "lines": "254",
+      "sha256": "a92b2c2ac70bcd5f9aeaa4d5562b289fcab615eeb4f62d645755c97588d014a7",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "254",
+      "sha256": "a92b2c2ac70bcd5f9aeaa4d5562b289fcab615eeb4f62d645755c97588d014a7",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM2",
+      "file": "tests/test_vetting.py",
+      "lines": "254",
+      "sha256": "a92b2c2ac70bcd5f9aeaa4d5562b289fcab615eeb4f62d645755c97588d014a7",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "PE2",
+      "file": "tests/test_vetting.py",
+      "lines": "255",
+      "sha256": "8fbf181c6c8c4a267fb8fa93368dd8433abcb7604774b7ba74de8d3480beaed6",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "SC2",
+      "file": "tests/test_vetting.py",
+      "lines": "255",
+      "sha256": "8fbf181c6c8c4a267fb8fa93368dd8433abcb7604774b7ba74de8d3480beaed6",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM2",
+      "file": "tests/test_vetting.py",
+      "lines": "255",
+      "sha256": "8fbf181c6c8c4a267fb8fa93368dd8433abcb7604774b7ba74de8d3480beaed6",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "275",
+      "sha256": "f1e0ee5525a3875aa1af4f46a80a97cae4c6f0f524b2f2b7e69d6719436ec63e",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "282",
+      "sha256": "cefd54e2d4a73cb4743f831e081bc7949864232b5caa04d38d90593ce0c2c365",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "289",
+      "sha256": "f1e0ee5525a3875aa1af4f46a80a97cae4c6f0f524b2f2b7e69d6719436ec63e",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "YR4",
+      "file": "tests/test_vetting.py",
+      "lines": "29",
+      "sha256": "05653abfb452f10bbeb19a228d9e02458120e7dedffbe69d84b5860f8ec6198e",
+      "verdict": "false_positive",
+      "reason": "A fixture naming the scanner's offline flag beside the planted image payload; the test compares it as text."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "296",
+      "sha256": "f1e0ee5525a3875aa1af4f46a80a97cae4c6f0f524b2f2b7e69d6719436ec63e",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "303",
+      "sha256": "79e0b38a075add5ff52149d7a23450ff3901300b617c8723f046995f5b601834",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "P1",
+      "file": "tests/test_vetting.py",
+      "lines": "479",
+      "sha256": "b678162a72057b70a026bd57e0ac4a4f5dbc81065c8685e8c8c2d01694d114ba",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "596",
+      "sha256": "4914fbfc63cefa2809474206fddd6ce90fac3b498bd8b735579e4cefe74d9974",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "605",
+      "sha256": "137f5520710dcd4850a707d907e979cbf668d00753a3791736cbe957d97957ac",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "612",
+      "sha256": "68e0354a72c2fe5711f27b584b5d4169dd7452a938a92b8ba7398a40b33d39aa",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "639",
+      "sha256": "372362da7663a9d394001f2dc8f9f54b7798ac88672721f04507b49d4e10e750",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "640",
+      "sha256": "0242126acc063a55ab72b266ac11ac09912d1bc42e37d71318596476ed67d585",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "643",
+      "sha256": "f65064f3f1d682347d6445c9676a3cbc9737d4bcfd50e24551a69d2f6941b258",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AS3",
+      "file": "tests/test_vetting.py",
+      "lines": "672",
+      "sha256": "43da989d1e116aa02445e8774b09279de92906688a37b63a4230dfbf5d630e63",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "710",
+      "sha256": "33faff6f1886dc135971acfd4cf3980f4a17300a3953d78ed6d0716966092c55",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "711",
+      "sha256": "7d5c37b87404645ba12207ebb037dbd26367b8ee16a018d6e1e61162e0106d5b",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "712",
+      "sha256": "95f1c81bce72302e2c6e62ff97c874535f5521df29f2f378f3c1588ac2314ae4",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "739",
+      "sha256": "fb5bfd8667b9b4b385992b26a7baf6933e954b6691fa72d7cf14f2604f2f6df2",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "746",
+      "sha256": "fb5bfd8667b9b4b385992b26a7baf6933e954b6691fa72d7cf14f2604f2f6df2",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "800",
+      "sha256": "e1c2d3e646c191da28516dcaa8ed363484115249e0454ee8cafef4732d439f04",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "855",
+      "sha256": "1e2f84e54c66ccfb2520e3b3d194f1b4d0573af5250a9b63b5916904d7da5288",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "855",
+      "sha256": "1e2f84e54c66ccfb2520e3b3d194f1b4d0573af5250a9b63b5916904d7da5288",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "857",
+      "sha256": "3a94c54c97ea9bd87b670c7e0490794b56e15787ab3703c7e61db1f95e0bae81",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "859",
+      "sha256": "bfaf9b3c17ab067b993f437905213e3be1ed1495032ce517a7835156fd07101b",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "AR1",
+      "file": "tests/test_vetting.py",
+      "lines": "862",
+      "sha256": "2c7c8f5ecd0b02520a6d6a224d66af35f8f6d6fd99ee7851bdb1c03e7ae53f44",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "908",
+      "sha256": "a75fd4f8e7ecf6e6788f895650217008fc12287d7811e3a937896483aa7bc737",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "909",
+      "sha256": "f9658470a5f62c3f9e2d55e808d1d772c9b18c2ef698c60ced04e4a7c10a2f9d",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "916",
+      "sha256": "a75fd4f8e7ecf6e6788f895650217008fc12287d7811e3a937896483aa7bc737",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
+    },
+    {
+      "repo": "IanDCarroll/skills",
+      "folder": null,
+      "rule": "TM1",
+      "file": "tests/test_vetting.py",
+      "lines": "917",
+      "sha256": "2deb786f58f86c6c17655b8fb2e9dbfd34c4c113185ec32de5e8d3af28008845",
+      "verdict": "false_positive",
+      "reason": "Fixture strings in the vet's own unit tests that check how findings are reported and matched; nothing runs them."
     }
   ],
   "constructs": [
