@@ -94,6 +94,13 @@ def neutralized(text, entries):
     return text, dict(counts)
 
 
+def neutralized_content(unit, entries):
+    """The unit's text with only the content inside its delimiters neutralized, so an entry matches a string literal's content."""
+    start, end = unit.delimiters[0], len(unit.text) - unit.delimiters[1]
+    content, counts = neutralized(unit.text[start:end], entries)
+    return unit.text[:start] + content + unit.text[end:], counts
+
+
 class Finding(NamedTuple):
     rule: str
     line: int
@@ -174,7 +181,7 @@ def read_unit(unit, reader, first, second, entries):
         result = first[scan_key(unit)]
         if not result.gave_up or result.findings:
             return UnitReading(unit, result.findings, result.gave_up and not result.findings, {})
-    text, harmless = neutralized(unit.text, entries)
+    text, harmless = neutralized_content(unit, entries)
     if not harmless:
         return UnitReading(unit, [], True, {})
     result = second[(text, unit.suffix)]
@@ -212,7 +219,7 @@ def outcomes(span, readings):
 def readings(spans, scanner, entries):
     """Every span's units go to SkillSpector together; units it gave up on that a known-harmless entry matches go again, together."""
     first = scan_texts([scan_key(unit) for span in spans if span.reader for unit in span.units], scanner)
-    again = [(neutralized(unit.text, entries), unit.suffix) for span in spans for unit in span.units if not span.reader or first[scan_key(unit)].gave_up]
+    again = [(neutralized_content(unit, entries), unit.suffix) for span in spans for unit in span.units if not span.reader or first[scan_key(unit)].gave_up]
     second = scan_texts([(text, suffix) for (text, harmless), suffix in again if harmless], scanner)
     return [[read_unit(unit, span.reader, first, second, entries) for unit in span.units] for span in spans]
 

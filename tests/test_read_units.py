@@ -49,6 +49,8 @@ class HiddenCharacterScanner:
 
 SPACES = read_units.KnownHarmless("spaced-marker", r"<<\s+>>", "a spaced marker is layout", ".txt", "our parser")
 
+WHOLE_MARKER = read_units.KnownHarmless("whole-marker", r"\A<<\Z", "a marker alone is layout", ".txt", "our parser")
+
 
 def read(*spans, entries=(SPACES,), scanner=None):
     return read_units.read_spans(list(spans), scanner or UnitScanner(), list(entries))
@@ -132,6 +134,11 @@ class ReadSpans(unittest.TestCase):
 
     def test_a_unit_given_up_on_that_a_known_harmless_entry_matches_is_known_harmless(self):
         found = outcome(read_units.Span("XML", 2, [Unit(5, "<<  >>")]))
+
+        self.assertEqual(found, [(read_units.KNOWN_HARMLESS, 2)])
+
+    def test_a_quoted_unit_whose_content_a_known_harmless_entry_matches_is_known_harmless(self):
+        found = outcome(read_units.Span("Python", 2, [Unit(5, 'r"<<"', delimiters=(2, 1))]), entries=[WHOLE_MARKER])
 
         self.assertEqual(found, [(read_units.KNOWN_HARMLESS, 2)])
 

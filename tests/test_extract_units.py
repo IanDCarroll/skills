@@ -161,7 +161,12 @@ class PythonUnits(unittest.TestCase):
     def test_a_string_literal_is_a_unit_as_written_at_its_first_line(self):
         units = extract_units.python_units('x = 1\ny = """run\nthis"""\n')
 
-        self.assertEqual(units, [Unit(2, '"""run\nthis"""')])
+        self.assertEqual([(unit.line, unit.text) for unit in units], [(2, '"""run\nthis"""')])
+
+    def test_a_string_literal_s_delimiters_are_its_prefix_with_its_quotes(self):
+        [unit] = extract_units.python_units("r'''run'''\n")
+
+        self.assertEqual(unit.delimiters, (4, 3))
 
     def test_a_comment_is_a_unit_without_its_hash(self):
         units = extract_units.python_units("x = 1  # run this\n")

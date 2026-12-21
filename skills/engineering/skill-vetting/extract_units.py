@@ -13,10 +13,12 @@ from typing import NamedTuple
 
 
 class Unit(NamedTuple):
-    """A piece of text at its line, and the suffix of the file SkillSpector reads it as."""
+    """A piece of text at its line, the suffix of the file SkillSpector reads it as, and how many characters open and close a
+    string literal around its content."""
     line: int
     text: str
     suffix: str = ".txt"
+    delimiters: tuple = (0, 0)
 
 
 def line_at(text, offset):
@@ -131,13 +133,26 @@ def json_units(text):
     return [Unit(line_at(text, match.start()), json.loads(match.group())) for match in JSON_STRING.finditer(text)]
 
 
+def string_delimiters(literal):
+    """The length of a string literal's prefix with its opening quotes, and of its closing quotes."""
+    prefix = len(literal) - len(literal.lstrip("rRuU"))
+    quotes = 3 if literal[prefix:prefix + 3] in ('"""', "'''") else 1
+    return prefix + quotes, quotes
+
+
+def python_string_unit(text, node):
+    """A string literal as written; a plain one keeps its delimiters, a formatted one is whole, its fields in it."""
+    literal = ast.get_source_segment(text, node)
+    return Unit(node.lineno, literal, delimiters=(0, 0) if isinstance(node, ast.JoinedStr) else string_delimiters(literal))
+
+
 def python_units(text):
     """Each string literal as written, a formatted string whole with its fields, and each comment, in the order they appear."""
     tree = ast.parse(text)
     in_formatted = {id(inner) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for inner in ast.walk(node) if inner is not node}
-    strings = [(node.lineno, node.col_offset, ast.get_source_segment(text, node)) for node in ast.walk(tree) if id(node) not in in_formatted and (isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str))]
-    comments = [(token.start[0], token.start[1], token.string[1:]) for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.COMMENT]
-    return [Unit(line, value) for line, _, value in sorted(strings + comments, key=lambda found: found[:2])]
+    strings = [((node.lineno, node.col_offset), python_string_unit(text, node)) for node in ast.walk(tree) if id(node) not in in_formatted and (isinstance(node, ast.JoinedStr) or isinstance(node, ast.Constant) and isinstance(node.value, str))]
+    comments = [(token.start, Unit(token.start[0], token.string[1:])) for token in tokenize.generate_tokens(io.StringIO(text).readline) if token.type == tokenize.COMMENT]
+    return [unit for _, unit in sorted(strings + comments, key=lambda found: found[0])]
 
 
 TYPESCRIPT_SUFFIXES = frozenset({".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"})
