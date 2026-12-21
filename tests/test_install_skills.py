@@ -347,6 +347,21 @@ class Bundle(unittest.TestCase):
 
         self.assertEqual(added(shell), [f"IanDCarroll/skills/skills/engineering/git-workflow#{COMMIT}"])
 
+    def test_a_refused_bundle_adds_nothing(self):
+        shell = bundle({"tdd": locked_at(MATT_POCOCK, MATT_POCOCK_COMMIT)})
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(Refused):
+            Project(folder, {"git-workflow": locked(SKILLSPECTOR)}).install(shell, LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertEqual(added(shell), [])
+
+    def test_a_name_two_bundled_libraries_publish_is_refused(self):
+        shell = bundle({"tdd": locked_at(MATT_POCOCK, MATT_POCOCK_COMMIT), "grill-me": locked_at(SKILLSPECTOR, SKILLSPECTOR_COMMIT)})
+        shell.listed = ("grill-me",)
+        with tempfile.TemporaryDirectory() as folder, self.assertRaises(Refused) as refused:
+            Project(folder).install(shell, LibraryAtCommit(THIS_LIBRARY, COMMIT))
+
+        self.assertIn("grill-me", str(refused.exception))
+
 
 class Restore(unittest.TestCase):
     def test_no_library_restores_the_lock_without_changing_it(self):

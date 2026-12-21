@@ -7,6 +7,7 @@ commit. For this repo, every other library its skills-lock.json records at that 
 commit. Any skill the lock records for that library that it no longer publishes is then removed. Without
 them, restores exactly what the project's skills-lock.json records, and any of pstack's agents and docs the project lacks.
 A skill another source already installs under the same name is refused unless the library declares a rename for it.
+Every library is checked before any is added, so a refusal adds nothing.
 pstack's agents and docs are copied by copy-pstack-glue.sh at the commit the skills come from. Every child runs with
 list arguments and the short environment. When done, it prints the command that checks the installed skills'
 references to another library's skills."""
@@ -154,22 +155,33 @@ def bundled(source, commit, shell):
     return sorted({LibraryAtCommit(entry["source"], entry["commit"]) for entry in lock.values() if entry["source"] != source})
 
 
-def add(source, commit, project, shell):
+def checked(source, commit, project, shell, installed):
+    """The commands that add the library at the commit, refused if a name it would install clashes with one installed,
+    and the names it installs."""
     checked_commit(commit)
     adding = library(source)
     folders = adding.listing.folders(source, commit, shell)
     shell.run(["npm", "ci", "--ignore-scripts", "--no-fund"], THIS_REPO)
     published = adding.listing.names(source, folders, commit, project, shell)
-    installed = locked_skills(project)
     found = clashes(source, published, adding.renames, installed)
     if found:
         raise Refused("\n".join(found))
-    for arguments in add_arguments(source, folders, commit, adding.renames):
-        shell.run(skills(*arguments), project)
-    for name in unpublished(source, published, adding.renames, installed):
-        shell.run(skills("remove", name, "--yes"), project)
+    commands = [skills(*arguments) for arguments in add_arguments(source, folders, commit, adding.renames)]
+    commands += [skills("remove", name, "--yes") for name in unpublished(source, published, adding.renames, installed)]
     if adding.pstack_glue:
-        shell.run(["bash", str(PSTACK_GLUE), commit], project)
+        commands.append(["bash", str(PSTACK_GLUE), commit])
+    return commands, installed_names(published, adding.renames)
+
+
+def checked_additions(additions, project, shell):
+    """The commands that add each library, checked in turn against the project's lock and the names the ones before claim."""
+    installed = locked_skills(project)
+    commands = []
+    for addition in additions:
+        adding, names = checked(addition.library, addition.commit, project, shell, installed)
+        commands += adding
+        installed.update({name: {"source": addition.library} for name in names})
+    return commands
 
 
 def restore(project, shell):
@@ -182,10 +194,11 @@ def restore(project, shell):
 def install(addition, project, shell):
     """Adds the library at its commit, or restores the lock when there is no addition."""
     if addition:
+        additions = [addition]
         if library(addition.library).bundle:
-            for other in bundled(addition.library, checked_commit(addition.commit), shell):
-                add(other.library, other.commit, project, shell)
-        add(addition.library, addition.commit, project, shell)
+            additions = [*bundled(addition.library, checked_commit(addition.commit), shell), addition]
+        for command in checked_additions(additions, project, shell):
+            shell.run(command, project)
     else:
         restore(project, shell)
     shell.say(f"install-skills: check the installed skills' references to another library's skills from the project with: python3 {REFERENCE_CHECK}")
