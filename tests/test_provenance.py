@@ -183,6 +183,20 @@ class NewerReleaseTags(unittest.TestCase):
 
         self.assertEqual(newer, [])
 
+    def test_a_pre_release_numbered_after_a_hyphen_is_no_release_tag(self):
+        listing = tag_lines({"v2.0.0": "a" * 40, "v3.0.0-rc-1": "b" * 40, "v3.0.0-beta-3.1": "c" * 40})
+
+        newer = provenance.newer_release_tags("a" * 40, listing)
+
+        self.assertEqual(newer, [])
+
+    def test_a_date_stamped_tag_is_no_release_tag(self):
+        listing = tag_lines({"v2.0.0": "a" * 40, "nightly-20241201": "b" * 40})
+
+        newer = provenance.newer_release_tags("a" * 40, listing)
+
+        self.assertEqual(newer, [])
+
     def test_a_tag_whose_version_follows_a_hyphen_is_a_release_tag(self):
         listing = tag_lines({"release-1.0": "a" * 40, "release-1.1": "b" * 40})
 

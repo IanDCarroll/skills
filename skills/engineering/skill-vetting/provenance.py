@@ -75,16 +75,22 @@ def release_tags(listing):
     for line in listing.splitlines():
         sha, name = line.split("\trefs/tags/")
         tags[name.removesuffix("^{}")] = sha
-    return {name: tags[name] for name in sorted((name for name in tags if VERSION.search(name)), key=version)}
+    return {name: tags[name] for name in sorted((name for name in tags if version(name)), key=version)}
 
 
-VERSION = re.compile(r"(?:^|[@/_-])[vV]?(?P<number>\d+(?:\.\d+)*)$")
-"""The dotted number a tag ends with, alone or after a separator and an optional v, so v1.0.0-rc.5 and 3.0.0rc1 end in none."""
+VERSION = re.compile(r"(?:^|[@/]|[-_](?=[vV]?\d+\.\d))[vV]?(?P<number>\d+(?:\.\d+)*)$")
+"""The number a tag ends with: alone, after @ or /, or dotted after a hyphen or underscore, each with an optional v. So
+v1.0.0-rc.5, 3.0.0rc1, v3.0.0-rc-1 and nightly-20241201 end in none."""
+EARLIER_VERSION = re.compile(r"\d\.\d")
+"""A dotted number before the one a tag ends with, as in v3.0.0-beta-3.1, makes the tag a pre-release."""
 
 
 def version(tag):
-    """The dotted number a tag ends with, so v1.2.0 and a package's skills@1.2.0 both name version 1.2.0."""
-    return tuple(int(part) for part in VERSION.search(tag)["number"].split("."))
+    """The release version a tag names, so v1.2.0 and a package's skills@1.2.0 both name version 1.2.0, or None when it names none."""
+    match = VERSION.search(tag)
+    if match is None or EARLIER_VERSION.search(tag[:match.start()]):
+        return None
+    return tuple(int(part) for part in match["number"].split("."))
 
 
 def record_signature(answer):
