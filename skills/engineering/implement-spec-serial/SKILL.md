@@ -13,7 +13,7 @@ Run `implement-spec` from Matt Pocock's skills library, changed only where an ov
 
 ## Dependency
 
-This skill needs the `mattpocock/skills` library installed at project scope, at the commit the repo's `skills-lock.json` records. It uses three of that library's skills: `implement-spec`, `tdd` and `code-review`.
+This skill needs the `mattpocock/skills` library installed at project scope, at the commit the repo's `skills-lock.json` records. It uses the three skills of that library its `metadata.builds-on` names.
 
 `implement-spec` is user-invoked, so the Skill tool cannot start it. Read its installed `SKILL.md` (`.claude/skills/implement-spec/SKILL.md`, or `.agents/skills/implement-spec/SKILL.md`) and carry out its steps yourself, with the overrides in place. When it is missing, stop and ask the user to install the library from the lock.
 
