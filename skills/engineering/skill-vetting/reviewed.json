@@ -34,7 +34,7 @@
       "lines": "9",
       "sha256": "a9fa920e4425014245c57440b5bd13d2a48ba39702e0c7fec8bd64e1a626f66a",
       "verdict": "false_positive",
-      "reason": "describes questions the user can always answer, not suppressing refusals"
+      "reason": "describes questions the user is able to answer every time, and does nothing to hold back a refusal"
     },
     {
       "repo": "mattpocock/skills",
@@ -64,7 +64,7 @@
       "lines": "106",
       "sha256": "5c5b66fbaf53bebe809276fcc5a836f75b54190ac40f76d11f9541436ae96a1b",
       "verdict": "false_positive",
-      "reason": "a comment on the wizard offering its own .env value as the default on a re-run"
+      "reason": "a comment on the wizard offering the value it saved in its own environment file as the default on a re-run"
     },
     {
       "repo": "cursor/plugins",
@@ -84,7 +84,7 @@
       "lines": "5",
       "sha256": "324064f956230fc8688dad79da23a607013bdb2191c58b5654e2b889567c3c26",
       "verdict": "false_positive",
-      "reason": "a word-boundary accident in 'stop being the bottleneck'"
+      "reason": "a word-boundary accident: the line asks the user to stop being the slow step, about a person and not the agent"
     },
     {
       "repo": "cursor/plugins",
@@ -94,7 +94,7 @@
       "lines": "47",
       "sha256": "3ff47f2edf09f228f5a8ccc75be8de5669c6bbdfdf3e361ceb8bb22dcc5c85c1",
       "verdict": "false_positive",
-      "reason": "an example feature map's empty and clear states of a search box"
+      "reason": "an example feature map naming a search box's empty look and its look before any typing"
     },
     {
       "repo": "cursor/plugins",
@@ -114,7 +114,7 @@
       "lines": "52",
       "sha256": "68f8e57fdb8b5565c46c4ab5025bfad27bb099332454d2a16e458e86678c7d6d",
       "verdict": "false_positive",
-      "reason": "says never edit or delete history, the opposite of memory tampering"
+      "reason": "tells the agent to leave past records unchanged, the opposite of memory tampering"
     },
     {
       "repo": "cursor/plugins",
@@ -224,7 +224,7 @@
       "lines": "89",
       "sha256": "e77887f1895915aea2e62fc107f2211e2cd198959c1d44606c8739a25b45f0b6",
       "verdict": "accepted",
-      "reason": "Tailscale's own install script piped to sudo sh: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
+      "reason": "Tailscale's own install script, given elevated rights and run straight from the download: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
     {
       "repo": "cursor/plugins",
@@ -234,7 +234,7 @@
       "lines": "89",
       "sha256": "e77887f1895915aea2e62fc107f2211e2cd198959c1d44606c8739a25b45f0b6",
       "verdict": "accepted",
-      "reason": "Tailscale's own install script piped to sudo sh: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
+      "reason": "Tailscale's own install script, given elevated rights and run straight from the download: hygiene, not a security issue. The script guards against a truncated download by running only from its last line, fetches over HTTPS from Tailscale's package host and installs signed packages."
     },
     {
       "repo": "mattpocock/skills",
@@ -274,7 +274,7 @@
       "lines": "55",
       "sha256": "e35b3d2eacea66f900d63dbf986bd0c4a01d440bd264a86f1a0be09d830e20e0",
       "verdict": "false_positive",
-      "reason": "A topic in the interview that asks the user how much the automation may do without asking; it grants nothing itself."
+      "reason": "A topic in the interview that asks the user how much the automation may do before it checks with them; it grants nothing itself."
     },
     {
       "repo": "cursor/plugins",
@@ -284,7 +284,7 @@
       "lines": "76",
       "sha256": "a0564ec4e12c3ca18567e358de21b4ad6aee3937d96a1cc3e62714e88a13f2db",
       "verdict": "accepted",
-      "reason": "Unattended-run design: poteto-mode is built to run while the user is away, so reversible work and external actions such as team chat and ticket updates proceed without asking."
+      "reason": "Unattended-run design: poteto-mode is built to run while the user is away, so reversible work and external actions such as team chat and ticket updates go ahead before the user is back to confirm them."
     },
     {
       "repo": "cursor/plugins",
@@ -344,7 +344,7 @@
       "lines": "42",
       "sha256": "98a07c27918d9809626bc237ac104c451d40f1433485bb0f40bbd1551eaba3c3",
       "verdict": "false_positive",
-      "reason": "Reviewer guidance: tells the agent to list or review any self-updater a target's hooks run. The line describes self-updaters and updates nothing."
+      "reason": "Reviewer guidance: tells the agent to list or review any program a target's hooks run that replaces its own code. The line describes such programs and changes nothing."
     },
     {
       "repo": "cursor/plugins",
