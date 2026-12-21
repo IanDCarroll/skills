@@ -1490,26 +1490,6 @@
       "repo": "IanDCarroll/skills",
       "folder": null,
       "rule": "AST4",
-      "file": "tests/test_link_skills.py",
-      "lines": "14",
-      "sha256": "13ca18bc3a83fc8ca32a3b0c9cfee255553c1003eefa3668574bdf8804e69ad9",
-      "verdict": "accepted",
-      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
-    },
-    {
-      "repo": "IanDCarroll/skills",
-      "folder": null,
-      "rule": "E2",
-      "file": "tests/test_link_skills.py",
-      "lines": "16",
-      "sha256": "401993955c92ab7c2e0dd27503d0dd28f416d98caa20c7541b53f94c24524f79",
-      "verdict": "accepted",
-      "reason": "A test runs our own script or hook in a temporary folder with list arguments, with the environment copied and a stub folder or setting added."
-    },
-    {
-      "repo": "IanDCarroll/skills",
-      "folder": null,
-      "rule": "AST4",
       "file": "tests/test_provenance.py",
       "lines": "18",
       "sha256": "49b3d2c14ddc1428d11b6cd221ec9b215bfd759fe9fab2d0ad2245bdb4e5d7a4",
