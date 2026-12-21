@@ -243,6 +243,14 @@ class GuardHooksPath(GuardTestCase):
 
         self.assertEqual(result.returncode, 2)
 
+    def test_pointing_hooks_away_ahead_of_a_shell_alias_is_blocked(self):
+        repository = make_repository(self)
+        git(repository, "config", "alias.save", "!git commit")
+
+        result = run_guard_in(repository, 'git -c core.hooksPath=/dev/null save -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
 
 class GuardHooksEnvironment(GuardTestCase):
     def test_a_commit_with_husky_turned_off_is_blocked(self):
@@ -482,6 +490,123 @@ class GuardMain(unittest.TestCase):
         result = run_guard_in(repository, 'git save -m "Add a thing"')
 
         self.assertEqual(result.returncode, 2)
+
+    def test_a_push_on_main_with_its_errors_redirected_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git push 2>&1")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_rebase_on_main_with_its_output_redirected_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git rebase feature > /dev/null")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_switching_to_main_with_its_errors_redirected_is_blocked(self):
+        result = run_guard_in(make_repository(self), 'git checkout main 2>/dev/null && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_on_the_line_after_a_change_of_directory_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'cd {repository_on_main}\ngit commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_change_of_directory_in_a_heredoc_body_is_not_followed(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(repository_on_main, f'cat <<END\ncd {make_repository(self)}\nEND\ngit commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_in_a_quoted_command_substitution_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'echo "$(git commit -m Add)"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_in_backticks_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "echo `git commit -m Add`")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_run_by_a_shell_on_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, 'bash -c "git commit -m Add"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_run_by_eval_after_a_change_of_directory_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'eval cd {repository_on_main} && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_changing_directory_inside_braces_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'{{ cd {repository_on_main} && git commit -m "Add a thing"; }}')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_pushing_into_a_repository_on_main_is_blocked(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(make_repository(self), f'pushd {repository_on_main} && git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_change_of_directory_in_a_pipeline_ends_with_it(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(repository_on_main, f'cd {make_repository(self)} | true; git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_change_of_directory_in_the_background_ends_with_it(self):
+        repository_on_main = make_repository(self, branch="main")
+
+        result = run_guard_in(repository_on_main, f'cd {make_repository(self)} & git commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_in_a_repository_named_by_its_git_folder_is_blocked(self):
+        other = make_repository(self)
+
+        result = run_guard_in(make_repository(self), f'git --git-dir={other}/.git --work-tree={other} commit -m "Add a thing"')
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_push_from_a_repository_named_in_the_environment_is_blocked(self):
+        other = make_repository(self)
+
+        result = run_guard_in(make_repository(self), f"GIT_DIR={other}/.git git push")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_reading_a_repository_named_by_its_git_folder_is_allowed(self):
+        other = make_repository(self)
+
+        result = run_guard_in(make_repository(self), f"git --git-dir={other}/.git log")
+
+        self.assertEqual(result.returncode, 0)
+
+    def test_the_block_message_for_a_named_git_folder_says_to_use_the_directory_option(self):
+        other = make_repository(self)
+
+        result = run_guard_in(make_repository(self), f'git --git-dir={other}/.git commit -m "Add a thing"')
+
+        self.assertIn("-C", result.stderr)
 
     def test_a_push_of_main_from_another_branch_is_blocked(self):
         result = run_guard_in(make_repository(self), "git push origin main")

@@ -6,8 +6,10 @@ against every rule in RULES. The first rule that objects blocks the call: its
 message goes to stderr and the script exits 2. A line naming git that the
 guard can't read, by its quoting or a directory only the shell would expand,
 is blocked too. Otherwise it exits 0 silently, leaving the call to the normal
-permission flow. It follows the line as the shell runs it: cd, exported and
-assigned variables, subshells, and git aliases."""
+permission flow. It follows the line as the shell runs it: one command per
+line, cd and pushd, exported and assigned variables, subshells, pipelines and
+background jobs, eval and a shell's -c text, redirections and here-documents,
+and git aliases."""
 import dataclasses
 import json
 import os
@@ -39,6 +41,13 @@ GIT_WORD = re.compile(r"\bgit\b")
 REBASE_FLAGS_WITH_VALUES = "sXxC"
 REBASE_LONG_OPTIONS_WITH_VALUES = {"--onto", "--strategy", "--strategy-option", "--exec"}
 REBASE_ACTIONS = {"--continue", "--abort", "--skip", "--quit", "--edit-todo", "--show-current-patch"}
+ELSEWHERE_MESSAGE = "Blocked: this command names its repository with --git-dir, --work-tree, GIT_DIR or GIT_WORK_TREE, which the guard can't check. Run it with -C and the repository's folder instead."
+REPOSITORY_OPTIONS = ("--git-dir", "--work-tree")
+REPOSITORY_VARIABLES = ("GIT_DIR", "GIT_WORK_TREE")
+SHELL_PUNCTUATION = "();<>|&\n"
+SEPARATOR_CHARACTERS = set(";&|()\n")
+OPENING_WORDS = {"{", "}", "!", "if", "then", "elif", "else", "while", "until", "do", "time", "builtin", "command", "exec", "nohup"}
+SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 
 
 class Unreadable(Exception):
@@ -47,10 +56,12 @@ class Unreadable(Exception):
 
 @dataclasses.dataclass
 class Shell:
-    """Where the next command in the line runs, what it inherits, and the aliases already expanded on the way there."""
+    """Where the next command in the line runs, what it inherits, and the aliases already expanded on the way there. A shell
+    alias's commands also inherit the -c settings of the git command that ran it."""
     directory: str
     environment: dict
     aliases: frozenset = frozenset()
+    configuration: tuple = ()
 
 
 @dataclasses.dataclass
@@ -61,6 +72,7 @@ class GitCommand:
     configuration: list
     environment: dict
     switched_to: str | None = None
+    names_repository_elsewhere: bool = False
 
 
 def read_git(directory, *arguments):
@@ -239,7 +251,15 @@ def rebased_branch(git):
     return named[0].removeprefix("refs/heads/") if named else None
 
 
-RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_pushes, opts_in_to_trunk_based_work, changes_main]
+def changes_a_branch_elsewhere(git):
+    """A branch-changing command whose repository is named some way other than -C or the directory can't be checked."""
+    elsewhere = git.names_repository_elsewhere or any(name in git.environment for name in REPOSITORY_VARIABLES)
+    if elsewhere and git.subcommand in SUBCOMMANDS_THAT_CHANGE_THE_CURRENT_BRANCH | {"push"}:
+        return ELSEWHERE_MESSAGE
+    return None
+
+
+RULES = [skips_hooks, points_hooks_away, turns_hooks_off_by_environment, force_pushes, opts_in_to_trunk_based_work, changes_a_branch_elsewhere, changes_main]
 
 
 def git_commands(command_line, directory, read=read_git):
@@ -287,43 +307,110 @@ def branch_switched_to(git):
 
 
 def git_commands_as_written(command_line, shell, read):
-    """Each git command as the line runs it; a subshell's changes of directory and environment end with it."""
-    lexer = shlex.shlex(command_line, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
+    """Each git command as the line runs it. A subshell's, a pipeline stage's and a background job's changes of directory and
+    environment end with them; any other command's carry on to the next."""
     shells = [shell]
-    segment = []
-    for token in lexer:
-        if set(token) <= set(";&|()"):
-            yield from segment_commands(segment, shells[-1], read)
+    previous = ""
+    for segment, separator in segments(command_line):
+        stage = copied(shells[-1])
+        yield from segment_commands(segment, stage, read)
+        if not (runs_in_a_subshell(previous) or runs_in_a_subshell(separator)):
+            shells[-1].directory, shells[-1].environment = stage.directory, stage.environment
+        shells = shells_after(shells, separator)
+        previous = separator
+
+
+def segments(command_line):
+    """Each simple command's words with the separator after it, its redirections left out and here-document bodies skipped."""
+    lexer = shlex.shlex(command_line, posix=True, punctuation_chars=SHELL_PUNCTUATION)
+    lexer.whitespace_split = True
+    lexer.whitespace = " \t\r"
+    tokens = iter(lexer)
+    segment, documents = [], []
+    for token in tokens:
+        if is_redirection(token):
+            if segment and segment[-1].isdigit():
+                segment.pop()
+            target = next(tokens, "")
+            if token.startswith("<<") and not token.startswith("<<<"):
+                documents.append(target)
+        elif set(token) <= SEPARATOR_CHARACTERS:
+            yield segment, token
             segment = []
-            shells = shells_after(shells, token)
+            if "\n" in token:
+                for delimiter in documents:
+                    skip_document(tokens, delimiter)
+                documents = []
         else:
             segment.append(token)
-    yield from segment_commands(segment, shells[-1], read)
+    yield segment, ""
+
+
+def is_redirection(token):
+    return set(token) <= set(SHELL_PUNCTUATION) and ("<" in token or ">" in token)
+
+
+def skip_document(tokens, delimiter):
+    line = []
+    for token in tokens:
+        if set(token) <= SEPARATOR_CHARACTERS and "\n" in token:
+            if line == [delimiter]:
+                return
+            line = []
+        else:
+            line.append(token)
+
+
+def runs_in_a_subshell(separator):
+    return separator.strip("()\n;") in ("|", "|&", "&")
+
+
+def copied(shell):
+    return dataclasses.replace(shell, environment=dict(shell.environment))
 
 
 def shells_after(shells, token):
     for character in token:
         if character == "(":
-            shells = shells + [dataclasses.replace(shells[-1], environment=dict(shells[-1].environment))]
+            shells = shells + [copied(shells[-1])]
         elif character == ")" and len(shells) > 1:
             shells = shells[:-1]
     return shells
 
 
 def segment_commands(tokens, shell, read):
-    """A cd or an assignment changes the shell the later commands run in; any other segment may hold a git command."""
-    if tokens[:1] == ["cd"]:
-        shell.directory = changed_directory(shell.directory, [token for token in tokens[1:] if token == "-" or not token.startswith("-")])
+    """A cd or an assignment changes the shell the later commands run in, eval and a shell's -c run their text as a command line,
+    and any other segment may hold a git command. git inside a substitution the line quotes can't be told apart."""
+    while tokens[:1] and tokens[0] in OPENING_WORDS:
+        tokens = tokens[1:]
+    if any(("$(" in token or "`" in token) and GIT_WORD.search(token) for token in tokens):
+        raise Unreadable(tokens)
+    if tokens[:1] in (["cd"], ["pushd"]):
+        shell.directory = changed_directory(shell.directory, tokens[0], [token for token in tokens[1:] if token == "-" or not token.startswith("-")])
+    elif tokens[:1] == ["popd"]:
+        raise Unreadable(tokens)
+    elif tokens[:1] == ["eval"]:
+        yield from git_commands_as_written(" ".join(tokens[1:]), shell, read)
+    elif tokens[:1] and os.path.basename(tokens[0]) in SHELLS and shell_command_text(tokens) is not None:
+        yield from git_commands_as_written(shell_command_text(tokens), copied(shell), read)
     elif tokens[:1] == ["export"] or (tokens and all(is_assignment(token) for token in tokens)):
         shell.environment |= assignments(tokens)
     else:
         yield from git_command_in(tokens, shell, read)
 
 
-def changed_directory(directory, operands):
-    target = operands[0] if operands else "~"
-    if target == "-":
+def shell_command_text(tokens):
+    """The text a shell runs with -c, or None when it runs no -c text."""
+    for index, token in enumerate(tokens[1:-1], 1):
+        if token.startswith("-") and not token.startswith("--") and "c" in token:
+            return tokens[index + 1]
+    return None
+
+
+def changed_directory(directory, command, operands):
+    """The directory a cd or pushd leaves; the previous one, or a pushd that swaps the stack, can't be told before it runs."""
+    target = operands[0] if operands else ("~" if command == "cd" else "-")
+    if target == "-" or target.startswith("+"):
         raise Unreadable(target)
     return resolved_directory(directory, target)
 
@@ -346,9 +433,11 @@ def git_command_in(tokens, shell, read):
     environment = shell.environment | assignments(tokens[:positions[0]])
     directory = shell.directory
     rest = tokens[positions[0] + 1:]
-    configuration = []
+    configuration = list(shell.configuration)
+    elsewhere = False
     while rest and rest[0].startswith("-"):
         option = rest.pop(0)
+        elsewhere = elsewhere or option.partition("=")[0] in REPOSITORY_OPTIONS
         if option in GLOBAL_OPTIONS_WITH_VALUES and rest:
             value = rest.pop(0)
             if option == "-C":
@@ -361,7 +450,7 @@ def git_command_in(tokens, shell, read):
         elif option.startswith("--config-env="):
             configuration.append((option.removeprefix("--config-env=").partition("=")[0], None))
     if rest:
-        git = GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration, environment=environment)
+        git = GitCommand(subcommand=rest[0], arguments=rest[1:], directory=directory, configuration=configuration, environment=environment, names_repository_elsewhere=elsewhere)
         yield from expanded(git, shell.aliases, read)
 
 
@@ -374,7 +463,7 @@ def expanded(git, aliases, read):
         yield git
     elif body.startswith("!"):
         line = " ".join([body[1:], shlex.join(git.arguments)])
-        yield from git_commands_as_written(line, Shell(git.directory, git.environment, aliases | {name}), read)
+        yield from git_commands_as_written(line, Shell(git.directory, git.environment, aliases | {name}, tuple(git.configuration)), read)
     else:
         words = shlex.split(body)
         yield from expanded(dataclasses.replace(git, subcommand=words[0], arguments=words[1:] + git.arguments), aliases | {name}, read)
