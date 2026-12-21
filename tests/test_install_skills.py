@@ -69,31 +69,6 @@ def listing(*names):
     return "\u2502\n\u25c7  Available Skills\n" + "".join(f"\u2502\n\u2502    \x1b[36m{name}\x1b[39m\n\u2502\n\u2502      A skill.\n" for name in names) + "\u2514  Use --skill <name>\n"
 
 
-class PublishedFolders(unittest.TestCase):
-    def test_each_folder_is_read_without_its_leading_dot(self):
-        self.assertEqual(install_skills.published_folders('{"skills": ["./skills/engineering/tdd"]}'), ["skills/engineering/tdd"])
-
-    def test_no_published_skills_is_refused(self):
-        with self.assertRaisesRegex(Refused, "publishes no skills"):
-            install_skills.published_folders('{"skills": []}')
-
-    def test_a_folder_outside_skills_is_refused(self):
-        with self.assertRaisesRegex(Refused, "docs/tdd"):
-            install_skills.published_folders('{"skills": ["./docs/tdd"]}')
-
-    def test_a_folder_that_climbs_out_is_refused(self):
-        with self.assertRaisesRegex(Refused, "skills/../other"):
-            install_skills.published_folders('{"skills": ["./skills/../other"]}')
-
-    def test_a_folder_naming_a_commit_is_refused(self):
-        with self.assertRaisesRegex(Refused, "skills/tdd#"):
-            install_skills.published_folders(f'{{"skills": ["./skills/tdd#{COMMIT}"]}}')
-
-    def test_a_folder_with_a_capital_letter_is_refused(self):
-        with self.assertRaises(Refused):
-            install_skills.published_folders('{"skills": ["./skills/TDD"]}')
-
-
 class CheckedCommit(unittest.TestCase):
     def test_a_full_commit_passes(self):
         self.assertEqual(install_skills.checked_commit(COMMIT), COMMIT)

@@ -590,6 +590,33 @@ class VetAPluginLibrary(unittest.TestCase):
 
         self.assertEqual(scanner.calls[0], ["skills/ready/listed/SKILL.md", "skills/ready/listed/scripts/run.sh", "skills/ready/sibling/SKILL.md"])
 
+    def test_a_listed_folder_outside_the_skills_folder_stops_the_vet(self):
+        listing = {".claude-plugin/plugin.json": json.dumps({"name": "example", "skills": ["./skills/ready/listed", "../outside"]})}
+        upstream, release = provenance_tests.make_upstream_with_files(self, PUBLISHED_FILES | listing)
+
+        results, scans = vetting.vet(provenance_tests.StubHost(upstream, "example/skills"), FileListingScanner(), "example/skills", release, provenance_tests.temporary_directory(self), folder=".claude-plugin/plugin.json")
+
+        self.assertEqual((scans, results[-1].passed), ([], False))
+
+    def test_a_listed_folder_that_links_outside_the_library_stops_the_vet(self):
+        outside = provenance_tests.temporary_directory(self)
+        (outside / "SKILL.md").write_text("outside\n")
+        listing = {".claude-plugin/plugin.json": json.dumps({"name": "example", "skills": ["./skills/ready/sibling-link"]})}
+        upstream, release = upstream_with_link(self, PUBLISHED_FILES | listing, "skills/ready/sibling-link", outside)
+
+        results, scans = vetting.vet(provenance_tests.StubHost(upstream, "example/skills"), FileListingScanner(), "example/skills", release, provenance_tests.temporary_directory(self), folder=".claude-plugin/plugin.json")
+
+        self.assertEqual((scans, results[-1].passed), ([], False))
+
+
+def upstream_with_link(test, files, link, target):
+    """An upstream whose files include a link to a folder outside it, committed as a link."""
+    upstream, _ = provenance_tests.make_upstream_with_files(test, files)
+    (upstream / link).symlink_to(target)
+    provenance_tests.git(upstream, "add", ".")
+    provenance_tests.git(upstream, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "--quiet", "-m", "Link")
+    return upstream, provenance_tests.git(upstream, "rev-parse", "HEAD")
+
 
 class VetAPluginLibraryCommand(unittest.TestCase):
     def setUp(self):

@@ -17,6 +17,7 @@ from dataclasses import dataclass, field, replace
 from typing import NamedTuple
 
 import extract_units
+import plugin_list
 import provenance
 import read_hooks
 import read_images
@@ -32,7 +33,6 @@ FULL_COMMIT = re.compile(r"[0-9a-f]{40}")
 CLAUDE_LOGIN = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
 """What the second opinion's claude_cli provider adds, by name, to log in."""
 DEPENDENCY_RULES = frozenset({"SC1", "SC4", "SC5", "SC6", "SC10"})
-PLUGIN_LIST = ".claude-plugin/plugin.json"
 NAMED_SKILL = re.compile(r"skills?/(?P<name>[^/\s]+)/SKILL\.md", re.IGNORECASE)
 IMAGE_SEVERITY = "MEDIUM"
 
@@ -245,11 +245,16 @@ def library_skills(tree):
 
 
 def library_tree(checkout, folder, workdir):
-    """A library built from plugin.json is the skill folders it publishes, copied at their paths in the repo; any other library is its folder."""
-    if folder != PLUGIN_LIST:
+    """A library built from plugin.json is the skill folders it publishes, copied at their paths in the repo; any other library is its folder.
+    A published folder that resolves outside the repo, through a link, is refused before anything is copied."""
+    if folder != plugin_list.PATH:
         return checkout / (folder or "")
     published = workdir / "published"
-    for path in json.loads((checkout / folder).read_text())["skills"]:
+    paths = plugin_list.published_folders((checkout / folder).read_text())
+    for path in paths:
+        if not (checkout / path).resolve().is_relative_to(checkout.resolve()):
+            raise plugin_list.Unpublishable(f"{plugin_list.PATH} publishes '{path}', which links outside the library")
+    for path in paths:
         shutil.copytree(checkout / path, published / path, symlinks=True)
     return published
 
@@ -264,7 +269,10 @@ def vet(host, scanner, repo, commit, workdir, maintainer=None, marketplace_commi
         return results, []
     scanned = workdir / "scan"
     scanned.mkdir()
-    tree = library_tree(provenance.tree_at(host, repo, marketplace_commit or commit, scanned), folder, workdir)
+    try:
+        tree = library_tree(provenance.tree_at(host, repo, marketplace_commit or commit, scanned), folder, workdir)
+    except plugin_list.Unpublishable as refused:
+        return results + [provenance.Result("published folders", False, str(refused))], []
     return results, scan_tree(scanner, tree, second_opinion)
 
 
@@ -433,7 +441,7 @@ def parse(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("repo", help="owner/name")
     parser.add_argument("commit", help="the full commit to install")
-    parser.add_argument("--folder", help=f"the folder the library lives in, when it shares its repo, or {PLUGIN_LIST} to scan only the skill folders it publishes")
+    parser.add_argument("--folder", help=f"the folder the library lives in, when it shares its repo, or {plugin_list.PATH} to scan only the skill folders it publishes")
     parser.add_argument("--maintainer", help="the owner found in step 1; defaults to the repo's owner")
     parser.add_argument("--marketplace-commit", help="the full commit a marketplace picked; it is the one scanned")
     parser.add_argument("--declared-fork", action="store_true", help="the user chose this fork as the library")

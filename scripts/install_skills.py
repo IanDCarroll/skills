@@ -21,12 +21,12 @@ from typing import NamedTuple
 
 THIS_REPO = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(THIS_REPO / "skills" / "engineering" / "skill-vetting"))
+import plugin_list  # noqa: E402
 from short_environment import short_environment  # noqa: E402
 
 PSTACK_GLUE = THIS_REPO / "scripts" / "copy-pstack-glue.sh"
 REFERENCE_CHECK = THIS_REPO / "scripts" / "cross_library_references.py"
 AGENTS = ["--agent", "claude-code", "universal"]
-PUBLISHED_FOLDER = re.compile(r"skills(?:/[a-z0-9-]+)+")
 LISTED_NAME = re.compile(r"^│    (\S+)$", re.MULTILINE)
 COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
@@ -46,8 +46,11 @@ class PluginList:
     def folders(self, source, commit, shell):
         plugin = shell.fetch(plugin_url(source, commit))
         if plugin is None:
-            raise Refused(f"{source} has no .claude-plugin/plugin.json at {commit}, so there is no list of published skills to add")
-        return published_folders(plugin)
+            raise Refused(f"{source} has no {plugin_list.PATH} at {commit}, so there is no list of published skills to add")
+        try:
+            return plugin_list.published_folders(plugin)
+        except plugin_list.Unpublishable as unpublishable:
+            raise Refused(str(unpublishable)) from unpublishable
 
     def names(self, source, folders, commit, project, shell):
         return [pathlib.PurePosixPath(folder).name for folder in folders]
@@ -91,16 +94,6 @@ def checked_commit(commit):
     return commit
 
 
-def published_folders(plugin):
-    folders = [path.removeprefix("./") for path in json.loads(plugin)["skills"]]
-    if not folders:
-        raise Refused(".claude-plugin/plugin.json publishes no skills")
-    for folder in folders:
-        if not PUBLISHED_FOLDER.fullmatch(folder):
-            raise Refused(f"plugin.json publishes '{folder}', which is not a skills/ folder of lowercase letters, digits and hyphens")
-    return folders
-
-
 def listed_names(listing):
     names = LISTED_NAME.findall(COLOR.sub("", listing))
     if not names:
@@ -137,7 +130,7 @@ def locked_skills(project):
 
 
 def plugin_url(source, commit):
-    return f"https://raw.githubusercontent.com/{source}/{commit}/.claude-plugin/plugin.json"
+    return f"https://raw.githubusercontent.com/{source}/{commit}/{plugin_list.PATH}"
 
 
 def add(source, commit, project, shell):
