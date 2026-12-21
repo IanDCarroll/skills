@@ -249,6 +249,21 @@ class Install(unittest.TestCase):
 
         self.assertEqual(skills_arguments(shell)[1][:2], ["add", f"NVIDIA/SkillSpector/skills#{COMMIT}"])
 
+    def test_a_skill_the_library_no_longer_publishes_is_removed_after_the_add(self):
+        shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT), lock={"old-skill": locked(MATT_POCOCK)})
+
+        self.assertEqual(skills_arguments(shell)[-1], ["remove", "old-skill", "--yes"])
+
+    def test_a_skill_another_library_installs_is_kept(self):
+        shell = install(LibraryAtCommit(MATT_POCOCK, COMMIT), lock={"skill-inspector": locked(SKILLSPECTOR)})
+
+        self.assertNotIn("remove", [arguments[0] for arguments in skills_arguments(shell)])
+
+    def test_a_renamed_skill_the_library_still_publishes_is_kept(self):
+        shell = install(LibraryAtCommit(PSTACK, COMMIT), lock={"pstack-tdd": locked(PSTACK)}, listed=("tdd", "poteto-mode"))
+
+        self.assertNotIn("remove", [arguments[0] for arguments in skills_arguments(shell)])
+
     def test_a_clash_with_the_project_s_lock_is_refused(self):
         message, _ = refusal(LibraryAtCommit(SKILLSPECTOR, COMMIT), lock={"grill-me": locked(MATT_POCOCK)}, listed=("skill-inspector", "grill-me"))
 

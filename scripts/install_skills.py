@@ -2,7 +2,8 @@
 CLI pinned in this repo's package-lock.json, into the project given with --project (this repo by default).
 
 With a library and a commit, adds that library's ready skills at that commit and records them in the project's
-skills-lock.json: for mattpocock/skills, each skill folder its .claude-plugin/plugin.json publishes at that commit. Without
+skills-lock.json: for mattpocock/skills, each skill folder its .claude-plugin/plugin.json publishes at that commit. Any skill the
+lock records for that library that it no longer publishes is then removed. Without
 them, restores exactly what the project's skills-lock.json records, and any of pstack's agents and docs the project lacks.
 A skill another source already installs under the same name is refused unless the library declares a rename for it.
 pstack's agents and docs are copied by copy-pstack-glue.sh at the commit the skills come from. Every child runs with
@@ -101,13 +102,24 @@ def listed_names(listing):
     return names
 
 
+def installed_names(names, renames):
+    """The name each published skill installs under, after the library's renames."""
+    return [renames.get(name, name) for name in names]
+
+
 def clashes(source, names, renames, installed):
     """A message for each name the library would install, after its renames, that another source already installs."""
     return [
         f"{source} would install {name!r}, which {installed[name]['source']} already installs under that name; declare a rename for it"
-        for name in (renames.get(published, published) for published in names)
+        for name in installed_names(names, renames)
         if installed.get(name, {}).get("source", source) != source
     ]
+
+
+def unpublished(source, names, renames, installed):
+    """Each skill the lock records for the library that it no longer publishes, so an upgrade leaves no skill behind."""
+    publishing = installed_names(names, renames)
+    return [name for name, entry in installed.items() if entry["source"] == source and name not in publishing]
 
 
 def add_arguments(source, folders, commit, renames):
@@ -138,11 +150,15 @@ def add(source, commit, project, shell):
     adding = library(source)
     folders = adding.listing.folders(source, commit, shell)
     shell.run(["npm", "ci", "--ignore-scripts", "--no-fund"], THIS_REPO)
-    found = clashes(source, adding.listing.names(source, folders, commit, project, shell), adding.renames, locked_skills(project))
+    published = adding.listing.names(source, folders, commit, project, shell)
+    installed = locked_skills(project)
+    found = clashes(source, published, adding.renames, installed)
     if found:
         raise Refused("\n".join(found))
     for arguments in add_arguments(source, folders, commit, adding.renames):
         shell.run(skills(*arguments), project)
+    for name in unpublished(source, published, adding.renames, installed):
+        shell.run(skills("remove", name, "--yes"), project)
     if adding.pstack_glue:
         shell.run(["bash", str(PSTACK_GLUE), commit], project)
 
