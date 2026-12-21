@@ -31,7 +31,7 @@ Reasoning goes in the pull request, not the commit.
 
 ## Reviewing references to another library's skills
 
-A skill can refer to another skill by a relative link to its `SKILL.md`, as `/name`, or as "the **name** skill". The reference lands on whatever skill is installed under that name, which may come from another library, as when a renamed library still names its old names. `scripts/cross-library-references.py` finds each reference that reaches another library's skill, by the `skills-lock.json` source of each side, and fails until the reference has a reviewed verdict. `scripts/install-skills.sh` runs it after every install or restore, and so does CI's `skills-lock` job. The installed text is never rewritten, since the skills CLI's hash checks would then report it as modified.
+A skill can refer to another skill by a relative link to its `SKILL.md`, as `/name`, or as "the **name** skill". The reference lands on whatever skill is installed under that name, which may come from another library, as when a renamed library still names its old names. `scripts/cross-library-references.py` finds each reference that reaches another library's skill, by the `skills-lock.json` source of each side, and fails until the reference has a reviewed verdict. `scripts/install-skills.sh` prints the command that runs it when an install or restore is done. CI's `skills-lock` job runs it as its own step after the restore, and the SessionStart hook `hooks/check-installed-skills.py` runs it and warns about each unreviewed reference. The installed text is never rewritten, since the skills CLI's hash checks would then report it as modified.
 
 Run it on the current install:
 

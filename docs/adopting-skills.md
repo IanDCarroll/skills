@@ -110,7 +110,8 @@ At each session start it:
 
 - restores skills the lock records but the repo lacks, as the restore above does, for a fresh worktree or cloud session;
 - restores pstack's agents and docs the repo lacks, at the commit the lock records for `cursor/plugins`;
-- warns, naming each one, about skills that differ from the lock or that the lock does not record.
+- warns, naming each one, about skills that differ from the lock or that the lock does not record;
+- warns, naming each one, about an installed skill's reference to another library's skill that has no reviewed verdict in the repo's `cross-library-references.json`.
 
 Each warning says how to fix it. The check never blocks a session. It runs the CLI from this repo's clone, so the clone, with step 1's `npm ci` done, must be on the machine the session runs on.
 
