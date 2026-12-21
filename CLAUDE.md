@@ -2,6 +2,7 @@ Skills are organized into bucket folders under `skills/`:
 
 - `discovery/`: turning a raw capture of a source into a puller and a spec
 - `engineering/`: day-to-day code work, useful in any repo
+- `media/`: editing recorded media: footage, sound and the timelines that join them
 - `tools/`: small deterministic tools that other skills and people call
 
 Each bucket folder has a `README.md` that lists every skill in it with a one-line description, the skill name linked to its `SKILL.md`. The top-level `README.md` links each bucket.

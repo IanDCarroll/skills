@@ -8,6 +8,7 @@ Every skill is written for any source of the same kind: an issue tracker, a CI/b
 
 - [`discovery/`](./skills/discovery/README.md): turning a raw capture of a source into a puller and a spec.
 - [`engineering/`](./skills/engineering/README.md): day-to-day code work, useful in any repo.
+- [`media/`](./skills/media/README.md): editing recorded media: footage, sound and the timelines that join them.
 - [`tools/`](./skills/tools/README.md): small deterministic tools that other skills and people call.
 
 ## Tools are optional
