@@ -25,7 +25,7 @@ Done when you have read the installed `implement-spec` and can name each of its 
 - **One checkout**: every implementer works in the spec's own checkout, confirms it is on the integration branch, and commits there. With no worktrees, the steps that merge an implementer's branch and clean up worktrees drop out. With no merges, the draft change request opens after the first implementer's commit, the first point the integration branch is ahead of main.
 - **Seams first**: implementers cannot ask the user anything, so before the first one starts, confirm with the user the test seams each ticket will use, and record each answer on its ticket. Each implementer builds at its ticket's seams. A missing seam, or a design or behavior question, stops it: it reports the question instead of guessing.
 - **Context budget**: an implementer whose context nears 150K tokens stops at a clean, committed state and reports what is left.
-- **Draft**: the change request stays in draft at the end, because the user decides when it is ready. Resolve each ticket the way the issue tracker closes work, and report the branch.
+- **Draft**: the change request stays in draft at the end, because the user decides when it is ready. Close each ticket by the issue tracker's own means: a closing reference in the change request where the tracker closes tickets from one, otherwise a status change on the ticket. Report the branch.
 
 ## Lessons
 
