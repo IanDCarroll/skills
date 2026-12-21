@@ -21,8 +21,12 @@ class Unit(NamedTuple):
     delimiters: tuple = (0, 0)
 
 
+LINE_BREAK = re.compile(r"\r\n|[\r\n\v\f\x1c-\x1e\x85\u2028\u2029]")
+"""Every line break str.splitlines() splits at, which SkillSpector also counts lines by."""
+
+
 def line_at(text, offset):
-    return text.count("\n", 0, offset) + 1
+    return len(LINE_BREAK.findall(text, 0, offset)) + 1
 
 
 XML_PART = re.compile(r"<!--(?P<comment>.*?)-->|<!\[CDATA\[(?P<cdata>.*?)\]\]>|(?P<tag><[^>]*>)|(?P<text>[^<]+)", re.DOTALL)

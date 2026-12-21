@@ -49,6 +49,8 @@ SEPARATOR_CHARACTERS = set(";&|()\n")
 OPENING_WORDS = {"{", "}", "!", "if", "then", "elif", "else", "while", "until", "do", "time", "builtin", "command", "exec", "nohup"}
 SHELLS = {"bash", "sh", "zsh", "dash", "ksh"}
 WORD_STARTS = {"", " ", "\t", "\n", ";", "&", "|", "(", ")"}
+PROCESS_SUBSTITUTION = re.compile(r"^[<>&|;()\n]*[<>]\($")
+CURRENT_BRANCH_NAMES = {"HEAD", "@"}
 HERE_DOCUMENT = re.compile(r"<<(?P<strip_tabs>-?)[ \t]*(?P<quote>['\"]?)(?P<delimiter>[\w.-]+)(?P=quote)")
 
 
@@ -241,7 +243,7 @@ def branches_changed(git, current_branch):
         return [rebased_branch(git) or current_branch]
     refspecs = positional_arguments(git.arguments, PUSH_FLAGS_WITH_VALUES, PUSH_LONG_OPTIONS_WITH_VALUES)[1:] if git.subcommand == "push" else []
     destinations = [literal_branch(refspec.split(":")[-1].removeprefix("refs/heads/")) for refspec in refspecs] or [current_branch]
-    return [current_branch if destination == "HEAD" else destination for destination in destinations]
+    return [current_branch if destination in CURRENT_BRANCH_NAMES else destination for destination in destinations]
 
 
 def rebased_branch(git):
@@ -341,7 +343,8 @@ def git_commands_as_written(command_line, shell, read):
 
 
 def segments(command_line):
-    """Each simple command's words with the separator after it, its redirections left out."""
+    """Each simple command's words with the separator after it, its redirections left out. A process substitution's commands
+    can't be told apart from the words around them."""
     lexer = shlex.shlex(without_comments_and_documents(command_line), posix=True, punctuation_chars=SHELL_PUNCTUATION)
     lexer.whitespace_split = True
     lexer.whitespace = " \t\r"
@@ -349,6 +352,8 @@ def segments(command_line):
     tokens = iter(lexer)
     segment = []
     for token in tokens:
+        if PROCESS_SUBSTITUTION.search(token):
+            raise Unreadable(token)
         if is_redirection(token):
             if segment and segment[-1].isdigit():
                 segment.pop()
@@ -362,21 +367,40 @@ def segments(command_line):
 
 
 def without_comments_and_documents(text):
-    """The command line with its comments and here-document bodies cut out, as the shell reads them, so neither is read as
-    commands; a here-document the guard can't find the end of can't be read."""
+    """The command line with its line continuations, comments and here-document bodies cut out, as the shell reads them, so none
+    is read as commands. A command substitution inside double quotes starts its quoting afresh, as in the shell. A here-document
+    the guard can't find the end of, or ANSI-C quoting, can't be read."""
     kept, documents, quote, index = [], [], "", 0
+    substitutions = []
     while index < len(text):
         character = text[index]
         step = 1
         if quote == "'":
             quote = "" if character == "'" else quote
+        elif text.startswith("\\\n", index):
+            index += 2
+            continue
         elif character == "\\":
+            step = 2
+        elif quote == '"' and text.startswith("$(", index):
+            substitutions.append(0)
+            quote = ""
             step = 2
         elif quote == '"':
             quote = "" if character == '"' else quote
+        elif substitutions and character == "(":
+            substitutions[-1] += 1
+        elif substitutions and character == ")":
+            if substitutions[-1]:
+                substitutions[-1] -= 1
+            else:
+                substitutions.pop()
+                quote = '"'
         elif character in "'\"":
             quote = character
-        elif character == "#" and (kept[-1][-1:] if kept else "") in WORD_STARTS:
+        elif text.startswith("$'", index):
+            raise Unreadable(text[index:])
+        elif character == "#" and (kept[-1] if kept else "") in WORD_STARTS:
             end_of_line = text.find("\n", index)
             index = len(text) if end_of_line == -1 else end_of_line
             continue

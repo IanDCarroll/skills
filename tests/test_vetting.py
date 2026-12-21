@@ -435,6 +435,11 @@ class ReadSkippedFiles(unittest.TestCase):
 
         self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "run.ts", "1-2")])
 
+    def test_a_file_read_whole_ends_at_its_last_line_as_skillspector_counts_lines(self):
+        issues = self.issues({"run.ts": "const a = 1;\u2028const b = 2;\n"}, report(complete=False, skipped=[skip("run.ts", "obfuscated_instruction_text")]))
+
+        self.assertEqual([found[:3] for found in issues], [("READ_COMPLETE", "run.ts", "1-2")])
+
     def test_a_unit_skillspector_still_gives_up_on_is_unknown(self):
         issues = self.issues({"chart.xml": "<a>\n<b>&lt;&lt;x</b>\n</a>\n"}, report(complete=False, skipped=[spanned_skip("chart.xml", 4, 10)]))
 

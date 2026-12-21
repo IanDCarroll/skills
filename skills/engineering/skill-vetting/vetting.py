@@ -137,7 +137,7 @@ def whole_document_lines(tree, issue):
     location = issue["location"]
     if location["start_line"] != 1 or issue["finding"] not in (location["file"], f"document:{location['file']}"):
         return None
-    return LineRange(1, len(file_text(tree, location["file"]).splitlines()))
+    return whole_file(tree, location["file"])
 
 
 def vet_issue(rule, severity, path, lines, evidence, flagged):
@@ -161,14 +161,9 @@ def line_range(lines):
     return LineRange(int(first), int(last or first))
 
 
-def line_at(text, offset):
-    return text.count("\n", 0, offset) + 1
-
-
 def whole_file(tree, path):
     """A file SkillSpector gave up on anywhere is read whole, since it reports only one give-up per file."""
-    text = file_text(tree, path)
-    return LineRange(1, line_at(text, max(0, len(text) - 1)))
+    return LineRange(1, max(1, len(file_text(tree, path).splitlines())))
 
 
 def text_span(tree, path):

@@ -167,6 +167,31 @@ class GuardGit(GuardTestCase):
 
         self.assertEqual(result.returncode, 0)
 
+    def test_a_flag_that_skips_hooks_after_a_line_continuation_is_blocked(self):
+        result = self.run_guard("git commit -m x \\\n-n")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_subcommand_after_a_line_continuation_is_checked(self):
+        result = self.run_guard("git \\\n  commit -n -m x")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_that_skips_hooks_in_a_process_substitution_is_blocked(self):
+        result = self.run_guard("cat <(git commit -n -m x)")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_hash_after_an_escaped_space_starts_no_comment(self):
+        result = self.run_guard("echo a\\ #; git commit -n -m x")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_after_ansi_c_quoting_is_blocked(self):
+        result = self.run_guard("echo $'\\''; git commit -n -m x #'")
+
+        self.assertEqual(result.returncode, 2)
+
 
 class GuardHooksPath(GuardTestCase):
     def test_a_command_that_points_hooks_away_for_one_run_is_blocked(self):
@@ -617,6 +642,18 @@ class GuardMain(unittest.TestCase):
         result = run_guard_in(make_repository(self), "git push origin $BRANCH")
 
         self.assertEqual(result.returncode, 2)
+
+    def test_a_push_of_at_from_main_is_blocked(self):
+        repository = make_repository(self, branch="main")
+
+        result = run_guard_in(repository, "git push origin @")
+
+        self.assertEqual(result.returncode, 2)
+
+    def test_a_commit_whose_heredoc_message_holds_one_double_quote_is_allowed(self):
+        result = run_guard_in(make_repository(self), "git commit -m \"$(cat <<'EOF'\nQuote \" mark\nEOF\n)\"")
+
+        self.assertEqual(result.returncode, 0)
 
     def test_a_commit_after_switching_to_a_branch_named_by_a_variable_is_blocked(self):
         result = run_guard_in(make_repository(self), 'git switch $BRANCH && git commit -m "Add a thing"')

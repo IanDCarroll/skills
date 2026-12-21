@@ -151,6 +151,11 @@ class JsonUnits(unittest.TestCase):
 
         self.assertEqual(units, [Unit(2, "a"), Unit(3, "b"), Unit(3, "run this")])
 
+    def test_a_unit_after_a_line_separator_is_at_the_line_skillspector_counts(self):
+        units = extract_units.json_units('["one",\u2028"two"]')
+
+        self.assertEqual(units, [Unit(1, "one"), Unit(2, "two")])
+
     def test_a_string_reads_its_escapes(self):
         units = extract_units.json_units('["say \\"hi\\"\\nthen \\u0041"]')
 
