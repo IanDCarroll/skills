@@ -1,5 +1,4 @@
 import json
-import os
 import pathlib
 import subprocess
 import sys
@@ -8,6 +7,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 GUARD = ROOT / "hooks" / "guard-git.py"
+sys.path.insert(0, str(ROOT / "skills" / "engineering" / "skill-vetting"))
+import read_hooks  # noqa: E402
 
 
 def payload(command, directory):
@@ -50,9 +51,8 @@ def run_guard_in(directory, command):
 def run_declared_bash_hook(directory, command):
     declared = json.loads((ROOT / "hooks" / "hooks.json").read_text())
     entry = next(entry for entry in declared["hooks"]["PreToolUse"] if entry["matcher"] == "Bash")
-    hook_command = entry["hooks"][0]["command"]
-    environment = {**os.environ, "CLAUDE_PLUGIN_ROOT": str(ROOT)}
-    return subprocess.run(hook_command, shell=True, env=environment, input=payload(command, directory), capture_output=True, text=True)
+    interpreter, script = read_hooks.script_command(entry["hooks"][0]["command"])
+    return subprocess.run([interpreter, str(ROOT / script)], input=payload(command, directory), capture_output=True, text=True)
 
 
 class GuardTestCase(unittest.TestCase):
