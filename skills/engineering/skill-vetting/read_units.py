@@ -75,8 +75,6 @@ class KnownHarmless(NamedTuple):
     match: str
     reason: str
     file_type: str
-    clean_sample: str
-    planted_sample: str
     handled_by: str
 
 
